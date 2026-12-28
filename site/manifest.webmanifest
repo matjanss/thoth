@@ -1,0 +1,10 @@
+{
+  "name": "Thoth",
+  "short_name": "Thoth",
+  "description": "Private meeting transcripts, made on this computer.",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#f6f4ee",
+  "theme_color": "#1f5c57",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

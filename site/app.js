@@ -1,145 +1,549 @@
-import { timestamp, toMarkdown } from './format.js';
+import { decode, peaks, SAMPLE_RATE, startRecording, toWav } from './audio.js';
+import { buildCues, countWords, cueIndexAt, shortTime, timestamp, toMarkdown, toSrt, toText, toVtt } from './format.js';
+import * as store from './store.js';
+
+const LANGUAGES = {
+  '': 'Detect automatically', en: 'English', nl: 'Dutch', ar: 'Arabic', zh: 'Chinese (Mandarin)', fr: 'French',
+  de: 'German', el: 'Greek', it: 'Italian', ja: 'Japanese', ko: 'Korean', pl: 'Polish', pt: 'Portuguese',
+  es: 'Spanish', vi: 'Vietnamese',
+};
+const SAMPLE = 'https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano/resolve/main/tests/audio/en_us-1671__row_000110.wav';
+const BAR = 4; // Pixels per waveform bar, gap included.
 
 const $ = (id) => document.getElementById(id);
+const player = $('audio');
+
 let worker;
-let recorder;
-let segments = [];
-let source = '';
+let modelState = 'unknown'; // unknown, absent, stored, loading, ready
+let current; // The transcript on screen: { id, source, date, duration, segments, elapsed }
+let cues = [];
+let activeCue = -1;
+let audio; // Samples of the loaded audio
+let bars = [];
+let recording;
+let busy = false;
+let starting = false; // Between the click on Record and the microphone's answer
+let job; // Timing of the running transcription
+let partial; // The paragraph being written
+let wakeLock;
 
-function status(text, progress) {
-  $('status').textContent = text;
-  $('progress').hidden = progress === undefined;
-  if (progress !== undefined) $('progress').value = progress;
+const element = (tag, text, props = {}) => Object.assign(document.createElement(tag), { textContent: text, ...props });
+const megabytes = (bytes) => `${Math.round(bytes / 1e6)} MB`;
+
+function showError(text = '') {
+  $('error').textContent = text;
+  $('error').hidden = !text;
 }
 
-function setBusy(busy) {
-  $('record').disabled = busy;
-  $('file').disabled = busy;
-  $('stop').hidden = !busy;
-  $('copy').disabled = $('download').disabled = busy || segments.length === 0;
+function refreshControls() {
+  const supported = modelState !== 'unsupported';
+  const locked = busy || starting || !supported;
+  const hasText = !busy && Boolean(current?.segments.length);
+  $('record').disabled = locked;
+  for (const id of ['choose', 'sample', 'again', 'language', 'mode']) $(id).disabled = locked || Boolean(recording);
+  $('copy').disabled = $('clear').disabled = !hasText;
+  document.querySelectorAll('[data-export]').forEach((button) => (button.disabled = !hasText));
+  document.querySelectorAll('#history button, #clearHistory').forEach((button) => (button.disabled = busy));
+  $('removeModel').disabled = busy || modelState === 'loading' || modelState === 'absent' || !supported;
+  $('working').hidden = !busy;
+  for (const id of ['cuePrevious', 'cuePlay', 'cueFollowing']) $(id).disabled = !audio || cues.length === 0;
 }
 
-function finish(text) {
-  setBusy(false);
-  status(text);
+// Keeps the screen on, because a sleeping laptop stops the recording and the transcription.
+async function updateWakeLock() {
+  const wanted = busy || Boolean(recording);
+  if (wanted && !wakeLock && document.visibilityState === 'visible') {
+    wakeLock = await navigator.wakeLock?.request('screen').catch(() => undefined);
+    wakeLock?.addEventListener('release', () => (wakeLock = undefined));
+  } else if (!wanted) {
+    await wakeLock?.release();
+  }
+}
+document.addEventListener('visibilitychange', updateWakeLock);
+
+// Model
+
+function setModel(state) {
+  modelState = state;
+  $('modelText').textContent = {
+    unsupported: 'Transcription is not available in this browser.',
+    absent: 'The speech model is not on this computer yet. It is a one-time download of about 370 to 540 MB.',
+    stored: 'The speech model is stored on this computer and loads when you need it.',
+    loading: 'Starting the speech model…',
+    ready: 'The speech model is ready.',
+  }[state];
+  $('loadModel').hidden = !['absent', 'stored'].includes(state);
+  $('loadModel').textContent = state === 'absent' ? 'Download model' : 'Load now';
+  $('modelProgress').hidden = state !== 'loading';
+  refreshControls();
 }
 
-function startWorker() {
+async function refreshStorage() {
+  $('stored').textContent = megabytes(await store.storageUsed());
+}
+
+function getWorker() {
+  if (worker) return worker;
   worker = new Worker('./worker.js', { type: 'module' });
-  worker.onmessage = ({ data }) => {
-    if (data.type === 'status') status(data.text, data.progress);
-    if (data.type === 'segment') addSegment(data);
-    if (data.type === 'done') finish(segments.length ? 'Done.' : 'No speech was found.');
-    if (data.type === 'error') finish(`Transcription failed: ${data.text}`);
-  };
+  worker.onmessage = ({ data }) => handlers[data.type](data);
   worker.onerror = (event) => {
-    stopWorker();
-    finish(`Transcription could not start. ${event.message ?? 'Check your connection and reload.'}`);
+    handlers.error({ text: event.message || 'the speech engine did not start. Check your connection.' });
   };
+  return worker;
 }
 
-function stopWorker() {
+function dropWorker() {
   worker?.terminate();
   worker = undefined;
 }
 
-function addSegment({ start, text }) {
-  segments.push({ start, text });
-  const p = document.createElement('p');
-  const time = document.createElement('time');
-  time.textContent = timestamp(start);
-  p.append(time, text);
-  $('transcript').append(p);
+function loadModel() {
+  if (modelState === 'ready' || modelState === 'loading') return;
+  navigator.storage?.persist?.().catch(() => {});
+  setModel('loading');
+  getWorker().postMessage({ type: 'load' });
 }
 
-// Decoding in a 16 kHz context resamples to what the model expects.
-async function decode(blob) {
-  const context = new AudioContext({ sampleRate: 16000 });
-  try {
-    const buffer = await context.decodeAudioData(await blob.arrayBuffer());
-    const mono = new Float32Array(buffer.length);
-    for (let c = 0; c < buffer.numberOfChannels; c++) {
-      const channel = buffer.getChannelData(c);
-      for (let i = 0; i < mono.length; i++) mono[i] += channel[i] / buffer.numberOfChannels;
+const handlers = {
+  loading({ loaded, total }) {
+    $('modelProgress').value = loaded / total;
+    $('modelText').textContent =
+      loaded < total ? `Loading the speech model: ${megabytes(loaded)} of ${megabytes(total)}` : 'Starting the speech model…';
+  },
+  ready({ gpu, dtype }) {
+    $('gpu').textContent = gpu || 'Not reported by the browser';
+    $('precision').textContent = dtype === 'q4f16' ? '4-bit, half precision' : '4-bit, full precision';
+    setModel('ready');
+    refreshStorage();
+  },
+  part({ index, count }) {
+    const now = performance.now();
+    job.started ??= now;
+    let text = `Transcribing part ${index + 1} of ${count}`;
+    if (index > 0) {
+      const left = ((now - job.started) / index) * (count - index);
+      text += left < 60000 ? ', less than a minute left' : `, about ${Math.ceil(left / 60000)} min left`;
     }
-    return mono;
-  } finally {
-    await context.close();
-  }
-}
+    $('workText').textContent = text;
+    $('workProgress').value = index / count;
+    partial = undefined;
+  },
+  partial({ text }) {
+    if (!partial) {
+      partial = element('p', '');
+      $('transcript').append(partial);
+    }
+    partial.textContent += text;
+    scrollToEnd();
+  },
+  segment({ start, end, text, words, language }) {
+    partial?.remove();
+    partial = undefined;
+    const segment = { start, end, text, words, language };
+    current.segments.push(segment);
+    $('transcript').append(paragraph(segment));
+    scrollToEnd();
+    showCues();
+    saveCurrent(); // After every part, so a crash loses at most one.
+  },
+  done({ stopped }) {
+    if (!stopped) current.elapsed = (performance.now() - job.started) / 1000;
+    if (current.segments.length) saveCurrent();
+    finish(stopped ? 'Stopped.' : current.segments.length ? '' : 'No speech was found.');
+  },
+  error({ text }) {
+    dropWorker();
+    finish();
+    showError(`Transcription failed: ${text}`);
+    checkModel();
+  },
+};
 
-async function transcribe(blob, name) {
-  segments = [];
-  source = name;
-  $('transcript').replaceChildren();
-  setBusy(true);
-  status('Reading the audio…');
-  let audio;
-  try {
-    audio = await decode(blob);
-  } catch {
-    finish('This browser could not read the audio in that file.');
+async function checkModel() {
+  const adapter = await navigator.gpu?.requestAdapter().catch(() => null);
+  if (!adapter) {
+    $('unsupported').hidden = false;
+    setModel('unsupported');
     return;
   }
-  if (!worker) startWorker();
-  worker.postMessage({ audio, language: $('language').value, mode: $('mode').value }, [audio.buffer]);
+  const stored = await store.modelIsStored().catch(() => false);
+  if (!worker) setModel(stored ? 'stored' : 'absent');
+  refreshStorage();
 }
 
-$('file').addEventListener('change', (event) => {
-  const [file] = event.target.files;
-  event.target.value = '';
-  if (file) transcribe(file, file.name);
+// Transcript
+
+function scrollToEnd() {
+  $('transcript').scrollTop = $('transcript').scrollHeight;
+}
+
+function paragraph({ start, text }) {
+  const p = element('p', '', { dir: 'auto' });
+  p.append(element('time', timestamp(start)), text);
+  return p;
+}
+
+function showFacts(note = '') {
+  const facts = [note];
+  if (current?.segments.length) {
+    const languages = [...new Set(current.segments.map((s) => s.language).filter(Boolean))];
+    facts.push(`${countWords(current.segments)} words`, languages.map((code) => LANGUAGES[code] ?? code).join(' and '));
+    if (current.elapsed) facts.push(`${(current.duration / current.elapsed).toFixed(1)} times real time`);
+  }
+  $('facts').textContent = facts.filter(Boolean).join(' · ');
+}
+
+function showTranscript(item) {
+  current = item;
+  const parts = item?.segments.map(paragraph) ?? [];
+  $('transcript').replaceChildren(...(parts.length ? parts : [element('p', 'Your transcript appears here.', { className: 'muted' })]));
+  showCues();
+  showFacts();
+  refreshControls();
+}
+
+function saveCurrent() {
+  if (!store.saveTranscript(current)) showError('This browser could not save the transcript. Download it before you close the page.');
+  showHistory();
+}
+
+async function transcribe() {
+  showError();
+  busy = true;
+  job = {};
+  current = {
+    id: crypto.randomUUID(),
+    source: audio.name,
+    date: new Date().toLocaleString(),
+    duration: audio.samples.length / SAMPLE_RATE,
+    segments: [],
+  };
+  cues = [];
+  $('transcript').replaceChildren();
+  showCues();
+  showFacts();
+  $('workText').textContent = 'Waiting for the speech model…';
+  $('workProgress').value = 0;
+  loadModel();
+  refreshControls();
+  updateWakeLock();
+  getWorker().postMessage({ type: 'transcribe', audio: audio.samples, language: $('language').value, mode: $('mode').value });
+}
+
+function finish(note) {
+  busy = false;
+  partial?.remove();
+  partial = undefined;
+  if (current && !current.segments.length) showTranscript(undefined);
+  showFacts(note);
+  refreshControls();
+  updateWakeLock();
+}
+
+$('stop').addEventListener('click', () => {
+  if (job.started) {
+    $('workText').textContent = 'Stopping…';
+    worker.postMessage({ type: 'stop' });
+  } else {
+    // Still loading the model, which can't be interrupted.
+    dropWorker();
+    finish('Stopped.');
+    checkModel();
+  }
+});
+
+$('clear').addEventListener('click', () => showTranscript(undefined));
+
+// Audio
+
+async function openAudio(blob, name) {
+  showError();
+  busy = true;
+  refreshControls();
+  $('workText').textContent = 'Reading the audio…';
+  $('workProgress').removeAttribute('value');
+  let samples;
+  try {
+    samples = await decode(blob);
+  } catch {
+    finish();
+    showError(`This browser could not read the audio in “${name}”.`);
+    return;
+  }
+  audio = { samples, name };
+  URL.revokeObjectURL(player.src);
+  player.src = URL.createObjectURL(toWav(samples));
+  player.playbackRate = player.defaultPlaybackRate = Number($('speed').value);
+  $('audioName').textContent = `${name} (${shortTime(samples.length / SAMPLE_RATE)})`;
+  $('player').hidden = $('waveform').hidden = false;
+  measureWaveform();
+  transcribe();
+}
+
+function measureWaveform() {
+  const canvas = $('waveform');
+  canvas.width = canvas.clientWidth * devicePixelRatio;
+  canvas.height = canvas.clientHeight * devicePixelRatio;
+  if (audio && !recording) bars = peaks(audio.samples, Math.max(1, Math.floor(canvas.clientWidth / BAR)));
+  drawWaveform();
+}
+
+function drawWaveform() {
+  const canvas = $('waveform');
+  const context = canvas.getContext('2d');
+  const { clientWidth: width, clientHeight: height } = canvas;
+  context.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
+  context.clearRect(0, 0, width, height);
+  context.fillStyle = getComputedStyle(canvas).color;
+  const played = recording ? 1 : player.currentTime / (player.duration || 1);
+  bars.forEach((level, i) => {
+    const size = Math.max(2, level * height);
+    context.globalAlpha = i / bars.length < played ? 1 : 0.35;
+    context.fillRect(i * BAR, (height - size) / 2, BAR - 1.5, size);
+  });
+}
+
+new ResizeObserver(measureWaveform).observe($('waveform'));
+
+$('waveform').addEventListener('click', (event) => {
+  if (!recording && player.duration) player.currentTime = (event.offsetX / $('waveform').clientWidth) * player.duration;
+});
+$('back').addEventListener('click', () => (player.currentTime -= 10));
+$('forward').addEventListener('click', () => (player.currentTime += 10));
+$('speed').addEventListener('change', () => {
+  player.playbackRate = player.defaultPlaybackRate = Number($('speed').value);
+});
+$('again').addEventListener('click', transcribe);
+
+$('choose').addEventListener('click', () => $('file').click());
+$('file').addEventListener('change', () => {
+  const [file] = $('file').files;
+  if (file) openAudio(file, file.name);
+  $('file').value = '';
+});
+
+$('sample').addEventListener('click', async () => {
+  $('sample').disabled = true;
+  try {
+    const response = await fetch(SAMPLE);
+    if (!response.ok) throw new Error();
+    await openAudio(await response.blob(), 'Sample');
+  } catch {
+    showError('The sample could not be downloaded.');
+    refreshControls();
+  }
+});
+
+// Dropping a file anywhere must not make the browser leave the page.
+window.addEventListener('dragover', (event) => {
+  event.preventDefault();
+  $('capture').classList.add('drop');
+});
+window.addEventListener('dragleave', (event) => {
+  if (!event.relatedTarget) $('capture').classList.remove('drop');
+});
+window.addEventListener('drop', (event) => {
+  event.preventDefault();
+  $('capture').classList.remove('drop');
+  const [file] = event.dataTransfer.files;
+  if (file && !$('choose').disabled) openAudio(file, file.name);
 });
 
 $('record').addEventListener('click', async () => {
-  if (recorder) {
-    recorder.stop();
+  if (recording) {
+    recording.stop();
     return;
   }
-  let stream;
+  showError();
+  player.pause();
+  starting = true;
+  refreshControls();
   try {
-    stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    recording = await startRecording((level, seconds) => {
+      bars.push(Math.min(1, level * 1.5));
+      bars = bars.slice(-Math.floor($('waveform').clientWidth / BAR));
+      $('recordTime').textContent = shortTime(seconds);
+      drawWaveform();
+    });
   } catch (error) {
-    status(`No microphone access: ${error.message}`);
+    showError(`The microphone could not be used: ${error.message}`);
     return;
+  } finally {
+    starting = false;
+    refreshControls();
   }
-  const parts = [];
-  recorder = new MediaRecorder(stream);
-  recorder.ondataavailable = (event) => parts.push(event.data);
-  recorder.onstop = () => {
-    stream.getTracks().forEach((track) => track.stop());
-    const blob = new Blob(parts, { type: recorder.mimeType });
-    recorder = undefined;
-    $('record').textContent = 'Record';
-    $('file').disabled = false;
-    transcribe(blob, 'Microphone recording');
-  };
-  recorder.start();
+  bars = [];
   $('record').textContent = 'Stop recording';
-  $('file').disabled = true;
-  status('Recording…');
+  $('player').hidden = true;
+  $('waveform').hidden = $('recordTime').hidden = false;
+  loadModel(); // Ready by the time the recording ends.
+  updateWakeLock();
+
+  const blob = await recording.finished;
+  recording = undefined;
+  $('record').textContent = 'Record';
+  $('recordTime').hidden = true;
+  openAudio(blob, `Recording ${new Date().toLocaleString()}`);
 });
 
-$('stop').addEventListener('click', () => {
-  stopWorker();
-  finish('Stopped.');
-});
+// Subtitles
 
-const markdown = () => toMarkdown(segments, { source, date: new Date().toLocaleString() });
+function showCues() {
+  cues = buildCues(current?.segments ?? []);
+  activeCue = -1;
+  $('cueNow').textContent = cues.length ? 'Play the audio, or pick a line below.' : 'Subtitles appear here.';
+  $('cueNext').textContent = '';
+  $('cues').replaceChildren(
+    ...cues.map((cue, i) => {
+      const item = document.createElement('li');
+      const button = element('button', '', { type: 'button', onclick: () => goToCue(i) });
+      button.append(element('time', shortTime(cue.start)), element('span', cue.text, { dir: 'auto' }));
+      item.append(button);
+      return item;
+    }),
+  );
+  syncCue();
+}
+
+function goToCue(index) {
+  if (!cues[index]) return;
+  if (audio) player.currentTime = cues[index].start + 0.01;
+  highlight(index);
+}
+
+function highlight(index) {
+  if (index === activeCue || !cues[index]) return;
+  const buttons = $('cues').querySelectorAll('button');
+  buttons[activeCue]?.removeAttribute('aria-current');
+  buttons[index].setAttribute('aria-current', 'true');
+  activeCue = index;
+  $('cueNow').textContent = cues[index].text;
+  $('cueNext').textContent = cues[index + 1]?.text ?? '';
+  if ($('follow').checked) {
+    const list = $('cues');
+    list.scrollTop = buttons[index].offsetTop - list.clientHeight / 2;
+  }
+}
+
+function syncCue() {
+  if (audio && player.currentTime > 0) highlight(cueIndexAt(cues, player.currentTime));
+}
+
+$('cuePrevious').addEventListener('click', () => goToCue(Math.max(0, activeCue - 1)));
+$('cueFollowing').addEventListener('click', () => goToCue(activeCue + 1));
+$('cuePlay').addEventListener('click', () => (player.paused ? player.play() : player.pause()));
+player.addEventListener('play', () => ($('cuePlay').textContent = 'Pause'));
+player.addEventListener('pause', () => ($('cuePlay').textContent = 'Play'));
+for (const type of ['timeupdate', 'seeked', 'loadedmetadata']) {
+  player.addEventListener(type, () => {
+    drawWaveform();
+    syncCue();
+  });
+}
+
+function showTab(name) {
+  for (const tab of ['text', 'cue']) {
+    $(`${tab}View`).hidden = tab !== name;
+    $(`${tab}Tab`).setAttribute('aria-pressed', String(tab === name));
+  }
+}
+$('textTab').addEventListener('click', () => showTab('text'));
+$('cueTab').addEventListener('click', () => showTab('cue'));
+
+// Export
 
 $('copy').addEventListener('click', async () => {
-  await navigator.clipboard.writeText(markdown());
-  status('Copied.');
+  try {
+    await navigator.clipboard.writeText(toText(current.segments));
+    $('copy').textContent = 'Copied';
+    setTimeout(() => ($('copy').textContent = 'Copy'), 1500);
+  } catch {
+    showError('The browser did not allow copying.');
+  }
 });
 
-$('download').addEventListener('click', () => {
-  const link = document.createElement('a');
-  link.href = URL.createObjectURL(new Blob([markdown()], { type: 'text/markdown' }));
-  link.download = 'transcript.md';
-  link.click();
-  URL.revokeObjectURL(link.href);
+const exporters = {
+  md: () => toMarkdown(current),
+  txt: () => toText(current.segments),
+  srt: () => toSrt(cues),
+  vtt: () => toVtt(cues),
+};
+document.querySelectorAll('[data-export]').forEach((button) => {
+  button.addEventListener('click', () => {
+    const type = button.dataset.export;
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(new Blob([exporters[type]()], { type: 'text/plain' }));
+    link.download = `${current.source.replace(/\.[^.]{1,5}$/, '').replace(/[^\p{L}\p{N}]+/gu, '-')}.${type}`;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+  });
+});
+
+// History
+
+function showHistory() {
+  const items = store.loadHistory();
+  $('historyPanel').hidden = items.length === 0;
+  $('history').replaceChildren(
+    ...items.map((item) => {
+      const row = element('li', '', { className: 'row' });
+      const label = element('span', item.source, { className: 'grow' });
+      label.append(element('div', `${item.date} · ${shortTime(item.duration)}`, { className: 'muted' }));
+      const open = element('button', 'Open', { type: 'button' });
+      open.onclick = () => {
+        closeAudio();
+        showTranscript(item);
+        $('transcript').scrollIntoView({ block: 'center' });
+      };
+      const remove = element('button', 'Delete', { type: 'button' });
+      remove.onclick = () => {
+        store.deleteTranscript(item.id);
+        showHistory();
+      };
+      row.append(label, open, remove);
+      return row;
+    }),
+  );
+  refreshControls();
+}
+
+// The audio of an older transcript is gone, so the player must not show another one's.
+function closeAudio() {
+  if (recording) return;
+  audio = undefined;
+  player.pause();
+  player.removeAttribute('src');
+  player.load();
+  $('player').hidden = $('waveform').hidden = true;
+}
+
+$('clearHistory').addEventListener('click', () => {
+  store.clearHistory();
+  showHistory();
+});
+
+// Settings and start
+
+$('language').append(...Object.entries(LANGUAGES).map(([code, name]) => new Option(name, code)));
+const settings = store.loadSettings();
+$('language').value = settings.language in LANGUAGES ? settings.language : '';
+$('mode').value = settings.mode === 'verbatim' ? 'verbatim' : 'clean';
+for (const id of ['language', 'mode']) {
+  $(id).addEventListener('change', () => store.saveSettings({ language: $('language').value, mode: $('mode').value }));
+}
+
+$('loadModel').addEventListener('click', loadModel);
+$('removeModel').addEventListener('click', async () => {
+  dropWorker();
+  await store.removeModel();
+  checkModel();
 });
 
 window.addEventListener('beforeunload', (event) => {
-  if (recorder) event.preventDefault();
+  if (recording || busy) event.preventDefault();
 });
+
+navigator.serviceWorker?.register('./sw.js').catch(() => {});
+showHistory();
+refreshControls();
+checkModel();

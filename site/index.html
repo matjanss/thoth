@@ -3,49 +3,147 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#1f5c57">
   <title>Thoth: private meeting transcripts</title>
-  <link rel="stylesheet" href="./style.css">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <main>
-    <h1>Thoth</h1>
-    <p class="sub">Transcripts made on this computer. Your audio is not uploaded anywhere.</p>
+    <header>
+      <img src="icon.svg" alt="" width="44" height="44">
+      <div>
+        <h1>Thoth</h1>
+        <p class="muted">Transcripts made on this computer. Your audio is not uploaded.</p>
+      </div>
+    </header>
 
-    <section>
+    <p id="unsupported" class="alert" hidden>
+      Thoth needs WebGPU, and this browser doesn't offer it. Use a current version of Edge or Chrome,
+      or Firefox or Safari on a Mac, with hardware acceleration switched on.
+    </p>
+    <p id="error" class="alert" role="alert" hidden></p>
+
+    <section id="modelCard">
       <div class="row">
-        <label>Language
-          <select id="language">
-            <option value="">Detect automatically</option>
-            <option value="en">English</option>
-            <option value="nl">Dutch</option>
-          </select>
-        </label>
+        <p id="modelText" class="grow" role="status">Checking for the speech model…</p>
+        <button id="loadModel" type="button" class="primary" hidden>Download model</button>
+      </div>
+      <progress id="modelProgress" max="1" value="0" hidden></progress>
+    </section>
+
+    <section id="capture">
+      <div class="row">
+        <label>Language <select id="language"></select></label>
         <label>Style
           <select id="mode">
-            <option value="clean">Clean (no fillers)</option>
+            <option value="clean">Clean, without fillers</option>
             <option value="verbatim">Verbatim</option>
           </select>
         </label>
       </div>
       <div class="row">
-        <button id="record" type="button">Record</button>
-        <label>Or choose a file <input id="file" type="file" accept="audio/*,video/*"></label>
-        <button id="stop" type="button" hidden>Stop transcribing</button>
+        <button id="record" type="button" class="primary">Record</button>
+        <button id="choose" type="button">Choose a file</button>
+        <button id="sample" type="button">Try a sample</button>
+        <input id="file" type="file" accept="audio/*,video/*" hidden>
+        <span id="recordTime" class="time" hidden>00:00</span>
       </div>
-      <p class="hint">The first run downloads the speech model. Later runs use the copy kept by your browser.</p>
-      <p id="status" role="status"></p>
-      <progress id="progress" max="1" hidden></progress>
+      <p class="muted">You can also drop an audio or video file here.</p>
+
+      <canvas id="waveform" height="72" hidden></canvas>
+      <div id="player" hidden>
+        <p id="audioName"></p>
+        <audio id="audio" controls></audio>
+        <div class="row">
+          <button id="back" type="button">Back 10 s</button>
+          <button id="forward" type="button">Forward 10 s</button>
+          <label>Speed
+            <select id="speed">
+              <option>0.75</option><option selected>1</option><option>1.25</option><option>1.5</option><option>2</option>
+            </select>
+          </label>
+          <button id="again" type="button">Transcribe again</button>
+        </div>
+      </div>
     </section>
 
     <section>
       <div class="row">
-        <h2>Transcript</h2>
-        <button id="copy" type="button" disabled>Copy</button>
-        <button id="download" type="button" disabled>Download .md</button>
+        <h2 class="grow">Transcript</h2>
+        <button id="copy" type="button">Copy</button>
+        <button id="clear" type="button">Clear</button>
       </div>
-      <div id="transcript"></div>
+      <div id="working" class="row" hidden>
+        <p id="workText" class="grow" role="status"></p>
+        <button id="stop" type="button">Stop</button>
+        <progress id="workProgress" max="1" value="0"></progress>
+      </div>
+      <p id="facts" class="muted"></p>
+      <div class="row tabs" role="group" aria-label="View">
+        <button id="textTab" type="button" aria-pressed="true">Text</button>
+        <button id="cueTab" type="button" aria-pressed="false">Subtitles</button>
+      </div>
+      <div id="textView">
+        <div id="transcript"><p class="muted">Your transcript appears here.</p></div>
+      </div>
+      <div id="cueView" hidden>
+        <div class="stage">
+          <p id="cueNow">Play the audio, or pick a line below.</p>
+          <p id="cueNext" class="muted"></p>
+        </div>
+        <div class="row">
+          <button id="cuePrevious" type="button">Previous</button>
+          <button id="cuePlay" type="button">Play</button>
+          <button id="cueFollowing" type="button">Next</button>
+          <label><input id="follow" type="checkbox" checked> Scroll along</label>
+        </div>
+        <ol id="cues"></ol>
+      </div>
+      <div class="row">
+        <span class="muted">Download</span>
+        <button type="button" data-export="md">Markdown for Mistral</button>
+        <button type="button" data-export="txt">Text</button>
+        <button type="button" data-export="srt">SRT</button>
+        <button type="button" data-export="vtt">VTT</button>
+      </div>
     </section>
+
+    <details id="historyPanel">
+      <summary>Recent transcripts</summary>
+      <p class="muted">The last 20 are kept in this browser, without their audio.</p>
+      <ul id="history"></ul>
+      <button id="clearHistory" type="button">Delete all</button>
+    </details>
+
+    <details>
+      <summary>Model and storage</summary>
+      <dl>
+        <dt>Graphics</dt><dd id="gpu">Shown once the model is loaded</dd>
+        <dt>Model version</dt><dd id="precision">Shown once the model is loaded</dd>
+        <dt>Stored in this browser</dt><dd id="stored">0 MB</dd>
+      </dl>
+      <button id="removeModel" type="button">Remove the model</button>
+    </details>
+
+    <details>
+      <summary>About</summary>
+      <p>
+        Thoth transcribes with
+        <a href="https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano">Cohere Transcribe 2 Nano</a>,
+        an open model that runs on this computer's graphics chip. The page downloads the model once.
+        After that it also works without a connection, as long as the browser keeps the files.
+      </p>
+      <p>
+        It understands 14 languages. With “Detect automatically” the language is detected again for every part
+        of up to 35 seconds, so a meeting can switch between Dutch and English.
+        Check names, numbers and decisions against the audio, because the model makes mistakes.
+      </p>
+      <p>The larger Cohere Transcribe 2 makes fewer mistakes but is a much bigger download, so it isn't used here.</p>
+      <p>Built with <a href="https://github.com/huggingface/transformers.js">Transformers.js</a>. Both are Apache 2.0.</p>
+    </details>
   </main>
-  <script type="module" src="./app.js"></script>
+  <script type="module" src="app.js"></script>
 </body>
 </html>

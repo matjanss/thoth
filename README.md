@@ -2,8 +2,15 @@
 
 Meeting transcripts made in the browser. Audio is processed on the computer and is not uploaded.
 
-It records from the microphone or reads an audio file, transcribes it with
-Cohere Transcribe 2 Nano and exports a Markdown file.
+It needs a browser with WebGPU: Edge or Chrome, or Firefox or Safari on a Mac.
+
+- Record from the microphone, or open an audio or video file
+- 14 languages, detected per part of up to 35 seconds, clean or verbatim
+- Text appears while it is written, with a player, a waveform and timed subtitles
+- Export as Markdown, text, SRT or VTT
+- The last 20 transcripts are kept in the browser, without audio
+- Works offline after the first use
+
 Not built yet: speaker labels and call audio capture.
 
 ## Run locally
