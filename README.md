@@ -6,12 +6,13 @@ It needs a browser with WebGPU: Edge or Chrome, or Firefox or Safari on a Mac.
 
 - Record from the microphone, or open an audio or video file
 - 14 languages, detected per part of up to 35 seconds, clean or verbatim
+- Up to 8 speakers told apart by voice and numbered in order of appearance
 - Text appears while it is written, with a player, a waveform and timed subtitles
 - Export as Markdown, text, SRT or VTT
 - The last 20 transcripts are kept in the browser, without audio
 - Works offline after the first use
 
-Not built yet: speaker labels and call audio capture.
+Not built yet: names for speakers and call audio capture.
 
 ## Run locally
 
@@ -25,4 +26,6 @@ A push to `main` deploys `site/` with GitHub Actions. In the repository,
 ## Uses
 
 - [Transformers.js](https://github.com/huggingface/transformers.js) (Apache 2.0)
-- [Cohere Transcribe 2 Nano, ONNX](https://huggingface.co/onnx-community/cohere-transcribe-2.0-nano-ONNX)
+- [Cohere Transcribe 2 Nano, ONNX](https://huggingface.co/onnx-community/cohere-transcribe-2.0-nano-ONNX) (Apache 2.0)
+- [Nemotron 3 Diarization, ONNX](https://huggingface.co/onnx-community/Nemotron-3-Diarization-ONNX) (OpenMDW 1.1).
+  `site/diarize.js` follows the Apache 2.0 reference code in Hugging Face Transformers.

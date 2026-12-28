@@ -1,31 +1,43 @@
 import {
-  pipeline,
-  TextStreamer,
   InterruptableStoppingCriteria,
+  pipeline,
+  PreTrainedModel,
+  Tensor,
+  TextStreamer,
 } from 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.4.0';
+import { diarize, speakerFinder } from './diarize.js';
+import { splitTurns } from './format.js';
 
-const MODEL = 'onnx-community/cohere-transcribe-2.0-nano-ONNX';
+const SPEECH_MODEL = 'onnx-community/cohere-transcribe-2.0-nano-ONNX';
+const SPEAKER_MODEL = 'onnx-community/Nemotron-3-Diarization-ONNX';
 const stopping = new InterruptableStoppingCriteria();
 let loading;
 
 async function create(dtype) {
   const files = new Map();
-  const transcriber = await pipeline('automatic-speech-recognition', MODEL, {
-    device: 'webgpu',
-    dtype,
-    progress_callback: (p) => {
-      if (p.status !== 'progress') return;
-      files.set(p.file, p);
-      let loaded = 0;
-      let total = 0;
-      for (const f of files.values()) {
-        loaded += f.loaded;
-        total += f.total;
-      }
-      postMessage({ type: 'loading', loaded, total });
-    },
-  });
-  return { transcriber, dtype };
+  const progress_callback = (p) => {
+    if (p.status !== 'progress') return;
+    files.set(`${p.name}/${p.file}`, p);
+    let loaded = 0;
+    let total = 0;
+    for (const f of files.values()) {
+      loaded += f.loaded;
+      total += f.total;
+    }
+    postMessage({ type: 'loading', loaded, total });
+  };
+  const options = { device: 'webgpu', dtype, progress_callback };
+  const [transcriber, speakerModel] = await Promise.all([
+    pipeline('automatic-speech-recognition', SPEECH_MODEL, options),
+    // Transformers.js doesn't know this model, but can load and run it when it is described as a custom one.
+    PreTrainedModel.from_pretrained(SPEAKER_MODEL, {
+      ...options,
+      config: { model_type: 'custom', 'transformers.js_config': { use_external_data_format: true } },
+    }).catch((error) => {
+      console.warn('No speaker labels:', error);
+    }),
+  ]);
+  return { transcriber, speakerModel, dtype };
 }
 
 async function load() {
@@ -38,7 +50,7 @@ async function load() {
   result ??= await create('q4');
   const { vendor, architecture } = adapter.info ?? {};
   postMessage({ type: 'ready', gpu: [vendor, architecture].filter(Boolean).join(' '), dtype: result.dtype });
-  return result.transcriber;
+  return result;
 }
 
 function ensureLoaded() {
@@ -49,8 +61,34 @@ function ensureLoaded() {
   return loading;
 }
 
+async function runSpeakerModel(model, { features, frames, cached, cachedBlocks, blocks }) {
+  const output = await model({
+    input_features: new Tensor('float32', features, [1, frames, 128]),
+    cached_embeds: new Tensor('float32', cached, [1, cachedBlocks, 512]),
+    attention_mask: new Tensor('int64', new BigInt64Array(blocks).fill(1n), [1, blocks]),
+  });
+  return { logits: output.logits.data, embeddings: output.chunk_embeds.data, silence: output.silence_embeds.data };
+}
+
+// Returns a function that adds speakers to words. Without a working speaker model the transcript goes on unlabelled.
+async function findSpeakers(model, audio) {
+  try {
+    if (!model) throw new Error('the speaker model did not load');
+    const activity = await diarize(audio, (input) => runSpeakerModel(model, input), (done) => {
+      postMessage({ type: 'speakers', done });
+      return !stopping.interrupted;
+    });
+    if (activity) return speakerFinder(activity);
+  } catch (error) {
+    postMessage({ type: 'unlabelled', text: error?.message ?? String(error) });
+  }
+  return (words) => words;
+}
+
 async function transcribe({ audio, language, mode }) {
-  const { processor, model, tokenizer } = await ensureLoaded();
+  const { transcriber, speakerModel } = await ensureLoaded();
+  const { processor, model, tokenizer } = transcriber;
+  const addSpeakers = await findSpeakers(speakerModel, audio);
   const { sampling_rate, hop_length } = processor.feature_extractor.config;
   const chunks = processor.feature_extractor.split_audio(audio);
   let offset = 0;
@@ -84,7 +122,8 @@ async function transcribe({ audio, language, mode }) {
         const words = processor
           .align_word_timestamps(text, alignment_logits, detected)
           .chunks.map((w) => ({ text: w.text, start: offset + w.timestamp[0], end: offset + w.timestamp[1] }));
-        postMessage({ type: 'segment', start: offset, end: offset + duration, text, words, language: detected });
+        const part = { start: offset, end: offset + duration, text, words: addSpeakers(words), language: detected };
+        for (const turn of splitTurns(part)) postMessage({ type: 'segment', ...turn });
       }
     }
     offset += duration;

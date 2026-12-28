@@ -27,8 +27,8 @@
 
     <section id="modelCard">
       <div class="row">
-        <p id="modelText" class="grow" role="status">Checking for the speech model…</p>
-        <button id="loadModel" type="button" class="primary" hidden>Download model</button>
+        <p id="modelText" class="grow" role="status">Checking for the speech models…</p>
+        <button id="loadModel" type="button" class="primary" hidden>Download models</button>
       </div>
       <progress id="modelProgress" max="1" value="0" hidden></progress>
     </section>
@@ -120,11 +120,11 @@
     <details>
       <summary>Model and storage</summary>
       <dl>
-        <dt>Graphics</dt><dd id="gpu">Shown once the model is loaded</dd>
-        <dt>Model version</dt><dd id="precision">Shown once the model is loaded</dd>
+        <dt>Graphics</dt><dd id="gpu">Shown once the models are loaded</dd>
+        <dt>Model version</dt><dd id="precision">Shown once the models are loaded</dd>
         <dt>Stored in this browser</dt><dd id="stored">0 MB</dd>
       </dl>
-      <button id="removeModel" type="button">Remove the model</button>
+      <button id="removeModel" type="button">Remove the models</button>
     </details>
 
     <details>
@@ -132,16 +132,21 @@
       <p>
         Thoth transcribes with
         <a href="https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano">Cohere Transcribe 2 Nano</a>,
-        an open model that runs on this computer's graphics chip. The page downloads the model once.
+        an open model that runs on this computer's graphics chip. The page downloads its models once.
         After that it also works without a connection, as long as the browser keeps the files.
       </p>
       <p>
-        It understands 14 languages. With “Detect automatically” the language is detected again for every part
+        <a href="https://huggingface.co/nvidia/Nemotron-3-Diarization">Nemotron 3 Diarization</a> tells up to eight
+        speakers apart by their voices and numbers them in order of appearance. It doesn't know who they are, keeps no
+        voice profiles, and can mix people up, mostly when they talk at once or sit far from the microphone.
+      </p>
+      <p>
+        Cohere Transcribe understands 14 languages. With “Detect automatically” the language is detected again for every part
         of up to 35 seconds, so a meeting can switch between Dutch and English.
         Check names, numbers and decisions against the audio, because the model makes mistakes.
       </p>
       <p>The larger Cohere Transcribe 2 makes fewer mistakes but is a much bigger download, so it isn't used here.</p>
-      <p>Built with <a href="https://github.com/huggingface/transformers.js">Transformers.js</a>. Both are Apache 2.0.</p>
+      <p>Built with <a href="https://github.com/huggingface/transformers.js">Transformers.js</a>. It and Cohere Transcribe are Apache 2.0, Nemotron 3 Diarization is OpenMDW 1.1.</p>
     </details>
   </main>
   <script type="module" src="app.js"></script>

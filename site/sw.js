@@ -2,7 +2,7 @@
 // Publishing replaces "dev" with the commit, so every release stores a complete set of its own files.
 const APP = 'thoth-app-dev';
 const LIBRARIES = 'thoth-libraries';
-const FILES = ['./', 'style.css', 'app.js', 'audio.js', 'format.js', 'store.js', 'worker.js', 'icon.svg', 'manifest.webmanifest'];
+const FILES = ['./', 'style.css', 'app.js', 'audio.js', 'format.js', 'store.js', 'worker.js', 'diarize.js', 'icon.svg', 'manifest.webmanifest'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(

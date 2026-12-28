@@ -44,12 +44,14 @@ progress { width: 100%; accent-color: var(--accent); }
 #audioName, #transcript, #cues, #history { overflow-wrap: anywhere; }
 audio { width: 100%; }
 #transcript { display: grid; gap: 0.75rem; max-height: 60vh; overflow-y: auto; }
-#transcript time { color: var(--muted); display: block; font-size: 0.85rem; }
+#transcript .heading { display: block; font-size: 0.85rem; }
+#transcript time { color: var(--muted); }
 .stage { text-align: center; padding: 1.25rem 1rem; border: 1px solid var(--line); border-radius: 8px; min-height: 7.5rem; margin-bottom: 0.75rem; }
 #cueNow { font-size: 1.25rem; font-weight: 600; }
 #cues { list-style: none; margin: 0.75rem 0 0; padding: 0; max-height: 45vh; overflow-y: auto; position: relative; }
 #cues button { display: flex; gap: 0.75rem; width: 100%; text-align: left; border: 0; }
 #cues time { color: var(--muted); }
+#cues b { flex: none; }
 #cues [aria-current] { background: light-dark(#e2efec, #26403c); }
 #history { padding: 0; list-style: none; display: grid; gap: 0.6rem; }
 dl { display: grid; grid-template-columns: auto 1fr; gap: 0.3rem 1rem; }

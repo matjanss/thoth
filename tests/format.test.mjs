@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildCues, countWords, cueIndexAt, shortTime, timestamp, toMarkdown, toSrt, toVtt } from '../site/format.js';
+import {
+  buildCues, countWords, cueIndexAt, shortTime, splitTurns, timestamp, toMarkdown, toSrt, toText, toVtt,
+} from '../site/format.js';
 import { peaks, toWav } from '../site/audio.js';
 
 const word = (text, start, end) => ({ text, start, end });
@@ -41,6 +43,19 @@ test('Markdown and word count', () => {
   const segments = [{ start: 35, text: 'Hallo daar.' }];
   assert.match(toMarkdown({ source: 'a.m4a', date: 'today', segments }), /- Source: a\.m4a[^]*\[00:00:35\] Hallo daar\./);
   assert.equal(countWords(segments), 2);
+});
+
+test('turns split where the speaker changes', () => {
+  const said = (text, start, speaker) => ({ ...word(text, start, start + 1), speaker });
+  const part = { start: 0, end: 9, text: 'Hoi Anna. Dag!', words: [said('Hoi', 1, 0), said('Anna.', 2, 0), said('Dag!', 3, 1)], language: 'nl' };
+  const turns = splitTurns(part);
+  assert.deepEqual(turns.map((t) => [t.start, t.end, t.text, t.speaker]), [[1, 3, 'Hoi Anna.', 0], [3, 4, 'Dag!', 1]]);
+  assert.equal(toText(turns), 'Speaker 1: Hoi Anna.\n\nSpeaker 2: Dag!');
+  assert.equal(countWords(turns), 3);
+  assert.match(toMarkdown({ source: 'a', date: 'b', segments: turns }), /Speakers: 2,[^]*\[00:00:03\] \*\*Speaker 2:\*\* Dag!/);
+  assert.match(toVtt(buildCues(turns)), /<v Speaker 2>Dag!/);
+  assert.match(toSrt(buildCues(turns)), /\nSpeaker 1: Hoi Anna\.\n/);
+  assert.deepEqual(splitTurns({ start: 0, end: 9, text: 'Hoi', words: [] }), [{ start: 0, end: 9, text: 'Hoi', words: [] }]);
 });
 
 test('waveform and WAV', () => {

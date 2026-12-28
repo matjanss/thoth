@@ -46,7 +46,7 @@ export const clearHistory = () => localStorage.removeItem(HISTORY);
 export async function modelIsStored() {
   if (!(await globalThis.caches?.has(MODEL_CACHE))) return false;
   const keys = await (await caches.open(MODEL_CACHE)).keys();
-  return ['encoder_model_', 'decoder_model_'].every((name) =>
+  return ['encoder_model_', 'decoder_model_', 'Nemotron-3-Diarization'].every((name) =>
     keys.some(({ url }) => url.includes(name) && url.endsWith('.onnx_data')),
   );
 }

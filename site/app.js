@@ -1,5 +1,7 @@
 import { decode, peaks, SAMPLE_RATE, startRecording, toWav } from './audio.js';
-import { buildCues, countWords, cueIndexAt, shortTime, timestamp, toMarkdown, toSrt, toText, toVtt } from './format.js';
+import {
+  buildCues, countSpeakers, countWords, cueIndexAt, shortTime, speakerName, timestamp, toMarkdown, toSrt, toText, toVtt,
+} from './format.js';
 import * as store from './store.js';
 
 const LANGUAGES = {
@@ -67,13 +69,13 @@ function setModel(state) {
   modelState = state;
   $('modelText').textContent = {
     unsupported: 'Transcription is not available in this browser.',
-    absent: 'The speech model is not on this computer yet. It is a one-time download of about 370 to 540 MB.',
-    stored: 'The speech model is stored on this computer and loads when you need it.',
-    loading: 'Starting the speech model…',
-    ready: 'The speech model is ready.',
+    absent: 'The speech models are not on this computer yet. They are a one-time download of about 450 to 620 MB.',
+    stored: 'The speech models are stored on this computer and load when you need them.',
+    loading: 'Starting the speech models…',
+    ready: 'The speech models are ready.',
   }[state];
   $('loadModel').hidden = !['absent', 'stored'].includes(state);
-  $('loadModel').textContent = state === 'absent' ? 'Download model' : 'Load now';
+  $('loadModel').textContent = state === 'absent' ? 'Download models' : 'Load now';
   $('modelProgress').hidden = state !== 'loading';
   refreshControls();
 }
@@ -108,7 +110,7 @@ const handlers = {
   loading({ loaded, total }) {
     $('modelProgress').value = loaded / total;
     $('modelText').textContent =
-      loaded < total ? `Loading the speech model: ${megabytes(loaded)} of ${megabytes(total)}` : 'Starting the speech model…';
+      loaded < total ? `Loading the speech models: ${megabytes(loaded)} of ${megabytes(total)}` : 'Starting the speech models…';
   },
   ready({ gpu, dtype }) {
     $('gpu').textContent = gpu || 'Not reported by the browser';
@@ -116,12 +118,21 @@ const handlers = {
     setModel('ready');
     refreshStorage();
   },
+  speakers({ done }) {
+    job.started ??= performance.now();
+    $('workText').textContent = 'Listening for who speaks when';
+    $('workProgress').value = done;
+  },
+  unlabelled({ text }) {
+    showError(`The speakers could not be labelled: ${text}. The transcript continues without them.`);
+  },
   part({ index, count }) {
     const now = performance.now();
     job.started ??= now;
+    job.writing ??= now;
     let text = `Transcribing part ${index + 1} of ${count}`;
     if (index > 0) {
-      const left = ((now - job.started) / index) * (count - index);
+      const left = ((now - job.writing) / index) * (count - index);
       text += left < 60000 ? ', less than a minute left' : `, about ${Math.ceil(left / 60000)} min left`;
     }
     $('workText').textContent = text;
@@ -136,10 +147,10 @@ const handlers = {
     partial.textContent += text;
     scrollToEnd();
   },
-  segment({ start, end, text, words, language }) {
+  segment({ start, end, text, words, language, speaker }) {
     partial?.remove();
     partial = undefined;
-    const segment = { start, end, text, words, language };
+    const segment = { start, end, text, words, language, speaker };
     current.segments.push(segment);
     $('transcript').append(paragraph(segment));
     scrollToEnd();
@@ -177,9 +188,12 @@ function scrollToEnd() {
   $('transcript').scrollTop = $('transcript').scrollHeight;
 }
 
-function paragraph({ start, text }) {
+function paragraph({ start, text, speaker }) {
   const p = element('p', '', { dir: 'auto' });
-  p.append(element('time', timestamp(start)), text);
+  const heading = element('span', '', { className: 'heading' });
+  if (speaker !== undefined) heading.append(element('b', speakerName(speaker)), ' ');
+  heading.append(element('time', timestamp(start)));
+  p.append(heading, text);
   return p;
 }
 
@@ -187,6 +201,8 @@ function showFacts(note = '') {
   const facts = [note];
   if (current?.segments.length) {
     const languages = [...new Set(current.segments.map((s) => s.language).filter(Boolean))];
+    const speakers = countSpeakers(current.segments);
+    if (speakers) facts.push(speakers === 1 ? '1 speaker' : `${speakers} speakers`);
     facts.push(`${countWords(current.segments)} words`, languages.map((code) => LANGUAGES[code] ?? code).join(' and '));
     if (current.elapsed) facts.push(`${(current.duration / current.elapsed).toFixed(1)} times real time`);
   }
@@ -222,7 +238,7 @@ async function transcribe() {
   $('transcript').replaceChildren();
   showCues();
   showFacts();
-  $('workText').textContent = 'Waiting for the speech model…';
+  $('workText').textContent = 'Waiting for the speech models…';
   $('workProgress').value = 0;
   loadModel();
   refreshControls();
@@ -397,7 +413,9 @@ function showCues() {
     ...cues.map((cue, i) => {
       const item = document.createElement('li');
       const button = element('button', '', { type: 'button', onclick: () => goToCue(i) });
-      button.append(element('time', shortTime(cue.start)), element('span', cue.text, { dir: 'auto' }));
+      button.append(element('time', shortTime(cue.start)));
+      if (cue.speaker !== undefined && cue.speaker !== cues[i - 1]?.speaker) button.append(element('b', speakerName(cue.speaker)));
+      button.append(element('span', cue.text, { dir: 'auto' }));
       item.append(button);
       return item;
     }),
