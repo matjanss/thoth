@@ -6,10 +6,11 @@ let loading;
 async function load() {
   const adapter = await navigator.gpu?.requestAdapter();
   const device = adapter ? 'webgpu' : 'wasm';
+  const dtype = adapter?.features.has('shader-f16') ? 'q4f16' : 'q4';
   const files = new Map();
   return pipeline('automatic-speech-recognition', MODEL, {
     device,
-    dtype: 'q4',
+    dtype,
     progress_callback: (p) => {
       if (p.status !== 'progress') return;
       files.set(p.file, p);
