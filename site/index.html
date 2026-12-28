@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Thoth: private meeting transcripts</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main>
+    <h1>Thoth</h1>
+    <p class="sub">Transcripts made on this computer. Your audio is not uploaded anywhere.</p>
+
+    <section>
+      <div class="row">
+        <label>Language
+          <select id="language">
+            <option value="">Detect automatically</option>
+            <option value="en">English</option>
+            <option value="nl">Dutch</option>
+          </select>
+        </label>
+        <label>Style
+          <select id="mode">
+            <option value="clean">Clean (no fillers)</option>
+            <option value="verbatim">Verbatim</option>
+          </select>
+        </label>
+      </div>
+      <div class="row">
+        <button id="record" type="button">Record</button>
+        <label>Or choose a file <input id="file" type="file" accept="audio/*,video/*"></label>
+        <button id="stop" type="button" hidden>Stop transcribing</button>
+      </div>
+      <p class="hint">The first run downloads the speech model. Later runs use the copy kept by your browser.</p>
+      <p id="status" role="status"></p>
+      <progress id="progress" max="1" hidden></progress>
+    </section>
+
+    <section>
+      <div class="row">
+        <h2>Transcript</h2>
+        <button id="copy" type="button" disabled>Copy</button>
+        <button id="download" type="button" disabled>Download .md</button>
+      </div>
+      <div id="transcript"></div>
+    </section>
+  </main>
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
