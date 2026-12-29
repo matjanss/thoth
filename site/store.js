@@ -1,5 +1,5 @@
 // Settings, saved transcripts and the downloaded models. All of it stays in this browser.
-import { DEV, HISTORY, isOwnCache, MODEL_CACHE, SETTINGS } from './edition.js';
+import { DEV, HISTORY, isOwnCache, MODEL_CACHE, SETTINGS, WRITING } from './edition.js';
 import { MODELS, storedModels } from './models.js';
 
 const MAX_ITEMS = 20;
@@ -22,6 +22,22 @@ export function saveSettings(settings) {
   } catch {
     // Storage is blocked: settings last until the page closes.
   }
+}
+
+// Remembers per tab that a summary is being written. Browsers reload a page that runs out of memory, without a warning,
+// and then this is still there.
+export function setWriting(on) {
+  try {
+    if (on) sessionStorage.setItem(WRITING, 'true');
+    else sessionStorage.removeItem(WRITING);
+  } catch {
+    // Storage is blocked: then nothing is noticed.
+  }
+}
+export function wasWriting() {
+  const found = read(WRITING, false, () => sessionStorage);
+  setWriting(false);
+  return found;
 }
 
 export const loadHistory = () => read(HISTORY, [], transcripts);

@@ -14,5 +14,5 @@ test('storage is only reached through the files that keep dev and stable apart',
   const users = readdirSync(site)
     .filter((file) => file.endsWith('.js'))
     .filter((file) => /\b(localStorage|sessionStorage|indexedDB|caches|getDirectory|cookie)\b/.test(readFileSync(new URL(file, site), 'utf8')));
-  assert.deepEqual(users.sort(), ['store.js', 'sw.js', 'worker.js']);
+  assert.deepEqual(users.sort(), ['engine.js', 'store.js', 'sw.js']);
 });

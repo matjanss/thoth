@@ -1,7 +1,8 @@
 import { mainLanguage, speakerName, toMarkdown } from './format.js';
 
-// Who writes the summary. Claude and ChatGPT are only opened: the user signs in and pastes there, so Thoth holds no account.
+// Who writes the summary: a model on this computer, or one of the others. Claude and ChatGPT are only opened: the user signs in and pastes there, so Thoth holds no account.
 export const WRITERS = {
+  device: { name: 'This computer' },
   none: { name: 'Nobody, I only want the transcript' },
   mistral: { name: 'Our own Mistral' },
   claude: { name: 'Claude', company: 'Anthropic', site: 'claude.ai', url: 'https://claude.ai/new' },

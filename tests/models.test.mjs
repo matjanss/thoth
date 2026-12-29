@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { SPEAKERS, SPEECH, storedModels } from '../site/models.js';
+import { partsOf, SPEAKERS, SPEECH, storedModels, SUMMARY, summaryFits } from '../site/models.js';
 
 const file = (repo, name, bytes) => ({ url: `https://huggingface.co/${repo}/resolve/main/onnx/${name}`, bytes });
 
@@ -22,4 +22,24 @@ test('the full model is only complete with both parts of its encoder', () => {
   ];
   assert.equal(storedModels(parts).full.complete, false);
   assert.equal(storedModels([...parts, file(SPEECH.full.repo, 'encoder_model_q4.onnx_data_1', 1047)]).full.complete, true);
+});
+
+test('the summary model is only complete with every part', () => {
+  const parts = SUMMARY.files.flatMap(partsOf).map(({ url, start, end }) => ({ url, bytes: end - start }));
+  const total = SUMMARY.files.reduce((sum, { size }) => sum + size, 0);
+  assert.deepEqual(storedModels(parts).summary, { bytes: total, complete: true });
+  assert.equal(storedModels(parts.slice(1)).summary.complete, false);
+  assert.equal(new Set(parts.map(({ url }) => url)).size, parts.length);
+});
+
+test('which devices write summaries', () => {
+  const adapter = (size, ...features) => ({ features: new Set(features), limits: { maxBufferSize: size, maxStorageBufferBindingSize: size } });
+  const good = adapter(4e9, 'shader-f16');
+  assert.equal(summaryFits({ adapter: good, memory: 16 }), 'yes');
+  assert.equal(summaryFits({ adapter: good }), 'yes'); // Firefox and Safari don't say.
+  assert.equal(summaryFits({ adapter: good, memory: 8 }), 'maybe');
+  assert.equal(summaryFits({ adapter: good, memory: 16, mobile: true }), 'no');
+  assert.equal(summaryFits({ adapter: adapter(4e9), memory: 16 }), 'no');
+  assert.equal(summaryFits({ adapter: adapter(1e8, 'shader-f16'), memory: 16 }), 'no');
+  assert.equal(summaryFits({ adapter: null }), 'no');
 });

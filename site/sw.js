@@ -5,7 +5,7 @@ const FOLDER = new URL('./', location.href).pathname;
 const PREFIX = FOLDER.endsWith('/dev/') ? 'dev-thoth-' : 'thoth-';
 const APP = PREFIX + 'thoth-app-dev'.slice(6);
 const LIBRARIES = `${PREFIX}lib`;
-const FILES = ['./', 'style.css', 'app.js', 'audio.js', 'calls.js', 'live.js', 'tap.js', 'format.js', 'models.js', 'speakers.js', 'store.js', 'summary.js', 'worker.js', 'net.js', 'diarize.js', 'edition.js', 'icon.svg', 'fonts/latin.woff2', 'fonts/latin-ext.woff2', 'manifest.webmanifest'];
+const FILES = ['./', 'style.css', 'app.js', 'audio.js', 'calls.js', 'live.js', 'tap.js', 'format.js', 'models.js', 'speakers.js', 'store.js', 'summary.js', 'worker.js', 'writer.js', 'engine.js', 'markdown.js', 'net.js', 'diarize.js', 'edition.js', 'icon.svg', 'fonts/latin.woff2', 'fonts/latin-ext.woff2', 'manifest.webmanifest'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(

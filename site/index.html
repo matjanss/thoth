@@ -197,7 +197,7 @@
             </label>
           </div>
           <label id="timesLabel" class="check"><input id="times" class="switch" type="checkbox"> Add the time of each passage, to check it against the audio</label>
-          <label class="check"><input id="hideNames" class="switch" type="checkbox"> Replace the names I gave with Speaker 1, Speaker 2 and so on</label>
+          <label id="hideNamesLabel" class="check"><input id="hideNames" class="switch" type="checkbox"> Replace the names I gave with Speaker 1, Speaker 2 and so on</label>
           <p id="hideNamesHint" class="muted">Names that people say aloud stay in the transcript.</p>
           <label class="field">Your own instructions (optional)
             <textarea id="own" rows="3" maxlength="2000" placeholder="For example: put the budget first, and keep it under one page"></textarea>
@@ -209,6 +209,19 @@
           <p id="summaryHint" class="muted"></p>
           <p id="summaryStatus" class="notice" role="status" hidden></p>
         </div>
+        <div id="summaryWork" hidden>
+          <p id="summaryStep" class="grow" role="status"></p>
+          <button id="summaryStop" type="button"><svg class="icon" aria-hidden="true"><use href="#i-stop"/></svg>Stop</button>
+          <progress id="summaryProgress" max="1" aria-label="Progress of the summary"></progress>
+        </div>
+        <section id="summaryResult" aria-label="Summary" hidden>
+          <div class="row">
+            <p id="summaryBy" class="muted grow"></p>
+            <button id="summaryCopy" type="button"><svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg><span id="summaryCopyLabel">Copy</span></button>
+            <button id="summarySave" type="button"><svg class="icon" aria-hidden="true"><use href="#i-down"/></svg>Download</button>
+          </div>
+          <div id="summaryText" dir="auto"></div>
+        </section>
       </div>
     </section>
   </main>
@@ -255,11 +268,23 @@
             <label class="check"><input id="openFile" class="switch" type="checkbox"> Show the “Open a file” button</label>
             <p class="muted">For transcribing a recording you already have. Without the button, you can still drop a file on the window.</p>
           </div>
+          <div class="setting">
+            <label class="field">Summaries on this computer
+              <select id="deviceSummary">
+                <option value="auto">Automatic: if this computer can do it</option>
+                <option value="on">On</option>
+                <option value="off">Off</option>
+              </select>
+            </label>
+            <p id="deviceState" class="muted"></p>
+            <p class="muted">A language model on this computer then writes the summary, and the transcript stays here. It is a one-time download, and Thoth asks first. You can still choose Mistral, Claude or ChatGPT for any transcript, on its Summary tab.</p>
+          </div>
         </section>
 
         <section id="modelsPane" hidden>
           <label class="field">Speech model <select id="speech"></select></label>
           <p id="speechHint" class="muted"></p>
+          <p id="summaryModel" class="muted"></p>
           <h3>In use</h3>
           <dl id="models"></dl>
           <h3>Stored in this browser</h3>
@@ -299,7 +324,9 @@
             The names you give them are kept with the transcript in this browser and are part of the files you download.
           </p>
           <p>
-            Thoth doesn't write the summary itself. It puts instructions and the transcript together for a language model of your choice.
+            On a computer with enough memory, <a href="https://huggingface.co/google/gemma-4-E4B-it">Gemma 4 E4B</a> writes the summary
+            on this computer. It is a small model, so check its decisions, names and dates. You can also use a larger one:
+            Thoth then puts instructions and the transcript together for a language model of your choice.
             For Claude and ChatGPT it copies that text and opens their site, where you sign in and paste it yourself.
             Thoth never sees your account or the answer.
           </p>
@@ -317,7 +344,7 @@
             In Cohere's own tests, the full model gets 3.5 of every 100 Dutch words wrong and Nano 4.8. When a language is mixed
             with English, that is 7 against 15.
           </p>
-          <p>Built with <a href="https://github.com/huggingface/transformers.js">Transformers.js</a>. It and Cohere Transcribe are Apache 2.0, Nemotron 3 Diarization is OpenMDW 1.1.</p>
+          <p>Built with <a href="https://github.com/huggingface/transformers.js">Transformers.js</a>. It, Cohere Transcribe and Gemma 4 are Apache 2.0, Nemotron 3 Diarization is OpenMDW 1.1.</p>
         </section>
       </div>
       <div class="row"><button class="primary">Done</button></div>

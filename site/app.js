@@ -5,7 +5,8 @@ import {
 } from './format.js';
 import { assignSpeaker, cleanName, speakerFor, speakersIn } from './speakers.js';
 import { liveFeed } from './live.js';
-import { MODELS, SPEAKERS, SPEECH } from './models.js';
+import { markdownElements } from './markdown.js';
+import { MODELS, SPEAKERS, SPEECH, SUMMARY, summaryFits } from './models.js';
 import * as store from './store.js';
 import { DEV } from './edition.js';
 import { DETAILS, STYLES, summaryRequest, WRITERS } from './summary.js';
@@ -62,6 +63,10 @@ let job; // Timing of the running transcription
 let partial; // The paragraph being written
 let atEnd = true; // Whether the transcript is scrolled to its end
 let wakeLock;
+let fits = 'no'; // Whether this computer can write summaries; see summaryFits()
+let writer; // The worker that does it
+let writing; // The summary being written: { id, text, waiting }, where id is that of the transcript, and
+// `waiting` lasts until the model is on this computer
 
 const element = (tag, text, props = {}) => Object.assign(document.createElement(tag), { textContent: text, ...props });
 function icon(name) {
@@ -92,13 +97,15 @@ function refreshControls() {
   $('copy').disabled = !hasText && !(live && current?.segments.length);
   $('clear').disabled = !hasText;
   document.querySelectorAll('[data-export], #summarize, #saveRequest').forEach((button) => (button.disabled = !hasText));
+  if ($('writer').value === 'device' && (writing || recording || starting)) $('summarize').disabled = true;
+  $('loadModel').disabled = Boolean(writing);
   document.querySelectorAll('#history button, #clearHistory').forEach((button) => (button.disabled = busy || Boolean(live)));
   document.querySelectorAll('#transcript .who').forEach((button) => (button.disabled = busy || Boolean(live)));
   document.querySelectorAll('.listen').forEach((button) => (button.disabled = busy || Boolean(live) || !audio));
   $('speakers').hidden = !hasText;
   $('undo').hidden = !hasText || earlier.length === 0;
   document.querySelectorAll('#storedModels button').forEach((button) => {
-    button.disabled = busy || starting || Boolean(recording) || Boolean(live) || modelState === 'loading';
+    button.disabled = busy || starting || Boolean(recording) || Boolean(live) || Boolean(writing) || modelState === 'loading';
   });
   $('working').hidden = !busy;
   $('chooseHere').disabled = $('choose').disabled;
@@ -114,7 +121,7 @@ function refreshControls() {
 
 // Keeps the screen on, because a sleeping laptop stops the recording and the transcription.
 async function updateWakeLock() {
-  const wanted = busy || Boolean(recording);
+  const wanted = busy || Boolean(recording) || Boolean(writing);
   if (wanted && !wakeLock && document.visibilityState === 'visible') {
     wakeLock = await navigator.wakeLock?.request('screen').catch(() => undefined);
     wakeLock?.addEventListener('release', () => (wakeLock = undefined));
@@ -186,6 +193,9 @@ function showModels() {
     return stored[key]?.complete ? 'Stored, not loaded' : 'Not downloaded';
   };
   const rows = [[chosenSpeech().name, $('speech').value], [`${SPEAKERS.name}, for the speakers`, 'speakers']];
+  $('summaryModel').textContent = canWrite()
+    ? `Summary model: ${SUMMARY.name}. ${writer && !writing?.waiting ? 'Loaded' : stored.summary?.complete ? 'Stored, and loads when you ask for a summary' : `Not downloaded, about ${SUMMARY.size}`}.`
+    : '';
   $('models').hidden = ['unknown', 'unsupported'].includes(modelState);
   $('models').replaceChildren(...rows.flatMap(([name, key]) => [element('dt', name), element('dd', status(key))]));
   $('storedModels').replaceChildren(
@@ -207,6 +217,7 @@ async function refreshStorage() {
 }
 
 async function removeModel(key) {
+  if (key === 'summary') dropWriter();
   if (key === 'speakers' || key === $('speech').value) {
     dropWorker();
     setModel('unknown');
@@ -250,6 +261,8 @@ async function loadModel() {
     `Thoth needs this model to transcribe, and a small one to tell speakers apart. What is not here yet comes from huggingface.co and its download servers, about ${chosenSpeech().size}, and stays in this browser.`,
   ))) return false;
   navigator.storage?.persist?.().catch(() => {});
+  if (writing) showError('The summary stopped, because transcribing needs the memory. You can start it again afterwards.');
+  dropWriter();
   setModel('loading');
   getWorker().postMessage({ type: 'load', speech: $('speech').value, download });
   return true;
@@ -363,6 +376,9 @@ const handlers = {
 
 async function checkModel() {
   const adapter = await navigator.gpu?.requestAdapter().catch(() => null);
+  const mobile = /iPhone|iPad|Android/.test(navigator.userAgent) || (/Mac/.test(navigator.platform) && navigator.maxTouchPoints > 1);
+  fits = summaryFits({ mobile, adapter, memory: navigator.deviceMemory });
+  showWriters();
   if (!adapter) {
     $('unsupported').hidden = false;
     setModel('unsupported');
@@ -439,6 +455,7 @@ function showTranscript(item) {
   showFacts();
   showNames();
   showHistory();
+  showSummary();
 }
 
 function saveCurrent() {
@@ -455,6 +472,7 @@ function startTranscript(source, duration, names = {}) {
   showCues();
   showFacts();
   showNames();
+  showSummary();
 }
 
 async function transcribe(names = {}) {
@@ -1073,7 +1091,7 @@ const buildRequest = () =>
     detail: $('detail').value,
     language: $('notes').value,
     times: $('times').checked,
-    hideNames: $('hideNames').checked,
+    hideNames: $('hideNames').checked && $('writer').value !== 'device',
     own: $('own').value,
   });
 
@@ -1085,20 +1103,205 @@ function saveRequest() {
 
 function showSummaryOptions() {
   const { name, site } = WRITERS[$('writer').value];
+  const onDevice = $('writer').value === 'device';
   $('summaryOptions').hidden = $('writer').value === 'none';
   $('timesLabel').hidden = $('style').value === 'email';
-  $('hideNamesHint').hidden = !$('hideNames').checked;
+  $('hideNamesLabel').hidden = onDevice; // Nothing leaves this computer.
+  $('hideNamesHint').hidden = onDevice || !$('hideNames').checked;
   $('saveRequest').hidden = !site;
   $('summarize').textContent = site ? `Copy and open ${name}` : 'Download the file for Mistral';
   $('summaryHint').textContent = site
     ? `Thoth copies the instructions and the transcript, and you paste them into ${name} yourself. What you paste leaves this computer.`
     : `The file holds the instructions and the transcript. Upload it to Mistral and type: ${TYPE_THIS}`;
+  if (onDevice) {
+    $('summarize').textContent = 'Write the summary';
+    $('summaryHint').textContent = `${SUMMARY.name} writes it on this computer, and the transcript stays here. It is a small model: check decisions, names and dates.`;
+  }
   $('summaryStatus').hidden = true;
+  refreshControls();
 }
+
+// Offers this computer as a writer if it can do it, and starts with it.
+const canWrite = () => fits !== 'no' && ($('deviceSummary').value === 'on' || ($('deviceSummary').value === 'auto' && fits === 'yes'));
+function showWriters() {
+  const offered = $('writer').options[0].value === 'device';
+  if (canWrite() && !offered) {
+    $('writer').prepend(new Option(WRITERS.device.name, 'device'));
+    if ($('writer').value !== 'none') $('writer').value = 'device';
+  } else if (!canWrite() && offered) {
+    const chosen = $('writer').value;
+    $('writer').options[0].remove();
+    $('writer').value = chosen === 'device' ? 'mistral' : chosen;
+    dropWriter();
+  }
+  $('deviceSummary').disabled = fits === 'no';
+  $('deviceState').textContent = {
+    no: 'This computer or browser can\u2019t run the summary model, so summaries go through Mistral, Claude or ChatGPT.',
+    maybe: `This computer reports less than ${SUMMARY.memory} GB of memory, so “Automatic” leaves it off. You can try it with “On”, with other apps closed.`,
+    yes: canWrite() ? `This computer can do it. ${SUMMARY.name} writes the summaries.` : 'This computer can do it.',
+  }[fits];
+  showSummaryOptions();
+  showModels();
+}
+
+function dropWriter() {
+  if (writer) writer.onmessage = writer.onerror = null;
+  writer?.terminate();
+  writer = undefined;
+  endWriting();
+}
+
+function endWriting() {
+  store.setWriting(false);
+  if (!writing) return;
+  writing = undefined;
+  showSummary();
+  showModels();
+  refreshControls();
+  updateWakeLock();
+}
+
+// The summary of the transcript on screen, also while it is being written.
+function showSummary() {
+  const own = Boolean(writing) && writing.id === current?.id;
+  const text = own && writing.text ? writing.text : current?.summary?.text;
+  $('summaryWork').hidden = !own;
+  $('summaryResult').hidden = !text;
+  $('summaryCopy').disabled = $('summarySave').disabled = own;
+  const { by, date, cut } = current?.summary ?? {};
+  $('summaryBy').textContent = own ? '' : `Written on this computer by ${by}, ${date}.${cut ? ' It stopped early.' : ''}`;
+  $('summaryText').replaceChildren(...markdownElements(text ?? ''));
+}
+
+function keepSummary({ id, text }, cut) {
+  if (!text.trim()) return;
+  // The user can have opened another transcript in the meantime.
+  const item = current?.id === id ? current : store.loadHistory().find((other) => other.id === id);
+  if (!item) return;
+  item.summary = { text: text.trim(), by: SUMMARY.name, date: new Date().toLocaleString(), cut };
+  if (!store.updateTranscript(item)) showError('This browser could not save the summary. Download it before you close the page.');
+  showHistory(); // Its buttons hold the transcripts.
+}
+
+const step = (text, progress) => {
+  $('summaryStep').textContent = text;
+  if (progress === undefined) $('summaryProgress').removeAttribute('value');
+  else $('summaryProgress').value = progress;
+};
+
+const writerHandlers = {
+  downloading({ done, total }) {
+    step(`Downloading the summary model: ${megabytes(done)} of ${megabytes(total)}. If you stop, it goes on from there next time.`, done / total);
+  },
+  loading() {
+    writing.waiting = false;
+    store.setWriting(true);
+    step('Starting the summary model…');
+    refreshStorage();
+  },
+  reading({ done }) {
+    writing.waiting = false;
+    store.setWriting(true);
+    step(done < 1 ? 'Reading the transcript…' : 'Writing the summary…', done < 1 ? done : undefined);
+  },
+  text({ text }) {
+    writing.text += text;
+    if (writing.drawing) return;
+    writing.drawing = true;
+    requestAnimationFrame(() => {
+      if (!writing) return;
+      writing.drawing = false;
+      showSummary();
+    });
+  },
+  done({ stopped, cut }) {
+    keepSummary(writing, stopped || cut);
+    endWriting();
+  },
+  tooLong() {
+    endWriting();
+    showError('This meeting is too long to summarize on this computer. Under “Written by”, choose Mistral, Claude or ChatGPT.');
+  },
+  // Part of the stored model is gone, for example because the browser made room. Starting again asks the user.
+  async missing() {
+    dropWriter();
+    await refreshStorage();
+    writeSummary();
+  },
+  error({ text }) {
+    const { waiting } = writing;
+    keepSummary(writing, true);
+    dropWriter();
+    refreshStorage();
+    showError(waiting
+      ? `The summary model could not be downloaded: ${text}. What is already here is kept, so you can try again.`
+      : `The summary could not be written on this computer: ${text}. Close other apps and try again, or choose someone else under “Written by”.`);
+  },
+};
+
+async function writeSummary() {
+  showError();
+  if (writing) return;
+  const mayDownload = !stored.summary?.complete;
+  if (mayDownload) {
+    const { quota, usage } = (await navigator.storage?.estimate?.().catch(() => undefined)) ?? {};
+    const needed = SUMMARY.files.reduce((sum, { size }) => sum + size, 0) - (stored.summary?.bytes ?? 0);
+    if (quota - usage < needed) {
+      showError(`There is not enough free space in this browser for the summary model: it needs ${megabytes(needed)}.`);
+      return;
+    }
+    if (!(await askToDownload(
+      `Download ${SUMMARY.name}?`,
+      `Thoth needs this model to write summaries on this computer. It comes from huggingface.co and its download servers, about ${megabytes(needed)}, and stays in this browser.`,
+    ))) return;
+    navigator.storage?.persist?.().catch(() => {});
+  }
+  // The speech models make room in memory, and load again when they are needed.
+  dropWorker();
+  setModel('unknown');
+  checkModel();
+  if (!writer) {
+    writer = new Worker('./writer.js', { type: 'module' });
+    writer.onmessage = ({ data }) => writing && writerHandlers[data.type](data);
+    writer.onerror = (event) => writing && writerHandlers.error({ text: event.message || 'it did not start' });
+  }
+  writing = { id: current.id, text: '', waiting: true };
+  step('Starting the summary model…');
+  writer.postMessage({ type: 'write', request: buildRequest(), mayDownload });
+  showSummary();
+  refreshControls();
+  updateWakeLock();
+  $('summaryWork').scrollIntoView({ block: 'nearest' });
+}
+
+$('summaryStop').addEventListener('click', () => {
+  if (writing.text) {
+    step('Stopping…');
+    writer.postMessage({ type: 'stop' }); // Keeps what is written, and the model.
+  } else {
+    dropWriter();
+    refreshStorage();
+  }
+});
+$('summaryCopy').addEventListener('click', async () => {
+  try {
+    await navigator.clipboard.writeText(current.summary.text);
+    $('summaryCopyLabel').textContent = 'Copied';
+    setTimeout(() => ($('summaryCopyLabel').textContent = 'Copy'), 1500);
+  } catch {
+    showError('The browser did not allow copying.');
+  }
+});
+$('summarySave').addEventListener('click', () => download(`${current.summary.text}\n`, `${fileName(current.source)}-summary.md`));
+window.addEventListener('pagehide', () => store.setWriting(false)); // Doesn't happen when the browser ends the page.
 
 $('saveRequest').addEventListener('click', saveRequest);
 $('summarize').addEventListener('click', async () => {
   const { name, company, site, url } = WRITERS[$('writer').value];
+  if ($('writer').value === 'device') {
+    writeSummary();
+    return;
+  }
   if (!site) {
     saveRequest();
     return;
@@ -1190,7 +1393,9 @@ const fill = (id, names, fallback) => {
   $(id).value = Object.hasOwn(names, settings[id]) ? settings[id] : fallback;
 };
 const namesOf = (choices) => Object.fromEntries(Object.entries(choices).map(([key, { name }]) => [key, name]));
-fill('writer', namesOf(WRITERS), 'mistral');
+const { device: _, ...others } = namesOf(WRITERS); // This computer is added once it is known what it can do.
+fill('writer', others, 'mistral');
+$('deviceSummary').value = ['on', 'off'].includes(settings.deviceSummary) ? settings.deviceSummary : 'auto';
 fill('style', namesOf(STYLES), 'notes');
 fill('detail', DETAILS, 'normal');
 $('times').checked = settings.times !== false;
@@ -1212,11 +1417,17 @@ showOpenFile();
 for (const id of ['limit', 'limitMinutes']) $(id).addEventListener('change', setLimit);
 setLimit();
 
-const SETTINGS = ['speech', 'language', 'mode', 'source', 'limit', 'limitMinutes', 'live', 'openFile', 'writer', 'style', 'detail', 'notes', 'times', 'hideNames', 'own'];
+const SETTINGS = ['speech', 'language', 'mode', 'source', 'limit', 'limitMinutes', 'live', 'openFile', 'deviceSummary', 'writer', 'style', 'detail', 'notes', 'times', 'hideNames', 'own'];
 for (const id of SETTINGS) {
   $(id).addEventListener('change', () =>
     store.saveSettings(Object.fromEntries(SETTINGS.map((name) => [name, $(name).type === 'checkbox' ? $(name).checked : $(name).value]))),
   );
+}
+$('deviceSummary').addEventListener('change', showWriters);
+if (store.wasWriting()) {
+  $('deviceSummary').value = 'off';
+  $('deviceSummary').dispatchEvent(new Event('change'));
+  showError('The browser restarted this page while it wrote a summary, probably because memory ran out. Summaries on this computer are now off. You can turn them on again in Settings.');
 }
 
 // What the folded card is set to.
@@ -1268,7 +1479,7 @@ $('settingsOpen').addEventListener('click', () => openSettings('general'));
 $('modelsOpen').addEventListener('click', () => openSettings('models'));
 
 window.addEventListener('beforeunload', (event) => {
-  if (recording || busy) event.preventDefault();
+  if (recording || busy || writing) event.preventDefault();
 });
 
 if (DEV) {

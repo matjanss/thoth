@@ -1,6 +1,6 @@
 import { allowDownloads, NoPermission } from './net.js'; // First, so that nothing below can use the network without it.
+import { freeWeights, keepTrack, openModels, useStorage } from './engine.js';
 import {
-  env,
   InterruptableStoppingCriteria,
   pipeline,
   PreTrainedModel,
@@ -8,44 +8,21 @@ import {
   TextStreamer,
 } from './lib/transformers-4.4.0/transformers.min.js';
 import { diarize, isQuiet, speakerFinder } from './diarize.js';
-import { MODEL_CACHE } from './edition.js';
 import { dropEcho, joinTurns, planParts, splitPauses } from './calls.js';
 import { splitTurns } from './format.js';
 import { SPEAKERS, SPEECH } from './models.js';
 
-// Without these paths Transformers.js gets the runtime from jsDelivr. The service worker stores it, so no second copy.
-// Safari, and every browser on an iPhone, needs hundreds of MB more for the usual build, which can be too much for a
-// phone: https://github.com/huggingface/transformers.js/issues/1835. Older versions of Safari can't run the other one.
-const isWebKit = /AppleWebKit/.test(navigator.userAgent) && !/Chrome\//.test(navigator.userAgent);
-const BUILD = isWebKit && 'Suspending' in WebAssembly && 'promising' in WebAssembly ? 'jspi' : 'asyncify';
-const RUNTIME = new URL(`./lib/onnxruntime-web-1.31.1/ort-wasm-simd-threaded.${BUILD}`, import.meta.url).href;
-env.backends.onnx.wasm.wasmPaths = { mjs: `${RUNTIME}.mjs`, wasm: `${RUNTIME}.wasm` };
-env.useWasmCache = false;
-
-// The browser's own storage, as Transformers.js uses it by default. It also remembers the weights that are read from it,
-// because the graphics chip gets a copy, and browsers can be slow to clean up the original.
-let weights = [];
-env.useCustomCache = true;
-env.customCache = {
-  async match(address) {
-    const response = await (await caches.open(MODEL_CACHE)).match(address);
+// The browser's own storage, as Transformers.js uses it by default.
+useStorage(
+  async (address) => {
+    const response = await (await openModels()).match(address);
     if (response && /\.onnx_data/.test(address)) {
-      response.arrayBuffer = async () => {
-        const buffer = await Response.prototype.arrayBuffer.call(response);
-        weights.push(buffer);
-        return buffer;
-      };
+      response.arrayBuffer = async () => keepTrack(await Response.prototype.arrayBuffer.call(response));
     }
     return response;
   },
-  put: async (address, response) => (await caches.open(MODEL_CACHE)).put(address, response),
-};
-
-// Only for models that have finished loading. Detaching a buffer frees its memory at once.
-function freeWeights() {
-  for (const buffer of weights) buffer.transfer?.(0);
-  weights = [];
-}
+  async (address, response) => (await openModels()).put(address, response),
+);
 
 const stopping = new InterruptableStoppingCriteria();
 let loading;
