@@ -52,7 +52,7 @@ test('turns split where the speaker changes', () => {
   assert.deepEqual(turns.map((t) => [t.start, t.end, t.text, t.speaker]), [[1, 3, 'Hoi Anna.', 0], [3, 4, 'Dag!', 1]]);
   assert.equal(toText(turns), 'Speaker 1: Hoi Anna.\n\nSpeaker 2: Dag!');
   assert.equal(countWords(turns), 3);
-  assert.match(toMarkdown({ source: 'a', date: 'b', segments: turns }), /Speakers: 2,[^]*\[00:00:03\] \*\*Speaker 2:\*\* Dag!/);
+  assert.match(toMarkdown({ source: 'a', date: 'b', segments: turns }), /Speakers: Speaker 1, Speaker 2\n[^]*\[00:00:03\] \*\*Speaker 2:\*\* Dag!/);
   assert.match(toVtt(buildCues(turns)), /<v Speaker 2>Dag!/);
   assert.match(toSrt(buildCues(turns)), /\nSpeaker 1: Hoi Anna\.\n/);
   assert.deepEqual(splitTurns({ start: 0, end: 9, text: 'Hoi', words: [] }), [{ start: 0, end: 9, text: 'Hoi', words: [] }]);

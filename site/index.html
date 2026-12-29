@@ -72,6 +72,7 @@
     <section>
       <div class="row">
         <h2 class="grow">Transcript</h2>
+        <button id="undo" type="button" hidden>Undo correction</button>
         <button id="copy" type="button">Copy</button>
         <button id="clear" type="button">Clear</button>
       </div>
@@ -86,6 +87,14 @@
         <button id="cueTab" type="button" aria-pressed="false">Subtitles</button>
       </div>
       <div id="textView">
+        <div id="speakers" hidden>
+          <div id="names"></div>
+          <p class="muted">
+            Give two speakers the same name if they are one person. To correct a paragraph, click the name above it.
+            To correct part of one, select the words and
+            <button id="assign" type="button" disabled>choose who said them</button>
+          </p>
+        </div>
         <div id="transcript"><p class="muted">Your transcript appears here.</p></div>
       </div>
       <div id="cueView" hidden>
@@ -108,6 +117,16 @@
         <button type="button" data-export="srt">SRT</button>
         <button type="button" data-export="vtt">VTT</button>
       </div>
+      <label>Minutes from Mistral in
+        <select id="notes">
+          <option value="">the language of the meeting</option>
+          <option value="nl">Dutch</option>
+          <option value="en">English</option>
+        </select>
+      </label>
+      <p class="muted">
+        The Markdown file starts with instructions for Mistral. Upload it and type: “Follow the instructions in this file.”
+      </p>
     </section>
 
     <details id="historyPanel">
@@ -139,6 +158,7 @@
         <a href="https://huggingface.co/nvidia/Nemotron-3-Diarization">Nemotron 3 Diarization</a> tells up to eight
         speakers apart by their voices and numbers them in order of appearance. It doesn't know who they are, keeps no
         voice profiles, and can mix people up, mostly when they talk at once or sit far from the microphone.
+        The names you give them are kept with the transcript in this browser and are part of the files you download.
       </p>
       <p>
         Cohere Transcribe understands 14 languages. With “Detect automatically” the language is detected again for every part
@@ -149,6 +169,19 @@
       <p>Built with <a href="https://github.com/huggingface/transformers.js">Transformers.js</a>. It and Cohere Transcribe are Apache 2.0, Nemotron 3 Diarization is OpenMDW 1.1.</p>
     </details>
   </main>
+
+  <dialog id="who" aria-labelledby="whoTitle">
+    <form method="dialog">
+      <h2 id="whoTitle">Who said this?</h2>
+      <p id="whoText" class="muted"></p>
+      <div id="whoChoices" class="row"></div>
+      <div class="row">
+        <input id="whoName" maxlength="60" placeholder="Someone else" aria-label="Name of someone else" autocomplete="off">
+        <button id="whoAdd" value="add">Add speaker</button>
+      </div>
+      <button id="whoCancel" type="button">Cancel</button>
+    </form>
+  </dialog>
   <script type="module" src="app.js"></script>
 </body>
 </html>

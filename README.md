@@ -7,12 +7,13 @@ It needs a browser with WebGPU: Edge or Chrome, or Firefox or Safari on a Mac.
 - Record from the microphone, or open an audio or video file
 - 14 languages, detected per part of up to 35 seconds, clean or verbatim
 - Up to 8 speakers told apart by voice and numbered in order of appearance
+- Name the speakers and correct who said what, per paragraph or for selected words
 - Text appears while it is written, with a player, a waveform and timed subtitles
-- Export as Markdown, text, SRT or VTT
+- Export as Markdown, text, SRT or VTT; the Markdown file starts with instructions for a language model to write the minutes
 - The last 20 transcripts are kept in the browser, without audio
 - Works offline after the first use
 
-Not built yet: names for speakers and call audio capture.
+Not built yet: call audio capture.
 
 ## Run locally
 

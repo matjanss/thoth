@@ -30,7 +30,7 @@ summary { cursor: pointer; font-weight: 600; }
 .muted { color: var(--muted); font-size: 0.92rem; }
 .alert { background: var(--alert); border-radius: 10px; padding: 0.75rem 1rem; }
 .time, time { font-variant-numeric: tabular-nums; }
-button, select { font: inherit; color: inherit; background: transparent; border: 1px solid var(--line); border-radius: 6px; padding: 0.35rem 0.8rem; }
+button, select, input:not([type]) { font: inherit; color: inherit; background: transparent; border: 1px solid var(--line); border-radius: 6px; padding: 0.35rem 0.8rem; }
 select { background: var(--card); }
 button { cursor: pointer; }
 button:hover:enabled { border-color: var(--accent); }
@@ -45,7 +45,20 @@ progress { width: 100%; accent-color: var(--accent); }
 audio { width: 100%; }
 #transcript { display: grid; gap: 0.75rem; max-height: 60vh; overflow-y: auto; }
 #transcript .heading { display: block; font-size: 0.85rem; }
+#transcript .heading button { border: 0; padding: 0 0.3rem 0 0; }
+#transcript .heading button:hover:enabled { text-decoration: underline; }
+#transcript .heading button:disabled { opacity: 1; }
+#transcript .who { font-weight: 600; }
 #transcript time { color: var(--muted); }
+#speakers { display: grid; gap: 0.6rem; margin-bottom: 0.9rem; }
+#names { display: grid; grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr)); gap: 0.5rem 1rem; }
+#names .row { flex-wrap: nowrap; }
+#names label { flex: 1; min-width: 0; display: flex; gap: 0.6rem; align-items: center; white-space: nowrap; }
+#names input { flex: 1; min-width: 0; }
+dialog { background: var(--card); color: var(--text); border: 1px solid var(--line); border-radius: 10px; width: min(28rem, 92vw); }
+dialog::backdrop { background: rgb(0 0 0 / 45%); }
+dialog form { display: grid; gap: 0.8rem; justify-items: start; }
+#whoText, #whoChoices { overflow-wrap: anywhere; }
 .stage { text-align: center; padding: 1.25rem 1rem; border: 1px solid var(--line); border-radius: 8px; min-height: 7.5rem; margin-bottom: 0.75rem; }
 #cueNow { font-size: 1.25rem; font-weight: 600; }
 #cues { list-style: none; margin: 0.75rem 0 0; padding: 0; max-height: 45vh; overflow-y: auto; position: relative; }

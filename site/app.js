@@ -1,7 +1,8 @@
 import { decode, peaks, SAMPLE_RATE, startRecording, toWav } from './audio.js';
 import {
-  buildCues, countSpeakers, countWords, cueIndexAt, shortTime, speakerName, timestamp, toMarkdown, toSrt, toText, toVtt,
+  buildCues, countWords, cueIndexAt, listSpeakers, shortTime, speakerName, timestamp, toMarkdown, toSrt, toText, toVtt,
 } from './format.js';
+import { assignSpeaker, cleanName, speakerFor, speakersIn } from './speakers.js';
 import * as store from './store.js';
 
 const LANGUAGES = {
@@ -17,7 +18,8 @@ const player = $('audio');
 
 let worker;
 let modelState = 'unknown'; // unknown, absent, stored, loading, ready
-let current; // The transcript on screen: { id, source, date, duration, segments, elapsed }
+let current; // The transcript on screen: { id, source, date, duration, segments, names, elapsed }
+let earlier = []; // The segments before each correction, for undoing
 let cues = [];
 let activeCue = -1;
 let audio; // Samples of the loaded audio
@@ -46,6 +48,10 @@ function refreshControls() {
   $('copy').disabled = $('clear').disabled = !hasText;
   document.querySelectorAll('[data-export]').forEach((button) => (button.disabled = !hasText));
   document.querySelectorAll('#history button, #clearHistory').forEach((button) => (button.disabled = busy));
+  document.querySelectorAll('#transcript .who').forEach((button) => (button.disabled = busy));
+  document.querySelectorAll('.listen').forEach((button) => (button.disabled = busy || !audio));
+  $('speakers').hidden = !hasText;
+  $('undo').hidden = !hasText || earlier.length === 0;
   $('removeModel').disabled = busy || modelState === 'loading' || modelState === 'absent' || !supported;
   $('working').hidden = !busy;
   for (const id of ['cuePrevious', 'cuePlay', 'cueFollowing']) $(id).disabled = !audio || cues.length === 0;
@@ -188,12 +194,19 @@ function scrollToEnd() {
   $('transcript').scrollTop = $('transcript').scrollHeight;
 }
 
+const nameOf = (speaker) => speakerName(speaker, current?.names);
+
 function paragraph({ start, text, speaker }) {
   const p = element('p', '', { dir: 'auto' });
   const heading = element('span', '', { className: 'heading' });
-  if (speaker !== undefined) heading.append(element('b', speakerName(speaker)), ' ');
-  heading.append(element('time', timestamp(start)));
-  p.append(heading, text);
+  const who = element('button', nameOf(speaker) || 'Unknown speaker', { type: 'button', className: 'who', disabled: busy });
+  who.title = 'Change who said this';
+  who.onclick = () => askWho([{ index: [...$('transcript').children].indexOf(p) }], text);
+  const listen = element('button', '', { type: 'button', className: 'listen', title: 'Listen from here', disabled: busy || !audio });
+  listen.append(element('time', timestamp(start)));
+  listen.onclick = () => playFrom(start);
+  heading.append(who, listen);
+  p.append(heading, element('span', text, { className: 'said' }));
   return p;
 }
 
@@ -201,7 +214,7 @@ function showFacts(note = '') {
   const facts = [note];
   if (current?.segments.length) {
     const languages = [...new Set(current.segments.map((s) => s.language).filter(Boolean))];
-    const speakers = countSpeakers(current.segments);
+    const speakers = listSpeakers(current.segments, current.names).length;
     if (speakers) facts.push(speakers === 1 ? '1 speaker' : `${speakers} speakers`);
     facts.push(`${countWords(current.segments)} words`, languages.map((code) => LANGUAGES[code] ?? code).join(' and '));
     if (current.elapsed) facts.push(`${(current.duration / current.elapsed).toFixed(1)} times real time`);
@@ -211,10 +224,12 @@ function showFacts(note = '') {
 
 function showTranscript(item) {
   current = item;
+  earlier = [];
   const parts = item?.segments.map(paragraph) ?? [];
   $('transcript').replaceChildren(...(parts.length ? parts : [element('p', 'Your transcript appears here.', { className: 'muted' })]));
   showCues();
   showFacts();
+  showNames();
   refreshControls();
 }
 
@@ -223,7 +238,7 @@ function saveCurrent() {
   showHistory();
 }
 
-async function transcribe() {
+async function transcribe(names = {}) {
   showError();
   busy = true;
   job = {};
@@ -233,7 +248,9 @@ async function transcribe() {
     date: new Date().toLocaleString(),
     duration: audio.samples.length / SAMPLE_RATE,
     segments: [],
+    names,
   };
+  earlier = [];
   cues = [];
   $('transcript').replaceChildren();
   showCues();
@@ -252,6 +269,7 @@ function finish(note) {
   partial = undefined;
   if (current && !current.segments.length) showTranscript(undefined);
   showFacts(note);
+  showNames();
   refreshControls();
   updateWakeLock();
 }
@@ -269,6 +287,118 @@ $('stop').addEventListener('click', () => {
 });
 
 $('clear').addEventListener('click', () => showTranscript(undefined));
+
+// Speakers
+
+function saveCorrection() {
+  if (!store.updateTranscript(current)) showError('This browser could not save the correction. Download the transcript before you close the page.');
+  showCues();
+  showFacts();
+  showHistory();
+}
+
+function playFrom(seconds) {
+  player.currentTime = seconds;
+  player.play();
+}
+
+function showNames() {
+  const segments = current?.segments ?? [];
+  $('names').replaceChildren(
+    ...speakersIn(segments).map((speaker) => {
+      const row = element('div', '', { className: 'row' });
+      const label = element('label', speakerName(speaker));
+      const input = element('input', '', { value: current.names?.[speaker] ?? '', maxLength: 60, placeholder: 'Name', autocomplete: 'off' });
+      input.addEventListener('change', () => rename(speaker, input));
+      label.append(input);
+      const listen = element('button', 'Listen', { type: 'button', className: 'listen', title: 'Play the longest turn of this speaker' });
+      listen.onclick = () => {
+        const turns = current.segments.filter((s) => s.speaker === speaker);
+        playFrom(turns.reduce((a, b) => (b.end - b.start > a.end - a.start ? b : a)).start);
+      };
+      row.append(label, listen);
+      return row;
+    }),
+  );
+}
+
+function rename(speaker, input) {
+  input.value = cleanName(input.value);
+  current.names = { ...current.names, [speaker]: input.value };
+  // Changes the labels in place, so that a click that ends the typing still reaches its button.
+  current.segments.forEach((segment, i) => {
+    if (segment.speaker === speaker) $('transcript').children[i].querySelector('.who').textContent = nameOf(speaker);
+  });
+  saveCorrection();
+}
+
+function showSegments(segments) {
+  const { scrollTop } = $('transcript');
+  current.segments = segments;
+  $('transcript').replaceChildren(...segments.map(paragraph));
+  $('transcript').scrollTop = scrollTop;
+  showNames();
+  saveCorrection();
+}
+
+function askWho(ranges, text) {
+  const assign = (speaker) => {
+    $('who').close();
+    earlier.push(current.segments);
+    showSegments(assignSpeaker(current.segments, ranges, speaker));
+    $('transcript').children[ranges[0].index]?.querySelector('.who').focus({ preventScroll: true });
+  };
+  $('whoText').textContent = text.length > 160 ? `“${text.slice(0, 160)}…”` : `“${text}”`;
+  $('whoChoices').replaceChildren(
+    ...speakersIn(current.segments).map((speaker) =>
+      element('button', nameOf(speaker), { type: 'button', onclick: () => assign(speaker) }),
+    ),
+  );
+  $('whoName').value = '';
+  $('whoAdd').onclick = (event) => {
+    event.preventDefault();
+    const name = cleanName($('whoName').value);
+    const speaker = speakerFor(name, current.segments, current.names);
+    if (!speakersIn(current.segments).includes(speaker)) current.names = { ...current.names, [speaker]: name };
+    assign(speaker);
+  };
+  $('who').showModal();
+}
+$('whoCancel').addEventListener('click', () => $('who').close());
+
+$('undo').addEventListener('click', () => showSegments(earlier.pop()));
+
+// The selected words, as positions in the text of each paragraph.
+function selectedRanges() {
+  const selection = getSelection();
+  if (!selection.rangeCount || selection.isCollapsed) return [];
+  const range = selection.getRangeAt(0);
+  const ranges = [];
+  $('transcript').querySelectorAll('.said').forEach((said, index) => {
+    if (!range.intersectsNode(said)) return;
+    const before = document.createRange();
+    before.selectNodeContents(said);
+    const position = (node, offset) => {
+      before.setEnd(node, offset);
+      return before.toString().length;
+    };
+    const from = said.contains(range.startContainer) ? position(range.startContainer, range.startOffset) : 0;
+    const to = said.contains(range.endContainer) ? position(range.endContainer, range.endOffset) : said.textContent.length;
+    if (said.textContent.slice(from, to).trim()) ranges.push({ index, from, to });
+  });
+  return ranges;
+}
+
+document.addEventListener('selectionchange', () => {
+  const selection = getSelection();
+  $('assign').disabled = busy || selection.isCollapsed || !$('transcript').contains(selection.anchorNode);
+});
+$('assign').addEventListener('mousedown', (event) => event.preventDefault()); // Keeps the selection.
+$('assign').addEventListener('click', () => {
+  const ranges = selectedRanges();
+  if (!ranges.length) return;
+  askWho(ranges, ranges.map(({ index, from, to }) => current.segments[index].text.slice(from, to).trim()).join(' '));
+});
 
 // Audio
 
@@ -329,7 +459,8 @@ $('forward').addEventListener('click', () => (player.currentTime += 10));
 $('speed').addEventListener('change', () => {
   player.playbackRate = player.defaultPlaybackRate = Number($('speed').value);
 });
-$('again').addEventListener('click', transcribe);
+// The same audio gives the same speaker numbers, so the names still fit.
+$('again').addEventListener('click', () => transcribe({ ...current?.names }));
 
 $('choose').addEventListener('click', () => $('file').click());
 $('file').addEventListener('change', () => {
@@ -414,7 +545,7 @@ function showCues() {
       const item = document.createElement('li');
       const button = element('button', '', { type: 'button', onclick: () => goToCue(i) });
       button.append(element('time', shortTime(cue.start)));
-      if (cue.speaker !== undefined && cue.speaker !== cues[i - 1]?.speaker) button.append(element('b', speakerName(cue.speaker)));
+      if (cue.speaker !== undefined && nameOf(cue.speaker) !== nameOf(cues[i - 1]?.speaker)) button.append(element('b', nameOf(cue.speaker)));
       button.append(element('span', cue.text, { dir: 'auto' }));
       item.append(button);
       return item;
@@ -472,7 +603,7 @@ $('cueTab').addEventListener('click', () => showTab('cue'));
 
 $('copy').addEventListener('click', async () => {
   try {
-    await navigator.clipboard.writeText(toText(current.segments));
+    await navigator.clipboard.writeText(toText(current.segments, current.names));
     $('copy').textContent = 'Copied';
     setTimeout(() => ($('copy').textContent = 'Copy'), 1500);
   } catch {
@@ -481,10 +612,10 @@ $('copy').addEventListener('click', async () => {
 });
 
 const exporters = {
-  md: () => toMarkdown(current),
-  txt: () => toText(current.segments),
-  srt: () => toSrt(cues),
-  vtt: () => toVtt(cues),
+  md: () => toMarkdown(current, $('notes').value),
+  txt: () => toText(current.segments, current.names),
+  srt: () => toSrt(cues, current.names),
+  vtt: () => toVtt(cues, current.names),
 };
 document.querySelectorAll('[data-export]').forEach((button) => {
   button.addEventListener('click', () => {
@@ -546,8 +677,11 @@ $('language').append(...Object.entries(LANGUAGES).map(([code, name]) => new Opti
 const settings = store.loadSettings();
 $('language').value = settings.language in LANGUAGES ? settings.language : '';
 $('mode').value = settings.mode === 'verbatim' ? 'verbatim' : 'clean';
-for (const id of ['language', 'mode']) {
-  $(id).addEventListener('change', () => store.saveSettings({ language: $('language').value, mode: $('mode').value }));
+$('notes').value = ['nl', 'en'].includes(settings.notes) ? settings.notes : '';
+for (const id of ['language', 'mode', 'notes']) {
+  $(id).addEventListener('change', () =>
+    store.saveSettings({ language: $('language').value, mode: $('mode').value, notes: $('notes').value }),
+  );
 }
 
 $('loadModel').addEventListener('click', loadModel);

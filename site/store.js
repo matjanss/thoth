@@ -24,9 +24,17 @@ export function saveSettings(settings) {
 export const loadHistory = () => read(HISTORY, []);
 
 // Returns false if the transcript could not be saved.
-export function saveTranscript(item) {
-  const items = [item, ...loadHistory().filter((other) => other.id !== item.id)].slice(0, MAX_ITEMS);
-  while (items.length) {
+export const saveTranscript = (item) =>
+  write([item, ...loadHistory().filter((other) => other.id !== item.id)].slice(0, MAX_ITEMS), item);
+
+// Saves a correction in place. A transcript that was deleted from the history stays deleted.
+export function updateTranscript(item) {
+  const items = loadHistory().map((other) => (other.id === item.id ? item : other));
+  return !items.includes(item) || write(items, item);
+}
+
+function write(items, item) {
+  while (items.includes(item)) {
     try {
       localStorage.setItem(HISTORY, JSON.stringify(items));
       return true;
