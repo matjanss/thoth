@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  fileBase,
   buildCues, countWords, cueIndexAt, shortTime, splitTurns, timestamp, toMarkdown, toSrt, toText, toVtt,
 } from '../site/format.js';
 import { peaks, toWav } from '../site/audio.js';
@@ -61,4 +62,13 @@ test('turns split where the speaker changes', () => {
 test('waveform and WAV', () => {
   assert.deepEqual([...peaks(Float32Array.of(0, 0.5, -1, 0), 2)], [0.5, 1]);
   assert.equal(toWav(new Float32Array(100)).size, 244);
+});
+
+test('names files after the start of a recording, or after the opened file', () => {
+  const at = new Date(2026, 0, 5, 9, 7).getTime();
+  assert.equal(fileBase({ source: 'Call 1/5/2026, 10:02:11', at }), '2026-01-05 09.07 Call');
+  assert.equal(fileBase({ source: 'Recording 1/5/2026, 10:02:11', at }), '2026-01-05 09.07 Recording');
+  assert.equal(fileBase({ source: 'Overleg: team A/B.m4a' }), 'Overleg- team A-B');
+  assert.equal(fileBase({ source: 'Call 1/5/2026, 10:02:11' }), 'Call 1-5-2026, 10-02-11');
+  assert.equal(fileBase({ source: 'con.mp3' }), 'Transcript con');
 });

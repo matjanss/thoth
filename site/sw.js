@@ -5,12 +5,16 @@ const FOLDER = new URL('./', location.href).pathname;
 const PREFIX = FOLDER.endsWith('/dev/') ? 'dev-thoth-' : 'thoth-';
 const APP = PREFIX + 'thoth-app-dev'.slice(6);
 const LIBRARIES = `${PREFIX}lib`;
-const FILES = ['./', 'style.css', 'app.js', 'audio.js', 'calls.js', 'live.js', 'tap.js', 'format.js', 'models.js', 'speakers.js', 'store.js', 'summary.js', 'worker.js', 'writer.js', 'engine.js', 'markdown.js', 'net.js', 'diarize.js', 'edition.js', 'icon.svg', 'fonts/latin.woff2', 'fonts/latin-ext.woff2', 'manifest.webmanifest'];
+const FILES = ['./', 'style.css', 'app.js', 'audio.js', 'calls.js', 'live.js', 'folder.js', 'mp3.js', 'mp3-worker.js', 'recordings.js', 'tap.js', 'format.js', 'models.js', 'speakers.js', 'store.js', 'summary.js', 'worker.js', 'writer.js', 'engine.js', 'markdown.js', 'net.js', 'diarize.js', 'edition.js', 'icon.svg', 'fonts/latin.woff2', 'fonts/latin-ext.woff2', 'manifest.webmanifest'];
+
+// First needed when a recording starts, which can be without a connection. The other libraries come with the models.
+const MP3 = ['WasmMediaEncoder.min.js', 'mp3.wasm'].map((file) => `lib/wasm-media-encoders-0.7.0/${file}`);
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(
+  event.waitUntil(Promise.all([
     caches.open(APP).then((cache) => cache.addAll(FILES.map((file) => new Request(file, { cache: 'reload' })))),
-  );
+    caches.open(LIBRARIES).then((cache) => cache.addAll(MP3)),
+  ]));
   self.skipWaiting();
 });
 

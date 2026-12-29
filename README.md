@@ -17,7 +17,8 @@ It needs a browser with WebGPU: Edge or Chrome, or Firefox or Safari on a Mac.
 - Text appears while it is written, with a player, a waveform and timed subtitles
 - Export as Markdown, text, SRT or VTT
 - Optional summary by a language model: pick the style, detail, language and your own instructions. On a computer that can run it, a model writes the summary there: Gemma 4 E2B, Qwen 3.5 4B or Gemma 4 E4B, a download of 2.8 to 4.9 GB. Edge and Chrome must report 16 GB of memory. For other models, Thoth makes one file to upload to your own Mistral, or copies the text and opens Claude or ChatGPT for you to paste it. It holds no account or API key
-- The last 20 transcripts are kept in the browser, without audio
+- The last 20 transcripts are kept in the browser with their recordings, as mono MP3 at 128 kbit/s (about 58 MB per hour). Open one to listen again, or download the MP3 from the Download menu
+- Optional automatic saving of every transcript (Markdown) and recording (MP3): to Downloads, or in Edge and Chrome to a folder you choose. What is saved in that folder leaves the list of 20, and corrections and a summary made while it is open go there too. Downloads stay in the list, because a page can't see whether a download arrived
 - Asks before it contacts any other site: Hugging Face, for the models and the sample. The page serves its own libraries
 - Works offline after the first use
 
@@ -51,4 +52,6 @@ In the repository,
 - [Qwen 3.5 4B, ONNX](https://huggingface.co/onnx-community/Qwen3.5-4B-ONNX-OPT) (Apache 2.0)
 - [Nemotron 3 Diarization, ONNX](https://huggingface.co/onnx-community/Nemotron-3-Diarization-ONNX) (OpenMDW 1.1).
   `site/diarize.js` follows the Apache 2.0 reference code in Hugging Face Transformers.
+- [LAME](https://lame.sourceforge.io) (LGPL), for the MP3 files, as built by
+  [wasm-media-encoders](https://github.com/arseneyr/wasm-media-encoders) (MIT)
 - [Schibsted Grotesk](https://github.com/schibsted/schibsted-grotesk), the typeface, in `site/fonts` (SIL Open Font License 1.1)

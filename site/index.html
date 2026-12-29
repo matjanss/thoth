@@ -77,13 +77,18 @@
       </details>
     </section>
 
+    <div id="folderNote" class="notice" hidden>
+      <p id="folderNoteText" role="status"></p>
+      <button id="folderRetry" type="button"></button>
+    </div>
+
     <section id="historyPanel" aria-labelledby="historyTitle">
       <div class="row">
         <h2 id="historyTitle" class="grow">Recent transcripts</h2>
         <button id="clearHistory" type="button" class="quiet">Delete all</button>
       </div>
       <ul id="history"></ul>
-      <p id="historyHint" class="muted">The last 20 are kept in this browser, without their audio.</p>
+      <p id="historyHint" class="muted">The last 20 are kept in this browser, with their recordings.</p>
     </section>
 
     <section id="modelCard" aria-label="Speech models">
@@ -143,6 +148,7 @@
               <button type="button" data-export="txt">Text <span>.txt</span></button>
               <button type="button" data-export="srt">Subtitles <span>.srt</span></button>
               <button type="button" data-export="vtt">Web subtitles <span>.vtt</span></button>
+              <button id="saveRecording" type="button" hidden>Recording <span>.mp3</span></button>
             </div>
           </details>
           <button id="clear" type="button"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg>Clear</button>
@@ -154,6 +160,8 @@
         <button id="summaryTab" type="button" aria-pressed="false">Summary</button>
       </div>
       <p id="liveNote" class="notice" role="status" hidden></p>
+
+      <p id="savedNote" class="notice" role="status" hidden></p>
 
       <div id="textView" class="view">
         <div id="transcript"></div>
@@ -270,6 +278,20 @@
             <p class="muted">For transcribing a recording you already have. Without the button, you can still drop a file on the window.</p>
           </div>
           <div class="setting">
+            <label class="field">Save automatically
+              <select id="autoSave">
+                <option value="">Off</option>
+                <option value="downloads">To Downloads</option>
+                <option value="folder">To a folder you choose</option>
+              </select>
+            </label>
+            <p id="autoSaveHint" class="muted"></p>
+            <div id="folderRow" class="row" hidden>
+              <button id="folderChange" type="button">Change folder</button>
+              <button id="folderMove" type="button"></button>
+            </div>
+          </div>
+          <div class="setting">
             <label class="field">Summaries on this computer
               <select id="deviceSummary">
                 <option value="auto">Automatic: if this computer can do it</option>
@@ -337,7 +359,8 @@
           </p>
           <p>
             With a call, your microphone and the call's sound are recorded and transcribed separately, so Thoth knows which side
-            said what, also when people talk at once. Browsers only share sound together with a picture. Thoth stops the picture
+            said what, also when people talk at once. The recording that is kept holds both sides in one track, so
+            “Transcribe again” on an older call can't tell the sides apart anymore. Browsers only share sound together with a picture. Thoth stops the picture
             at once and doesn't keep any of it.
           </p>
           <p>
@@ -349,7 +372,13 @@
             In Cohere's own tests, the full model gets 3.5 of every 100 Dutch words wrong and Nano 4.8. When a language is mixed
             with English, that is 7 against 15.
           </p>
-          <p>Built with <a href="https://github.com/huggingface/transformers.js">Transformers.js</a>. It, Cohere Transcribe, Gemma 4 and Qwen 3.5 are Apache 2.0, Nemotron 3 Diarization is OpenMDW 1.1.</p>
+          <p>
+            The last 20 transcripts stay in this browser together with their recordings, as MP3 files of about 1 MB per
+            minute. Deleting a transcript also deletes its recording.
+          </p>
+          <p>Built with <a href="https://github.com/huggingface/transformers.js">Transformers.js</a>. It, Cohere Transcribe, Gemma 4 and Qwen 3.5 are Apache 2.0, Nemotron 3 Diarization is OpenMDW 1.1.
+            MP3 files are made with <a href="https://lame.sourceforge.io">LAME</a> (LGPL), through
+            <a href="https://github.com/arseneyr/wasm-media-encoders">wasm-media-encoders</a> (MIT).</p>
         </section>
       </div>
       <div class="row"><button class="primary">Done</button></div>

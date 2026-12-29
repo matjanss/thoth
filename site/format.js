@@ -114,6 +114,20 @@ export function mainLanguage(segments) {
   return Object.keys(words).sort((a, b) => words[b] - words[a])[0];
 }
 
+const two = (number) => String(number).padStart(2, '0');
+
+// The name for the files of a transcript, without the ending. A recording is named after the moment it started, so that
+// a folder sorts by time, and an opened file keeps its own name. Leaves out what Windows doesn't allow.
+export function fileBase({ source, at }) {
+  if (at) {
+    const time = new Date(at);
+    const day = [time.getFullYear(), two(time.getMonth() + 1), two(time.getDate())].join('-');
+    return `${day} ${two(time.getHours())}.${two(time.getMinutes())} ${source.startsWith('Call') ? 'Call' : 'Recording'}`;
+  }
+  const name = source.replace(/\.[^. ]{1,5}$/, '').replace(/[\p{Cc}<>:"/\\|?*]+/gu, '-').slice(0, 100).replace(/^[. ]+|[. ]+$/g, '');
+  return /^(con|prn|aux|nul|com\d|lpt\d|)$/i.test(name) ? `Transcript ${name}`.trim() : name;
+}
+
 export function toMarkdown({ source, date, segments, names }) {
   const speakers = listSpeakers(segments, names);
   return [

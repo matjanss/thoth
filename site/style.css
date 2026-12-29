@@ -259,6 +259,7 @@ dialog form { display: grid; gap: 0.9rem; }
 .setting { display: grid; gap: 0.5rem; }
 .setting > .muted { margin-left: 2.9rem; }
 .setting > .field ~ .muted { margin-left: 0; }
+#folderNote { display: grid; gap: 0.6rem; }
 .setting ul { margin-block: 0; padding-left: 1.1rem; display: grid; gap: 0.35rem; }
 #askSmall, #whoText { padding: 0.7rem 0.9rem; background: var(--tint); border-radius: 8px; }
 #whoText, #whoChoices { overflow-wrap: anywhere; }

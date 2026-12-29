@@ -1,10 +1,13 @@
 import { decode, peaks, recordingSources, SAMPLE_RATE, startRecording, toWav } from './audio.js';
 import { joinTurns, mix, placeOf } from './calls.js';
 import {
-  buildCues, countWords, cueIndexAt, listSpeakers, shortTime, speakerName, timestamp, toMarkdown, toSrt, toText, toVtt,
+  buildCues, countWords, cueIndexAt, fileBase, listSpeakers, shortTime, speakerName, timestamp, toMarkdown, toSrt, toText, toVtt,
 } from './format.js';
 import { assignSpeaker, cleanName, speakerFor, speakersIn } from './speakers.js';
 import { liveFeed } from './live.js';
+import { mp3Writer, toMp3 } from './mp3.js';
+import { askAccess, canPick, freeName, isAllowed, pickFolder, writeFile } from './folder.js';
+import { getRecording, loadFolder, putRecording, saveFolder } from './recordings.js';
 import { markdownElements } from './markdown.js';
 import { MODELS, SPEAKERS, SPEECH, SUMMARIES, summaryFits } from './models.js';
 import * as store from './store.js';
@@ -37,6 +40,7 @@ const BEHIND = 45; // Seconds the live text may lag before Thoth says so
 const QUIET_CALL = 10; // Seconds without sound from the call before Thoth says so
 const SAMPLE = 'https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano/resolve/main/tests/audio/en_us-1671__row_000110.wav';
 const COLOURS = 8; // Speaker colours in style.css
+const PEAKS = 2000; // Kept with a recording for the waveform, which never has more bars
 const BAR = 4; // Pixels per waveform bar, gap included.
 
 const $ = (id) => document.getElementById(id);
@@ -50,7 +54,9 @@ let current; // The transcript on screen: { id, source, date, duration, segments
 let earlier = []; // The segments before each correction, for undoing
 let cues = [];
 let activeCue = -1;
-let audio; // Samples of the loaded audio
+let audio; // What the player has: { name, duration, peaks, tracks, at, recording, mp3, making }. An older recording
+// has no `tracks`, the samples, until it is transcribed again. `mp3` is there once `making` resolves. `at` is when a
+// recording started.
 let listeningTo; // The speaker whose Listen button started the player
 let bars = [];
 let recording;
@@ -63,9 +69,14 @@ let job; // Timing of the running transcription
 let partial; // The paragraph being written
 let atEnd = true; // Whether the transcript is scrolled to its end
 let wakeLock;
+let folder; // Where to save by itself, if the user picked a folder
+let saving = Promise.resolve(); // Files are written one after the other.
+let unwritten = 0; // How many of those jobs are not finished
+const places = new Map(); // Per id of a transcript that was saved in a folder: { folder, name }
+const savedRecordings = new Set(); // Transcribing again must not save the same recording twice.
 let device; // What this computer has for writing summaries; see summaryFits()
 let writer; // The worker that does it
-let writing; // The summary being written: { id, text, waiting }, where id is that of the transcript, and
+let writing; // The summary being written: { id, text, waiting, about }, about the transcript with that id, and
 // `waiting` lasts until the model is on this computer
 
 const element = (tag, text, props = {}) => Object.assign(document.createElement(tag), { textContent: text, ...props });
@@ -93,6 +104,7 @@ function refreshControls() {
   for (const id of ['choose', 'sample', 'again', 'language', 'mode', 'source', 'live']) $(id).disabled = locked || Boolean(recording);
   $('speech').disabled = locked || Boolean(recording) || Boolean(live); // Free while loading, to go back from a long download.
   $('limit').disabled = $('limitMinutes').disabled = locked; // Not while recording, because a meeting can run late.
+  $('folderMove').disabled = busy || Boolean(recording) || Boolean(live) || Boolean(writing);
   $('settingsLocked').hidden = !$('speech').disabled || !supported;
   $('copy').disabled = !hasText && !(live && current?.segments.length);
   $('clear').disabled = !hasText;
@@ -102,6 +114,7 @@ function refreshControls() {
   document.querySelectorAll('#history button, #clearHistory').forEach((button) => (button.disabled = busy || Boolean(live)));
   document.querySelectorAll('#transcript .who').forEach((button) => (button.disabled = busy || Boolean(live)));
   document.querySelectorAll('.listen').forEach((button) => (button.disabled = busy || Boolean(live) || !audio));
+  $('saveRecording').hidden = !audio?.mp3 || audio.recording !== current?.recording;
   $('speakers').hidden = !hasText;
   $('undo').hidden = !hasText || earlier.length === 0;
   document.querySelectorAll('#storedModels button').forEach((button) => {
@@ -348,7 +361,9 @@ const handlers = {
     // One side without speech can mean that the wrong microphone or tab was recorded.
     const silent = audio.tracks.call && ['mic', 'call'].find((side) => !current.segments.some((s) => s.track === side));
     const note = silent && `No speech was found ${silent === 'mic' ? 'from the microphone' : 'in the call'}.`;
+    const item = current;
     finish(stopped ? 'Stopped.' : current.segments.length ? note : 'No speech was found.');
+    if (!stopped && item.segments.length) autoSave(item, audio); // One that was stopped is not complete.
   },
   // Part of the stored models is gone, for example because the browser made room. Starting again asks the user.
   missing() {
@@ -449,6 +464,7 @@ function showFacts(note = '') {
 
 function showTranscript(item) {
   current = item;
+  $('savedNote').hidden = true;
   $('summaryStatus').hidden = true;
   earlier = [];
   $('transcript').replaceChildren(...(item?.segments.map(paragraph) ?? []));
@@ -465,6 +481,7 @@ function saveCurrent() {
 }
 
 function startTranscript(source, duration, names = {}) {
+  $('savedNote').hidden = true;
   $('summaryStatus').hidden = true;
   current = { id: crypto.randomUUID(), source, date: new Date().toLocaleString(), duration, segments: [], names, model: $('speech').value };
   earlier = [];
@@ -484,7 +501,8 @@ async function transcribe(names = {}) {
   }
   busy = true;
   job = {};
-  startTranscript(audio.name, audio.samples.length / SAMPLE_RATE, names);
+  startTranscript(audio.name, audio.duration, names);
+  Object.assign(current, { recording: audio.recording, at: audio.at });
   $('workText').textContent = 'Waiting for the speech models…';
   $('workProgress').value = 0;
   refreshControls();
@@ -530,7 +548,7 @@ $('clear').addEventListener('click', () => showTranscript(undefined));
 function startLive(name) {
   live = { sent: 0, heard: 0, end: 0 };
   job = {};
-  audio = undefined; // The player gets this recording when it ends.
+  dropAudio(); // The player gets this recording when it ends.
   startTranscript(name, 0);
   current.live = true;
   getWorker().postMessage({ type: 'liveStart', language: $('language').value, mode: $('mode').value, isCall: $('source').value !== 'mic' });
@@ -577,7 +595,7 @@ function dropLive() {
 // All sound has been passed on. What is left to do is writing the last parts and labelling the speakers.
 function finishLive(name, tracks) {
   busy = true;
-  current.source = name;
+  Object.assign(current, { source: name, recording: audio.recording, at: audio.at });
   current.duration = (tracks.all ?? tracks.mic).length / SAMPLE_RATE;
   $('workText').textContent = modelState === 'ready' ? 'Writing the last of the recording…' : 'Waiting for the speech models…';
   if (live.heard) job.started = performance.now(); // Then the models are ready, and "Stop" can be passed on to them.
@@ -591,6 +609,7 @@ function finishLive(name, tracks) {
 
 function saveCorrection() {
   if (!store.updateTranscript(current)) showError('This browser could not save the correction. Download the transcript before you close the page.');
+  saveAgain(current);
   showCues();
   showFacts();
   showHistory();
@@ -618,7 +637,7 @@ function showPlaying() {
 
 function showPosition() {
   const time = player.currentTime;
-  const total = audio ? audio.samples.length / SAMPLE_RATE : 0;
+  const total = audio?.duration ?? 0;
   const segment = current?.segments.findLast((s) => s.start <= time && time < s.end);
   $('playTime').textContent = [player.paused ? '' : nameOf(segment?.speaker), `${shortTime(time)} / ${shortTime(total)}`].filter(Boolean).join(' · ');
   $('waveform').ariaValueMax = Math.round(total);
@@ -744,8 +763,9 @@ $('assign').addEventListener('click', () => {
 
 // Audio
 
-// `call` is the other side of a recorded call.
-async function openAudio(blob, name, call) {
+// `call` is the other side of a recorded call, `sound` the MP3 that was made of both while
+// recording and `at` the moment that started.
+async function openAudio(blob, name, { call, sound, at } = {}) {
   showError();
   busy = true;
   refreshControls();
@@ -756,19 +776,67 @@ async function openAudio(blob, name, call) {
     const samples = await decode(blob);
     tracks = call ? { mic: samples, call: await decode(call) } : { all: samples };
   } catch {
+    sound?.cancel();
     finish();
     showError(`This browser could not read the audio in “${name}”.`);
     return;
   }
-  showAudio(name, tracks);
+  showAudio(name, tracks, { sound, at });
   transcribe();
 }
 
-function showAudio(name, tracks) {
+function showAudio(name, tracks, { sound, at }) {
   const samples = tracks.all ?? mix(tracks.mic, tracks.call);
-  audio = { samples, name, tracks };
+  dropAudio();
+  audio = { name, duration: samples.length / SAMPLE_RATE, peaks: peaks(samples, PEAKS), tracks, at, recording: crypto.randomUUID() };
+  audio.making = makeMp3(audio, samples, sound);
+  showPlayer(toWav(samples));
+}
+
+// The MP3 made while recording has the full sound. A file, or a recording of which sound went missing on its way to that
+// MP3, gets one made of the samples for the speech model, which sound like a good phone line.
+async function makeMp3(item, samples, sound) {
+  try {
+    const complete = sound?.seconds > item.duration - MISSING;
+    if (!complete) sound?.cancel();
+    item.mp3 = await (complete ? sound.finish() : toMp3(samples, SAMPLE_RATE));
+  } catch (error) {
+    showError(`The recording could not be saved as MP3: ${error.message}. The transcript is not affected.`);
+    return;
+  }
+  refreshControls();
+  await keepRecording(item);
+}
+
+async function keepRecording({ recording: id, mp3, peaks: levels, duration }) {
+  try {
+    await putRecording({ id, blob: mp3, peaks: levels, seconds: duration });
+    $('stored').textContent = megabytes(await store.storageUsed());
+  } catch (error) {
+    const reason = error?.name === 'QuotaExceededError' ? 'There is no room in this browser to keep this recording' : 'This browser could not keep this recording';
+    showError(`${reason}. Download it before you close the page or open another transcript.`);
+  }
+}
+
+// Shows the recording of an older transcript, if there is one.
+async function openRecording(item) {
+  if (!item.recording) return;
+  const found = await getRecording(item.recording).catch(() => undefined);
+  if (!found || current !== item || audio || recording || busy) return;
+  audio = { name: item.source, duration: found.seconds, peaks: found.peaks, at: item.at, recording: item.recording, mp3: found.blob };
+  showPlayer(found.blob);
+}
+
+// Lets go of the audio in the player. Its recording stays if it has a transcript.
+function dropAudio() {
+  if (audio) store.dropUnused(audio.recording);
+  audio = undefined;
+}
+
+function showPlayer(blob) {
+  const { name } = audio;
   URL.revokeObjectURL(player.src);
-  player.src = URL.createObjectURL(toWav(samples));
+  player.src = URL.createObjectURL(blob);
   player.playbackRate = player.defaultPlaybackRate = Number($('speed').value);
   $('audioName').textContent = name;
   $('player').hidden = false;
@@ -781,7 +849,7 @@ function measureWaveform() {
   const canvas = $('waveform');
   canvas.width = canvas.clientWidth * devicePixelRatio;
   canvas.height = canvas.clientHeight * devicePixelRatio;
-  if (audio && !recording) bars = peaks(audio.samples, Math.max(1, Math.floor(canvas.clientWidth / BAR)));
+  if (audio && !recording) bars = peaks(audio.peaks, Math.max(1, Math.floor(canvas.clientWidth / BAR)));
   drawWaveform();
 }
 
@@ -819,7 +887,27 @@ $('speed').addEventListener('change', () => {
 });
 // The same audio gives the same speaker numbers, so the names still fit. Except for a call that was written while
 // recording: its parts were in another order, so its speakers can be numbered differently.
-$('again').addEventListener('click', () => transcribe(current?.live && audio.tracks.call ? {} : { ...current?.names }));
+// Nor for a call from the history, of which the two sides are now one.
+$('again').addEventListener('click', async () => {
+  const wasCall = current?.segments.some((segment) => segment.track);
+  if (!audio.tracks) {
+    showError();
+    player.pause();
+    busy = true;
+    refreshControls();
+    $('workText').textContent = 'Reading the audio…';
+    $('workProgress').removeAttribute('value');
+    try {
+      audio.tracks = { all: await decode(audio.mp3) };
+    } catch {
+      finish();
+      showError('This browser could not read the recording.');
+      return;
+    }
+  }
+  if (audio.mp3) keepRecording(audio); // Its transcript, and so the recording, can have been deleted.
+  transcribe(wasCall && (current.live || !audio.tracks.call) ? {} : { ...current?.names });
+});
 
 for (const id of ['choose', 'chooseHere']) $(id).addEventListener('click', () => $('file').click());
 $('file').addEventListener('change', () => {
@@ -892,6 +980,7 @@ $('record').addEventListener('click', async () => {
   }
   showError();
   player.pause();
+  let sound; // The MP3, made while recording
   starting = true;
   refreshControls();
   if (!(await loadModel())) { // Asked now, so that the models are ready by the time the recording ends.
@@ -927,10 +1016,16 @@ $('record').addEventListener('click', async () => {
       if (live) showLive();
       checkLimit();
     };
-    recording = await startRecording(source, { onLevel, onMicLost, onSound: $('live').checked ? feedLive : undefined });
-    if (recording.tapped) startLive(`${source === 'mic' ? 'Recording' : 'Call'} ${new Date().toLocaleString()}`);
+    const onSound = (blocks, rate) => {
+      sound ??= mp3Writer(rate);
+      sound.add(blocks);
+      feedLive(blocks, rate);
+    };
+    recording = await startRecording(source, { onLevel, onMicLost, onSound });
+    if (recording.tapped && $('live').checked) startLive(`${source === 'mic' ? 'Recording' : 'Call'} ${new Date().toLocaleString()}`);
     else if ($('live').checked) showError('This browser could not show the text while recording. The recording is transcribed when it ends.');
   } catch (error) {
+    sound?.cancel();
     showError(error.message);
     return;
   } finally {
@@ -950,6 +1045,7 @@ $('record').addEventListener('click', async () => {
   const { mic, call } = await recording.finished;
   recording = undefined;
   const seconds = recorded;
+  const at = Date.now() - 1000 * seconds;
   if (!limit || recorded < limit) noteLimit('');
   recorded = 0;
   setLimit();
@@ -961,13 +1057,13 @@ $('record').addEventListener('click', async () => {
   const tracks = live?.feed?.end();
   // If sound went missing on its way to the live transcript, the recording itself is transcribed.
   if (tracks && (tracks.all ?? tracks.mic).length / SAMPLE_RATE > seconds - MISSING) {
-    showAudio(name, tracks);
+    showAudio(name, tracks, { sound, at });
     finishLive(name, tracks);
   } else {
     if (live) dropWorker(); // It may still be writing parts.
     dropLive();
     if (!worker) await checkModel();
-    openAudio(mic, name, call);
+    openAudio(mic, name, { call, sound, at });
   }
 });
 
@@ -1058,9 +1154,14 @@ const exporters = {
 };
 const fileName = (text) => text.replace(/\.[^.]{1,5}$/, '').replace(/[^\p{L}\p{N}]+/gu, '-');
 
-function download(text, name) {
+$('saveRecording').addEventListener('click', () => {
+  $('downloads').open = false;
+  download(audio.mp3, `${fileName(current.source)}.mp3`);
+});
+
+function download(content, name) {
   const link = document.createElement('a');
-  link.href = URL.createObjectURL(new Blob([text], { type: 'text/plain' }));
+  link.href = URL.createObjectURL(content instanceof Blob ? content : new Blob([content], { type: 'text/plain' }));
   link.download = name;
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 10000);
@@ -1082,6 +1183,151 @@ $('downloads').addEventListener('keydown', ({ key }) => {
   if (key !== 'Escape' || !$('downloads').open) return;
   $('downloads').open = false;
   $('downloads').firstElementChild.focus();
+});
+
+// Saving by itself
+
+async function autoSave(item, sound) {
+  const where = $('autoSave').value;
+  if (!where) return;
+  unwritten++;
+  try {
+    await sound.making;
+    if (where === 'folder') await saveToFolder(item, sound);
+    else saveToDownloads(item, sound);
+  } finally {
+    unwritten--;
+  }
+}
+
+// The page can't see whether a download arrived, or was refused. So the transcript stays in the list.
+function saveToDownloads(item, { mp3, recording: id }) {
+  const name = fileBase(item);
+  download(toMarkdown(item), `${name}.md`);
+  if (mp3 && !savedRecordings.has(id)) {
+    savedRecordings.add(id);
+    setTimeout(() => download(mp3, `${name}.mp3`), 1000); // Safari drops a download that comes right after another.
+  }
+  noteSaved(item, `Sent to Downloads as “${name}”. If your browser asks, allow it to download more than one file. Names and corrections you add now are not in that file.`);
+}
+
+function noteSaved(item, text) {
+  if (current?.id !== item.id) return;
+  $('savedNote').textContent = text;
+  $('savedNote').hidden = false;
+}
+
+// One job after the other, because two can be about the same file.
+function queue(job) {
+  unwritten++;
+  saving = saving.then(job).finally(() => unwritten--);
+  return saving;
+}
+
+// The transcript leaves the list of this browser only after its files are complete.
+const saveToFolder = (item, sound) =>
+  queue(async () => {
+    try {
+      if (!folder || !(await isAllowed(folder))) throw new DOMException('', 'NotAllowedError');
+      const open = sound ?? (audio?.recording === item.recording && audio);
+      const mp3 = open ? open.mp3 : item.recording && (await getRecording(item.recording))?.blob;
+      const name = await freeName(folder, fileBase(item), ['.md', '.mp3', '-summary.md']);
+      if (mp3 && !savedRecordings.has(item.recording)) {
+        await writeFile(folder, `${name}.mp3`, mp3);
+        savedRecordings.add(item.recording);
+      }
+      await writeTexts(folder, name, item);
+      if (open && !mp3) return; // The recording is not in the folder, so the list keeps what it has.
+      places.set(item.id, { folder, name });
+      delete item.unsaved;
+      store.deleteTranscript(item.id);
+      noteSaved(item, `Saved in the folder “${folder.name}” as “${name}”, and no longer in the list. Until you open another transcript, your changes go into that file too.`);
+    } catch (error) {
+      item.unsaved = true;
+      store.updateTranscript(item);
+      if (error.name !== 'NotAllowedError') showError(`The transcript could not be saved in “${folder?.name}”: ${error.message} It is still in the list.`);
+    }
+    showHistory();
+    await showFolder();
+  });
+
+async function writeTexts(where, name, item) {
+  await writeFile(where, `${name}.md`, toMarkdown(item));
+  if (item.summary) await writeFile(where, `${name}-summary.md`, `${item.summary.text}\n`);
+}
+
+// After a correction or a new summary.
+function saveAgain(item) {
+  const place = places.get(item.id);
+  if (!place) return;
+  queue(async () => {
+    try {
+      await writeTexts(place.folder, place.name, item);
+    } catch {
+      showError(`The change could not be saved in “${place.folder.name}”. Download the transcript before you close the page.`);
+    }
+  });
+}
+
+async function saveAll(items) {
+  for (const item of items) await saveToFolder(item.id === current?.id ? current : item);
+}
+const unsaved = () => store.loadHistory().filter((item) => item.unsaved);
+
+async function showFolder() {
+  const where = $('autoSave').value;
+  const count = store.loadHistory().length;
+  $('folderRow').hidden = where !== 'folder' || !folder;
+  $('folderMove').hidden = count === 0;
+  $('folderMove').textContent = count === 1 ? 'Move the transcript in the list there' : `Move the ${count} transcripts in the list there`;
+  $('autoSaveHint').textContent = {
+    '': 'Every new transcript and its recording can be saved as files when they are done.',
+    downloads: 'Every new transcript and its recording are downloaded when they are done. They also stay in the list, because Thoth can’t see whether a download arrived.',
+    folder: `Every new transcript and its recording are saved in “${folder?.name}” when they are done, and then leave the list.`,
+  }[where] + (canPick() ? '' : ' Only Edge and Chrome can save to a folder you choose.')
+    + (where ? ' If that folder is synchronised, for example with OneDrive or iCloud, the files leave this computer.' : '');
+  const waiting = unsaved().length;
+  const allowed = folder && (await isAllowed(folder).catch(() => false));
+  $('folderNote').hidden = $('autoSave').value !== 'folder' || !folder || (allowed && !waiting);
+  $('folderNoteText').textContent = allowed
+    ? `Not saved in “${folder?.name}” yet: ${waiting === 1 ? '1 transcript' : `${waiting} transcripts`}.`
+    : `The browser wants your permission before Thoth can save in “${folder?.name}” again.`;
+  $('folderRetry').textContent = allowed ? 'Try again' : 'Allow';
+}
+
+async function changeFolder() {
+  try {
+    const picked = await pickFolder();
+    if (!picked) return;
+    folder = picked;
+  } catch (error) {
+    showError(`This folder can’t be used: ${error.message}`);
+    return;
+  }
+  savedRecordings.clear();
+  await saveFolder(folder).catch(() => {}); // Then it lasts until the page closes.
+  await showFolder();
+  saveAll(unsaved());
+}
+
+$('autoSave').addEventListener('change', async () => {
+  savedRecordings.clear();
+  if ($('autoSave').value === 'folder' && !folder) await changeFolder();
+  if ($('autoSave').value === 'folder' && !folder) {
+    $('autoSave').value = '';
+    $('autoSave').dispatchEvent(new Event('change'));
+    return;
+  }
+  showFolder();
+});
+$('folderChange').addEventListener('click', changeFolder);
+$('folderMove').addEventListener('click', async () => {
+  if (await askAccess(folder)) saveAll(store.loadHistory());
+});
+$('folderRetry').addEventListener('click', async () => {
+  showError();
+  if (await askAccess(folder)) await saveAll(unsaved());
+  showFolder();
 });
 
 // Summary
@@ -1197,13 +1443,13 @@ function showSummary() {
   $('summaryText').replaceChildren(...markdownElements(text ?? ''));
 }
 
-function keepSummary({ id, text, started }, cut) {
+function keepSummary({ id, text, started, about }, cut) {
   if (!text.trim()) return;
   // The user can have opened another transcript in the meantime.
-  const item = current?.id === id ? current : store.loadHistory().find((other) => other.id === id);
-  if (!item) return;
+  const item = current?.id === id ? current : store.loadHistory().find((other) => other.id === id) ?? about;
   item.summary = { text: text.trim(), by: summarizer().name, date: new Date().toLocaleString(), cut, seconds: started && (performance.now() - started) / 1000 };
   if (!store.updateTranscript(item)) showError('This browser could not save the summary. Download it before you close the page.');
+  saveAgain(item);
   showHistory(); // Its buttons hold the transcripts.
 }
 
@@ -1291,7 +1537,7 @@ async function writeSummary() {
     writer.onmessage = ({ data }) => writing && writerHandlers[data.type](data);
     writer.onerror = (event) => writing && writerHandlers.error({ text: event.message || 'it did not start' });
   }
-  writing = { id: current.id, text: '', waiting: true };
+  writing = { id: current.id, about: current, text: '', waiting: true };
   step('Starting the summary model…');
   writer.postMessage({ type: 'write', model, request: buildRequest(), mayDownload });
   showSummary();
@@ -1373,6 +1619,7 @@ function showHistory() {
       open.onclick = () => {
         closeAudio();
         showTranscript(item);
+        openRecording(item);
         $('document').scrollIntoView({ block: 'start' });
       };
       const remove = element('button', '', { type: 'button', className: 'quiet', title: 'Delete', ariaLabel: `Delete ${item.source}` });
@@ -1388,10 +1635,10 @@ function showHistory() {
   refreshControls();
 }
 
-// The audio of an older transcript is gone, so the player must not show another one's.
+// The player must not show the audio of another transcript than the one on screen.
 function closeAudio() {
   if (recording) return;
-  audio = undefined;
+  dropAudio();
   player.pause();
   player.removeAttribute('src');
   player.load();
@@ -1447,7 +1694,7 @@ showOpenFile();
 for (const id of ['limit', 'limitMinutes']) $(id).addEventListener('change', setLimit);
 setLimit();
 
-const SETTINGS = ['speech', 'language', 'mode', 'source', 'limit', 'limitMinutes', 'live', 'openFile', 'deviceSummary', 'summarizer', 'writer', 'style', 'detail', 'notes', 'times', 'hideNames', 'own'];
+const SETTINGS = ['speech', 'language', 'mode', 'source', 'limit', 'limitMinutes', 'live', 'openFile', 'autoSave', 'deviceSummary', 'summarizer', 'writer', 'style', 'detail', 'notes', 'times', 'hideNames', 'own'];
 for (const id of SETTINGS) {
   $(id).addEventListener('change', () =>
     store.saveSettings(Object.fromEntries(SETTINGS.map((name) => [name, $(name).type === 'checkbox' ? $(name).checked : $(name).value]))),
@@ -1502,6 +1749,7 @@ function showPane(name) {
 }
 settingsTabs.forEach((tab) => tab.addEventListener('click', () => showPane(tab.dataset.pane)));
 function openSettings(pane) {
+  showFolder();
   showPane(pane);
   $('settingsDialog').showModal();
 }
@@ -1509,15 +1757,24 @@ $('settingsOpen').addEventListener('click', () => openSettings('general'));
 for (const id of ['modelsOpen', 'summarizerOpen']) $(id).addEventListener('click', () => openSettings('models'));
 
 window.addEventListener('beforeunload', (event) => {
-  if (recording || busy || writing) event.preventDefault();
+  if (recording || busy || writing || unwritten) event.preventDefault();
 });
 
 if (DEV) {
   document.title = `Thoth dev: ${document.title.split(': ')[1]}`;
   $('devLabel').hidden = false;
-  $('historyHint').textContent = 'Dev version: transcripts are kept until you close this tab, without their audio.';
+  $('historyHint').textContent = 'Dev version: transcripts and recordings are kept until you close this tab.';
 }
 navigator.serviceWorker?.register('./sw.js').catch(() => {});
+if (!canPick()) $('autoSave').querySelector('[value=folder]').remove();
+$('autoSave').value = settings.autoSave ?? '';
+if ($('autoSave').selectedIndex < 0) $('autoSave').value = '';
+loadFolder().catch(() => undefined).then((found) => {
+  folder ??= found;
+  if (!folder && $('autoSave').value === 'folder') $('autoSave').value = '';
+  showFolder();
+});
+store.tidy();
 showRecap();
 showSources();
 showHistory();
