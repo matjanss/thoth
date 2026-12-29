@@ -1,0 +1,212 @@
+# Architecture
+
+[Contents](README.md) · Previous: [Problems and limits](problems.md)
+
+This page explains how Thoth works, for anyone who has to judge whether it is safe to use, or who wants to change it. The names of files are those in [`site/`](../site).
+
+- [In one minute](#in-one-minute)
+- [What goes over the internet](#what-goes-over-the-internet)
+- [What stops everything else](#what-stops-everything-else)
+- [What you have to trust](#what-you-have-to-trust)
+- [The parts](#the-parts)
+- [From sound to transcript](#from-sound-to-transcript)
+- [A call: two tracks](#a-call-two-tracks)
+- [Summaries](#how-a-summary-is-made)
+- [What is stored where](#what-is-stored-where)
+- [Signatures and encryption](#signatures-and-encryption)
+- [The stable and the dev version](#the-stable-and-the-dev-version)
+- [Checking it yourself](#checking-it-yourself)
+
+## In one minute
+
+Thoth is a set of static files: HTML, CSS and JavaScript. **There is no server that belongs to Thoth**, no account, no database elsewhere, no statistics and no cookies. GitHub Pages hands out the files, and from then on everything runs in the browser on your computer. The models are ordinary files too: the browser downloads them once, stores them, and runs them on your own graphics chip.
+
+## What goes over the internet
+
+![Page files come in at every visit and models once. Everything about your meetings has no route out.](diagrams/internet.svg)
+
+### This does
+
+| When | With whom | What comes in | What they get to see | Asked first? |
+| --- | --- | --- | --- | --- |
+| You open the page | GitHub Pages, `matjanss.github.io` | About 35 small files, 0.4 MB together, and a second copy for offline use. Next time the browser asks for each file whether it has changed | Your internet address, browser type, language and the time, as with any website | No, this is opening the page |
+| A model is loaded for the first time | GitHub Pages | The libraries that run models, up to 30 MB, stored afterwards | The same | No |
+| You record or save | GitHub Pages | A few program files, such as the MP3 maker, if they are needed for the first time or may have changed | The same. The name of a file such as `tap.js` shows that this function was started | No |
+| You download a speech model | Hugging Face, `huggingface.co`, and its download servers, `*.hf.co` | 450 to 630 MB, or 1.7 to 2.4 GB for the full model, including the model for speakers | Your internet address, browser type, and which model | **Yes, every time** |
+| You download a summary model | The same | 2.8 to 4.9 GB, in parts of 64 MB | The same | **Yes, every time** |
+| You choose *Try a sample* | The same | One recording of 0.3 MB | The same | **Yes, every time** |
+| You click a link, such as *Documentation* | The site of that link, such as `github.com` | A web page, in a new tab or instead of Thoth | What any website sees. Not that you came from Thoth | Your click |
+
+All of these are requests to *get* a file. They hold the address of that file and nothing about your meetings. To Hugging Face no cookies are sent, and not from which page the request comes.
+
+### This does not
+
+| | Where it is instead |
+| --- | --- |
+| Audio, from the microphone, a call or a file | In memory while recording, then in the browser's database |
+| The picture of a shared screen or tab | Nowhere. It is stopped at once |
+| Transcripts, titles, notes, tags, search words | Database, or only in memory for search words |
+| Names of speakers | Database |
+| Voice profiles | Nowhere. Thoth makes none |
+| Summaries, and the text a model on this computer reads | Database, and memory |
+| Documents that you add | Database |
+| Passwords of files | Memory, until the file is made or opened |
+| The private key for signatures | Database. The browser never gives it out, not even to Thoth |
+| Settings | Local storage |
+| Errors, use, statistics | Nowhere. Thoth doesn't collect them |
+
+### This only does if you do it
+
+Thoth can't control what happens with something once you take it out:
+
+- **Files you save** are ordinary files. In a folder that OneDrive, iCloud or something similar synchronises, they go to that service.
+- **Text you copy** is on the clipboard. Windows and macOS can share the clipboard with your other devices, if you switched that on.
+- **An external AI service** gets what you paste or upload there. Thoth doesn't open the service and doesn't see the answer.
+
+### Around Thoth
+
+Some things are outside its reach. In a Teams or Webex call, the call itself goes through those services as always. The browser, its extensions and the operating system have connections of their own, and an extension that may read every page can also read Thoth. The network of your organisation can see *that* you visit `matjanss.github.io` and `huggingface.co`.
+
+### Measured
+
+These claims come from the code, and were checked on the public site on 29 December 2026 in Chromium, by recording every request of the page, its workers and its service worker:
+
+| Step | Requests to GitHub Pages | Requests to Hugging Face | Requests elsewhere |
+| --- | --- | --- | --- |
+| Opening the page | Yes, files of Thoth | None | None |
+| Downloading the sample and Nano, after two times yes | Yes, files of Thoth | Yes, the sample and model files | None |
+| Transcribing the sample | None | None | None |
+| A next visit, loading the stored models | Yes, files of Thoth | None | None |
+| Recording | Yes, files of Thoth | None | None |
+| Searching, and saving a ZIP file | None | None | None |
+
+Every request was a `GET` without content, and without cookies. After that the connection was switched off: Thoth still opened, loaded its models, recorded, and saved a ZIP file. The summary models were not part of this measurement.
+
+## What stops everything else
+
+It isn't only a promise in the code. There are three layers:
+
+![A download needs your yes, and then the guard opens for that download only. All other addresses are refused.](diagrams/guards.svg)
+
+1. **The question.** Every download from another site goes through one function, `askFirst()` in [`app.js`](../site/app.js). The answer is not remembered.
+2. **The guard in the workers.** [`net.js`](../site/net.js) replaces the browser's own `fetch` before anything else in the workers with models is loaded, so also before the libraries. It throws an error for every other site. Only while an allowed download lasts does it let requests to `huggingface.co` through. If a stored model turns out to be incomplete, Thoth therefore asks again instead of quietly downloading it.
+3. **The rule in the page.** A Content Security Policy at the top of [`index.html`](../site/index.html) makes the browser itself refuse connections, scripts, forms and embedded pages from anywhere else than Thoth's own site, except connections to `huggingface.co` and `*.hf.co`.
+
+Links are ordinary links: they open when you click them.
+
+## What you have to trust
+
+- **The code that is served.** The page comes from GitHub at every visit with a connection. Whoever can change this repository can change what Thoth does. The code is public and is served as it is here. Publishing only fills in a version name.
+- **The addresses that are allowed.** The policy lets the page reach its own site and Hugging Face. That Thoth sends nothing about you there is a matter of the code, not of the policy.
+- **The libraries.** Transformers.js, ONNX Runtime and LAME are served by Thoth's own site, in fixed versions with a fixed checksum. See [`get-libraries.sh`](../scripts/get-libraries.sh).
+- **The models.** They are data, and can't use the network by themselves. The summary models have a fixed version. The speech and speaker models are the latest version at the moment of the download.
+- **The computer.** Thoth doesn't encrypt its storage. Anyone who can use your account on this computer can open Thoth and read your meetings. Disk encryption and locking your screen protect them.
+
+An organisation that wants more certainty can put the files on a web server of its own. Then only the models still come from Hugging Face.
+
+## The parts
+
+![The page works with three workers, an audio thread and a service worker, all in the browser.](diagrams/components.svg)
+
+| Part | Files | What it does |
+| --- | --- | --- |
+| The page | `index.html`, `style.css`, `app.js`, `library.js` | Everything you see. Starts the rest |
+| Archive | `meetings.js`, `archive.js`, `recordings.js`, `labels.js`, `documents.js`, `privacy.js` | Storing, searching, tagging and cleaning up |
+| Recording | `audio.js`, `tap.js`, `live.js` | Microphone and call, and the text while recording |
+| Speech worker | `worker.js`, `diarize.js`, `calls.js`, `format.js` | From sound to text with speakers |
+| Summary worker | `writer.js`, with `summary.js` for the instructions | From transcript to summary |
+| MP3 worker | `mp3.js`, `mp3-worker.js` | Makes the MP3 |
+| Files | `package.js`, `zip.js`, `lock.js`, `seal.js`, `hash.js`, `folder.js` | ZIP files, passwords, signatures, the archive folder |
+| Network | `net.js`, `engine.js`, `sw.js` | The guard, the stored models and the offline copy |
+
+A worker runs next to the page, so the page stays usable during heavy work. There are two workers for models, because ending one is the only sure way to get its memory back. The speech models leave memory before a summary model loads, and the other way round.
+
+The program is plain JavaScript without a framework. The models run in [ONNX Runtime](https://onnxruntime.ai) through [Transformers.js](https://github.com/huggingface/transformers.js), on the graphics chip with WebGPU. Their numbers are rounded to 4 bits, which makes them small enough for a laptop. Chips that can calculate in half precision get a smaller version of the speech models.
+
+## From sound to transcript
+
+![A recording becomes an MP3 for listening back, and sound at 16 kHz for the two models.](diagrams/recording.svg)
+
+1. **Two versions of the sound.** The MP3 is made *while* you record, at the full quality of the microphone. For the models, the sound becomes mono at 16,000 samples per second.
+2. **Who speaks when.** Nemotron 3 Diarization reads about 30 seconds at a time, and remembers the clearest moments of every voice so far, to recognise it later in the same recording. For each hundredth of a second it gives the chance that each of eight voices is heard. Voices are numbered in the order in which they first say something. This memory is gone when the transcript is done.
+3. **What is said.** Cohere Transcribe gets the sound in parts of at most 35 seconds, cut at quiet moments. Each part gives text, the language, and the start and end of every word.
+4. **Joining.** Every word gets the speaker who is heard at that time. Where the speaker changes, a new paragraph starts. If two people talk at once, the current speaker goes on, unless the other is clearly the main one.
+5. **Saving.** Each part is saved as soon as it is written. The recording is saved and signed when it ends.
+
+If the model for speakers doesn't work, the transcript is still made, without speakers.
+
+**Text while recording** uses the same models. `tap.js` passes the sound on, and `live.js` cuts it at pauses, in parts of up to 25 seconds. After you stop, only the last parts and the speakers have to be done.
+
+An opened file follows the same path. Its MP3 is made from the 16 kHz sound, and the file itself is not changed.
+
+## A call: two tracks
+
+![The microphone and the call are transcribed apart and merged by time.](diagrams/call.svg)
+
+Your microphone and the call are recorded at the same time by the same clock, and transcribed apart. So people who talk at once don't garble each other, and nobody on your side is taken for someone on the other.
+
+Without headphones, the microphone also hears the call. A phrase of three words or more is left out if most of its words were said in the call at the same moment. Short answers such as “yes” stay, because people do say those at the same time.
+
+The stored recording holds both sides in one track. That saves space, but an older call can't be split again.
+
+## How a summary is made
+
+![On this computer a model writes the summary. For an external service you carry the text there yourself.](diagrams/summary.svg)
+
+`summary.js` puts together one text: the instructions for the kind of summary you chose, rules such as “use only what is in the transcript”, the agenda, template and other documents you switched on, and the transcript.
+
+- **On this computer** the transcript goes in a shorter form, because reading takes a small model long. The model reads 512 tokens (pieces of words) at a time, so that a long meeting fits in memory. The limit is 32,000 tokens for instructions, documents and transcript together. The model always takes the most likely next word, so there is no chance involved. Then it reads its own summary to suggest a title, a category and tags.
+- **For an external service** the same kind of text goes to the clipboard or into a file. That is where Thoth's part ends.
+
+Without a language model, the category and tags come from word lists, from how often words occur, and from your earlier choices (`labels.js`).
+
+## What is stored where
+
+All of this is in the profile of your browser, on your own disk. Only pages from `matjanss.github.io` can reach it.
+
+| Storage | What is in it | Until when |
+| --- | --- | --- |
+| Database (IndexedDB) `thoth-recordings` | **Meetings:** title, date, names, tags, notes and so on | You delete the meeting, or the clean-up does. A phone keeps the last 20 |
+| | **Texts:** transcript with the time of every word, and the summary. After *Transcribe again*, also the version before, until the names or the meeting are removed. There is no button to show it yet | As above |
+| | **Recordings:** the MP3, about 58 MB per hour, and the waveform | As above, or *Remove audio* |
+| | **Documents** | As above |
+| | **Choices:** the key for signing, the archive folder, which files in it were seen, the settings of the archive, what was removed | You clear the browser's data |
+| Cache storage | The page and libraries, for use offline | The next version, or you clear the browser's data |
+| | The models | You remove them in the settings |
+| Local storage | The other settings, including your own instructions for summaries | You clear the browser's data |
+| Session storage | A random name for the tab, and whether a summary is being written | You close the tab |
+| Your archive folder | A ZIP file per meeting, only if you chose a folder | You delete it, or the clean-up does if you allowed that |
+
+Browsers may delete stored data when the disk is full, and Safari also after about a week without a visit. Thoth asks the browser not to, and shows in the settings whether it agreed.
+
+## Signatures and encryption
+
+![A list of SHA-256 codes is signed with a key that stays in the browser.](diagrams/signing.svg)
+
+**Signatures.** The browser makes a pair of keys (ECDSA, P-256) and marks the private one as not extractable: Thoth can sign with it, but can't read it. For every recording and every ZIP, Thoth makes a list with the SHA-256 code of each file, the date and the name of the signer, and signs that list. The ZIP holds the list, the signature and the public key, so anyone can check them:
+
+```sh
+openssl dgst -sha256 -verify signature/contents-key.pem -signature signature/contents.sig signature/contents.txt
+sha256sum -c signature/contents.txt
+```
+
+The code of a key, such as `8E0D 0850 9961 1017`, is the start of the SHA-256 of the public key. After the browser's data is cleared, Thoth makes a new key. [What a signature proves](privacy.md#signatures), and what it doesn't, is in the part about privacy.
+
+**Passwords.** A file with a password is encrypted with AES-256-GCM. The key comes from the password through PBKDF2 with SHA-256, 600,000 rounds and a random salt. The file is encrypted in pieces of 4 MB, and each piece holds its number and whether it is the last. So pieces can't be moved, left out or added without Thoth noticing.
+
+**Files from others.** Thoth takes over only fields it knows, in the form it expects. Documents of a kind that could run as a program in the page, such as HTML, are never opened in the browser, only downloaded.
+
+## The stable and the dev version
+
+There are two versions on one site: [stable](https://matjanss.github.io/thoth/) and [dev](https://matjanss.github.io/thoth/dev/), where new things are tried first. They look alike, but dev has an orange label. Each has its own storage and its own models, so what you do in one doesn't change the other.
+
+A push to `main` runs the tests and publishes both with GitHub Actions. The file [`STABLE`](../STABLE) names the commit that is the stable version. See [Development](development.md#publish).
+
+## Checking it yourself
+
+1. **Watch the traffic.** Open the developer tools of the browser (F12), choose *Network*, and use Thoth. In the column *Domain* you only see `matjanss.github.io`, and `huggingface.co` with `*.hf.co` during a download you allowed.
+2. **Pull the plug.** Once the models are stored, switch off the network, reload Thoth, and record something. It works, so it doesn't need anyone.
+3. **Read the code.** Search [`site/`](../site) for `fetch(`. Outside the libraries there are few places: the sample in `app.js`, the parts of the summary models in `writer.js`, the offline copy in `sw.js`, and the guard in `net.js`.
+4. **Read the storage.** In the developer tools, *Application* (Edge and Chrome) or *Storage* (Firefox and Safari) shows everything Thoth keeps.
+
+The pictures in this documentation are made by [`screenshots.mjs`](screenshots.mjs), with the real page, made-up meetings, and stand-ins for the models.

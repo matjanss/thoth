@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 560" width="1000" height="560" role="img" aria-labelledby="t d" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">
+<title id="t">From sound to transcript</title>
+<desc id="d">A recording goes two ways: to an MP3 that is signed and stored, and to 16 kHz sound for the speech model and the speaker model, whose results are joined into a transcript.</desc>
+<defs><marker id="go" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#0b665d"/></marker><marker id="no" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#b33519"/></marker><marker id="by" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#516662"/></marker></defs>
+<rect width="1000" height="560" rx="14" fill="#ffffff" stroke="#cfdcd9"/>
+<rect x="24" y="224" width="150" height="84" rx="9" fill="#0d3835" stroke="#0d3835" stroke-width="1.4"/>
+<text x="99.0" y="262.5" font-size="14" fill="#ffffff" font-weight="700" text-anchor="middle">Microphone</text>
+<text x="99.0" y="280.5" font-size="12.5" fill="#a9c9c3" font-weight="400" text-anchor="middle">or an opened file</text>
+<rect x="214" y="24" width="762" height="150" rx="12" fill="#eef5f3" stroke="#cfdcd9"/>
+<text x="230" y="49" font-size="14" fill="#0b665d" font-weight="700" text-anchor="start">For listening back</text>
+<rect x="238" y="72" width="206" height="78" rx="9" fill="#ffffff" stroke="#9fb8b3" stroke-width="1.4"/>
+<text x="341.0" y="99.0" font-size="14" fill="#10211f" font-weight="700" text-anchor="middle">MP3</text>
+<text x="341.0" y="117.0" font-size="12.5" fill="#516662" font-weight="400" text-anchor="middle">mono, 128 kbit/s</text>
+<text x="341.0" y="134.0" font-size="12.5" fill="#516662" font-weight="400" text-anchor="middle">made while recording</text>
+<rect x="492" y="72" width="206" height="78" rx="9" fill="#ffffff" stroke="#9fb8b3" stroke-width="1.4"/>
+<text x="595.0" y="99.0" font-size="14" fill="#10211f" font-weight="700" text-anchor="middle">Signature</text>
+<text x="595.0" y="117.0" font-size="12.5" fill="#516662" font-weight="400" text-anchor="middle">SHA-256 and ECDSA</text>
+<text x="595.0" y="134.0" font-size="12.5" fill="#516662" font-weight="400" text-anchor="middle">as soon as it ends</text>
+<rect x="746" y="72" width="206" height="78" rx="9" fill="#f3f0e6" stroke="#b9ab7f" stroke-width="1.4"/>
+<text x="849.0" y="107.5" font-size="14" fill="#10211f" font-weight="700" text-anchor="middle">Database</text>
+<text x="849.0" y="125.5" font-size="12.5" fill="#645a3a" font-weight="400" text-anchor="middle">about 58 MB per hour</text>
+<path d="M174 250 L194 250 L194 111 L236 111" fill="none" stroke="#0b665d" stroke-width="2" stroke-linejoin="round" marker-end="url(#go)"/>
+<path d="M446 111 L490 111" fill="none" stroke="#0b665d" stroke-width="2" stroke-linejoin="round" marker-end="url(#go)"/>
+<path d="M700 111 L744 111" fill="none" stroke="#0b665d" stroke-width="2" stroke-linejoin="round" marker-end="url(#go)"/>
+<rect x="214" y="198" width="762" height="338" rx="12" fill="#eef5f3" stroke="#cfdcd9"/>
+<text x="230" y="223" font-size="14" fill="#0b665d" font-weight="700" text-anchor="start">For the text</text>
+<rect x="238" y="246" width="206" height="78" rx="9" fill="#ffffff" stroke="#9fb8b3" stroke-width="1.4"/>
+<text x="341.0" y="273.0" font-size="14" fill="#10211f" font-weight="700" text-anchor="middle">Sound at 16 kHz</text>
+<text x="341.0" y="291.0" font-size="12.5" fill="#516662" font-weight="400" text-anchor="middle">mono, what the</text>
+<text x="341.0" y="308.0" font-size="12.5" fill="#516662" font-weight="400" text-anchor="middle">models expect</text>
+<path d="M174 285 L236 285" fill="none" stroke="#0b665d" stroke-width="2" stroke-linejoin="round" marker-end="url(#go)"/>
+<rect x="492" y="246" width="206" height="78" rx="9" fill="#ffffff" stroke="#9fb8b3" stroke-width="1.4"/>
+<text x="595.0" y="273.0" font-size="14" fill="#10211f" font-weight="700" text-anchor="middle">Cut into parts</text>
+<text x="595.0" y="291.0" font-size="12.5" fill="#516662" font-weight="400" text-anchor="middle">at most 35 seconds,</text>
+<text x="595.0" y="308.0" font-size="12.5" fill="#516662" font-weight="400" text-anchor="middle">cut at quiet moments</text>
+<rect x="746" y="246" width="206" height="78" rx="9" fill="#dcefeb" stroke="#0b665d" stroke-width="1.4"/>
+<text x="849.0" y="273.0" font-size="14" fill="#10211f" font-weight="700" text-anchor="middle">Cohere Transcribe</text>
+<text x="849.0" y="291.0" font-size="12.5" fill="#516662" font-weight="400" text-anchor="middle">text, language and the</text>
+<text x="849.0" y="308.0" font-size="12.5" fill="#516662" font-weight="400" text-anchor="middle">time of every word</text>
+<path d="M446 285 L490 285" fill="none" stroke="#0b665d" stroke-width="2" stroke-linejoin="round" marker-end="url(#go)"/>
+<path d="M700 285 L744 285" fill="none" stroke="#0b665d" stroke-width="2" stroke-linejoin="round" marker-end="url(#go)"/>
+<rect x="238" y="404" width="206" height="96" rx="9" fill="#dcefeb" stroke="#0b665d" stroke-width="1.4"/>
+<text x="341.0" y="431.5" font-size="14" fill="#10211f" font-weight="700" text-anchor="middle">Nemotron 3 Diarization</text>
+<text x="341.0" y="449.5" font-size="12.5" fill="#516662" font-weight="400" text-anchor="middle">who is heard when,</text>
+<text x="341.0" y="466.5" font-size="12.5" fill="#516662" font-weight="400" text-anchor="middle">every 0.01 second,</text>
+<text x="341.0" y="483.5" font-size="12.5" fill="#516662" font-weight="400" text-anchor="middle">up to 8 voices</text>
+<path d="M341 326 L341 402" fill="none" stroke="#0b665d" stroke-width="2" stroke-linejoin="round" marker-end="url(#go)"/>
+<rect x="492" y="404" width="206" height="96" rx="9" fill="#ffffff" stroke="#9fb8b3" stroke-width="1.4"/>
+<text x="595.0" y="431.5" font-size="14" fill="#10211f" font-weight="700" text-anchor="middle">Join</text>
+<text x="595.0" y="449.5" font-size="12.5" fill="#516662" font-weight="400" text-anchor="middle">every word gets</text>
+<text x="595.0" y="466.5" font-size="12.5" fill="#516662" font-weight="400" text-anchor="middle">the speaker who</text>
+<text x="595.0" y="483.5" font-size="12.5" fill="#516662" font-weight="400" text-anchor="middle">is heard at that time</text>
+<path d="M446 452 L490 452" fill="none" stroke="#0b665d" stroke-width="2" stroke-linejoin="round" marker-end="url(#go)"/>
+<path d="M849 326 L849 364 L595 364 L595 402" fill="none" stroke="#0b665d" stroke-width="2" stroke-linejoin="round" marker-end="url(#go)"/>
+<rect x="746" y="404" width="206" height="96" rx="9" fill="#f3f0e6" stroke="#b9ab7f" stroke-width="1.4"/>
+<text x="849.0" y="431.5" font-size="14" fill="#10211f" font-weight="700" text-anchor="middle">Transcript</text>
+<text x="849.0" y="449.5" font-size="12.5" fill="#645a3a" font-weight="400" text-anchor="middle">on screen, and saved</text>
+<text x="849.0" y="466.5" font-size="12.5" fill="#645a3a" font-weight="400" text-anchor="middle">in the database</text>
+<text x="849.0" y="483.5" font-size="12.5" fill="#645a3a" font-weight="400" text-anchor="middle">after every part</text>
+<path d="M700 452 L744 452" fill="none" stroke="#0b665d" stroke-width="2" stroke-linejoin="round" marker-end="url(#go)"/>
+</svg>

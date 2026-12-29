@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 700" width="1000" height="700" role="img" aria-labelledby="t d" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">
+<title id="t">The parts of Thoth</title>
+<desc id="d">The page talks to workers for speech, summaries and MP3, an audio thread and a service worker. The models run on the graphics chip. All data is in the browser.</desc>
+<defs><marker id="go" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#0b665d"/></marker><marker id="no" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#b33519"/></marker><marker id="by" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#516662"/></marker></defs>
+<rect width="1000" height="700" rx="14" fill="#ffffff" stroke="#cfdcd9"/>
+<rect x="24" y="24" width="952" height="540" rx="12" fill="#eef5f3" stroke="#cfdcd9"/>
+<text x="40" y="49" font-size="14" fill="#0b665d" font-weight="700" text-anchor="start">Your browser</text>
+<rect x="360" y="64" width="280" height="92" rx="9" fill="#0d3835" stroke="#0d3835" stroke-width="1.4"/>
+<text x="500.0" y="98.0" font-size="14" fill="#ffffff" font-weight="700" text-anchor="middle">The page</text>
+<text x="500.0" y="116.0" font-size="12.5" fill="#a9c9c3" font-weight="400" text-anchor="middle">index.html · app.js · library.js</text>
+<text x="500.0" y="133.0" font-size="12.5" fill="#a9c9c3" font-weight="400" text-anchor="middle">buttons, transcript, player, archive</text>
+<rect x="48" y="64" width="216" height="92" rx="9" fill="#ffffff" stroke="#9fb8b3" stroke-width="1.4"/>
+<text x="156.0" y="89.5" font-size="14" fill="#10211f" font-weight="700" text-anchor="middle">Audio thread</text>
+<text x="156.0" y="107.5" font-size="12.5" fill="#516662" font-weight="400" text-anchor="middle">tap.js</text>
+<text x="156.0" y="124.5" font-size="12.5" fill="#516662" font-weight="400" text-anchor="middle">passes on the sound</text>
+<text x="156.0" y="141.5" font-size="12.5" fill="#516662" font-weight="400" text-anchor="middle">while it is recorded</text>
+<rect x="736" y="64" width="216" height="92" rx="9" fill="#ffffff" stroke="#9fb8b3" stroke-width="1.4"/>
+<text x="844.0" y="89.5" font-size="14" fill="#10211f" font-weight="700" text-anchor="middle">Service worker</text>
+<text x="844.0" y="107.5" font-size="12.5" fill="#516662" font-weight="400" text-anchor="middle">sw.js</text>
+<text x="844.0" y="124.5" font-size="12.5" fill="#516662" font-weight="400" text-anchor="middle">keeps a copy of the page</text>
+<text x="844.0" y="141.5" font-size="12.5" fill="#516662" font-weight="400" text-anchor="middle">for use offline</text>
+<path d="M266 110 L358 110" fill="none" stroke="#0b665d" stroke-width="2" stroke-linejoin="round" marker-end="url(#go)"/>
+<path d="M734 110 L642 110" fill="none" stroke="#0b665d" stroke-width="2" stroke-linejoin="round" marker-end="url(#go)" marker-start="url(#go)"/>
+<rect x="48" y="226" width="280" height="86" rx="9" fill="#dcefeb" stroke="#0b665d" stroke-width="1.4"/>
+<text x="188.0" y="257.0" font-size="14" fill="#10211f" font-weight="700" text-anchor="middle">Speech worker</text>
+<text x="188.0" y="275.0" font-size="12.5" fill="#516662" font-weight="400" text-anchor="middle">worker.js · diarize.js · calls.js</text>
+<text x="188.0" y="292.0" font-size="12.5" fill="#516662" font-weight="400" text-anchor="middle">speech to text, who speaks when</text>
+<rect x="360" y="226" width="280" height="86" rx="9" fill="#dcefeb" stroke="#0b665d" stroke-width="1.4"/>
+<text x="500.0" y="257.0" font-size="14" fill="#10211f" font-weight="700" text-anchor="middle">Summary worker</text>
+<text x="500.0" y="275.0" font-size="12.5" fill="#516662" font-weight="400" text-anchor="middle">writer.js</text>
+<text x="500.0" y="292.0" font-size="12.5" fill="#516662" font-weight="400" text-anchor="middle">writes the summary</text>
+<rect x="672" y="226" width="280" height="86" rx="9" fill="#ffffff" stroke="#9fb8b3" stroke-width="1.4"/>
+<text x="812.0" y="257.0" font-size="14" fill="#10211f" font-weight="700" text-anchor="middle">MP3 worker</text>
+<text x="812.0" y="275.0" font-size="12.5" fill="#516662" font-weight="400" text-anchor="middle">mp3-worker.js · LAME</text>
+<text x="812.0" y="292.0" font-size="12.5" fill="#516662" font-weight="400" text-anchor="middle">runs on the processor</text>
+<path d="M440 158 L200 224" fill="none" stroke="#0b665d" stroke-width="2" stroke-linejoin="round" marker-end="url(#go)" marker-start="url(#go)"/>
+<path d="M500 158 L500 224" fill="none" stroke="#0b665d" stroke-width="2" stroke-linejoin="round" marker-end="url(#go)" marker-start="url(#go)"/>
+<path d="M560 158 L800 224" fill="none" stroke="#0b665d" stroke-width="2" stroke-linejoin="round" marker-end="url(#go)" marker-start="url(#go)"/>
+<rect x="48" y="362" width="592" height="54" rx="9" fill="#fde7e0" stroke="#b33519" stroke-width="1.4"/>
+<text x="344.0" y="394.0" font-size="14" fill="#7a2411" font-weight="700" text-anchor="middle">net.js: refuses every other site, except the model site during a download you allowed</text>
+<path d="M188 314 L188 360" fill="none" stroke="#0b665d" stroke-width="2" stroke-linejoin="round" marker-end="url(#go)"/>
+<path d="M500 314 L500 360" fill="none" stroke="#0b665d" stroke-width="2" stroke-linejoin="round" marker-end="url(#go)"/>
+<rect x="48" y="440" width="904" height="108" rx="12" fill="#f3f0e6" stroke="#b9ab7f"/>
+<text x="64" y="465" font-size="14" fill="#645a3a" font-weight="700" text-anchor="start">Storage in this browser</text>
+<rect x="72" y="474" width="264" height="60" rx="9" fill="#f3f0e6" stroke="#b9ab7f" stroke-width="1.4"/>
+<text x="204.0" y="500.5" font-size="14" fill="#10211f" font-weight="700" text-anchor="middle">Database (IndexedDB)</text>
+<text x="204.0" y="518.5" font-size="12.5" fill="#645a3a" font-weight="400" text-anchor="middle">meetings, audio, documents, key</text>
+<rect x="368" y="474" width="264" height="60" rx="9" fill="#f3f0e6" stroke="#b9ab7f" stroke-width="1.4"/>
+<text x="500.0" y="500.5" font-size="14" fill="#10211f" font-weight="700" text-anchor="middle">Cache storage</text>
+<text x="500.0" y="518.5" font-size="12.5" fill="#645a3a" font-weight="400" text-anchor="middle">models, page, libraries</text>
+<rect x="664" y="474" width="264" height="60" rx="9" fill="#f3f0e6" stroke="#b9ab7f" stroke-width="1.4"/>
+<text x="796.0" y="500.5" font-size="14" fill="#10211f" font-weight="700" text-anchor="middle">Local storage</text>
+<text x="796.0" y="518.5" font-size="12.5" fill="#645a3a" font-weight="400" text-anchor="middle">settings</text>
+<text x="796" y="388" font-size="12.5" fill="#516662" font-weight="400" text-anchor="middle">The page and the workers read and</text>
+<text x="796" y="405" font-size="12.5" fill="#516662" font-weight="400" text-anchor="middle">write this storage directly.</text>
+<rect x="48" y="600" width="592" height="64" rx="9" fill="#0d3835" stroke="#0d3835" stroke-width="1.4"/>
+<text x="344.0" y="628.5" font-size="14" fill="#ffffff" font-weight="700" text-anchor="middle">Graphics chip, through WebGPU</text>
+<text x="344.0" y="646.5" font-size="12.5" fill="#a9c9c3" font-weight="400" text-anchor="middle">runs the speech, speaker and summary models</text>
+<rect x="672" y="600" width="280" height="64" rx="9" fill="#ffffff" stroke="#9fb8b3" stroke-width="1.4"/>
+<text x="812.0" y="628.5" font-size="14" fill="#10211f" font-weight="700" text-anchor="middle">A folder you choose</text>
+<text x="812.0" y="646.5" font-size="12.5" fill="#516662" font-weight="400" text-anchor="middle">optional, only in Edge and Chrome</text>
+<path d="M48 270 L36 270 L36 632 L46 632" fill="none" stroke="#0b665d" stroke-width="2" stroke-linejoin="round" marker-end="url(#go)"/>
+</svg>

@@ -1,62 +1,66 @@
-# Thoth
+<p align="center">
+  <a href="https://matjanss.github.io/thoth/"><img src="docs/images/header.webp" width="100%" alt="Thoth. Your meeting, written down. All local, no cloud."></a>
+</p>
 
-Meeting transcripts made in the browser. Audio is processed on the computer and is not uploaded.
+<h3 align="center">
+  <a href="https://matjanss.github.io/thoth/">Open Thoth</a> &nbsp;·&nbsp;
+  <a href="docs/README.md">Read the manual</a> &nbsp;·&nbsp;
+  <a href="docs/architecture.md">How it works</a>
+</h3>
 
-It needs a browser with WebGPU: Edge or Chrome, or Firefox or Safari on a Mac.
+<p align="center">
+  Thoth records your meeting, writes down who said what, and sums it up.<br>
+  All of it on your own laptop, in the browser you already have.
+</p>
 
-- Record from the microphone, or drop an audio or video file on the window. An “Open a file” button can be switched on in the settings
-- Recording settings in a card that folds, under the record button. Everything else is in the settings window
-- Record a call in Edge or Chrome: the microphone plus a browser tab or all computer sound, as separate tracks. Firefox and Safari can't share sound
-- Optional time limit that stops the recording by itself, and can be changed while recording
-- Optional live transcript: the text appears during the recording, some seconds behind, and speakers are labelled after it stops
-- Choose the speech model: Cohere Transcribe 2 Nano, or the full model, which is more accurate, slower and a download of about 1.7 to 2.4 GB
-- Shows which models are loaded and which are stored, and removes them one by one
-- 14 languages, detected per part of up to 35 seconds, clean or verbatim
-- Up to 8 speakers told apart by voice and numbered in order of appearance
-- Name the speakers and correct who said what, per paragraph or for selected words. While a clip plays, a Stop button stays in view
-- Text appears while it is written, with a player, a waveform and timed subtitles
-- Export as Markdown, text, SRT or VTT
-- Optional summary by a language model: pick the style, detail, language and your own instructions. On a computer that can run it, a model writes the summary there: Gemma 4 E2B, Qwen 3.5 4B or Gemma 4 E4B, a download of 2.8 to 4.9 GB. Edge and Chrome must report 16 GB of memory. For an external AI service, Thoth warns that information may leak, and copies the text or makes one file for you to take there yourself. It doesn't contact the service, and holds no account or API key
-- Recordings manager, on computers: every meeting stays in this browser, with its recording as mono MP3 at 128 kbit/s (about 58 MB per hour). Search in everything that was said, filter, tag, categorise, open, transcribe again, summarise and delete, one by one or many at once. A phone keeps the last 20 and can send them to a computer
-- Prepare a meeting with its agenda, a template for the notes and other documents. A summary can use the text of Word, PowerPoint, OpenDocument and text files
-- Chooses a category and tags from the words that were said, from your earlier choices and from meetings with the same title, without a language model. If a model on this computer writes the summary, it also suggests a title, a category and tags
-- One ZIP file per meeting: `transcript.md`, `summary.md`, `recording.mp3`, `documents/`, `meeting.json` and `signature/`. Any Thoth can add it to its recordings, so that is also how meetings go from a phone to a computer. With a password, the file is encrypted (AES-256-GCM) and only Thoth opens it
-- Signs every recording when it ends, and every ZIP file (ECDSA P-256, with a key that can't leave the browser). The signatures can be checked in Thoth, or with `openssl` and `sha256sum`. They show that nothing changed since, not that the clock of the computer was right
-- Optional clean-up after a number of days: remove the audio, take out names, or remove everything. It works while Thoth is open. Finding names is partly a guess, so the result is pseudonymous rather than certainly anonymous
-- Optional automatic saving of every meeting as a ZIP file, on computers: to Downloads, or in Edge and Chrome to a folder you choose. A file in that folder follows the changes made in Thoth, and Thoth can rebuild its archive from the folder. In other browsers, Recordings shows which meetings have no copy outside the browser, and saves them as one file
-- Asks before it contacts any other site: Hugging Face, for the models and the sample. The page serves its own libraries
-- Works offline after the first use
+![A transcript in Thoth, with a name and a colour for every speaker](docs/images/transcript.webp)
 
-## Run locally
+## Why you'll like it
 
-    scripts/get-libraries.sh
-    python3 -m http.server --directory site 8080
+| | |
+| --- | --- |
+| 🔒 **All local, no cloud** | Speech recognition runs on your own graphics chip. Audio and transcripts are not uploaded |
+| 🚀 **Nothing to install** | Open the page and press Record. No account, no admin rights |
+| 🗣️ **Knows who said what** | Tells up to eight voices apart. You fill in the names |
+| 🌍 **Switches languages with you** | Dutch, English and 12 more, also within one meeting |
+| 🎧 **Records calls too** | Teams or Webex, with your side and theirs as separate tracks (Edge and Chrome) |
+| ✨ **Summaries on your laptop** | Notes, decisions and action items, written by a model on your own computer, if it has enough memory |
+| 🔎 **Finds it again** | Search in everything that was said, with tags, categories and documents |
+| 🧹 **Forgets on time** | Removes audio, names or whole meetings after the number of days you choose |
+| ✍️ **Shows if it was changed** | Every recording and file is signed, and anyone can check it |
+| ✈️ **Works offline** | One download of the models, and you can do without a connection |
 
-## Publish
+## From talk to action items
 
-There are two versions on one site:
+![A summary with decisions and action items, and the time of each passage](docs/images/summary.webp)
 
-- Stable, at `/thoth/`: the commit named in the file `STABLE`
-- Dev, at `/thoth/dev/`: the latest commit on `main`
+## Every meeting in its place
 
-A push to `main` deploys both with GitHub Actions, through `scripts/build.sh`. So new work only changes dev.
-To promote dev, put the full hash of the tested commit in `STABLE` and push that to `main`. To go back, put the previous hash there.
+![The recordings, with search, tags and the details of a meeting](docs/images/recordings.webp)
 
-The browser lets both versions reach the same storage. `site/edition.js` gives dev its own names, so it can't change the
-stable version's transcripts, settings, models or offline copy. Anything new that is stored must use it too.
+## And yes, it does dark
 
-In the repository,
-**Settings → Pages → Source** must be set to **GitHub Actions**.
+![Thoth in dark mode](docs/images/dark.webp)
 
-## Uses
+## No cloud? Really?
 
-- [Transformers.js](https://github.com/huggingface/transformers.js) (Apache 2.0)
-- [Cohere Transcribe 2 Nano, ONNX](https://huggingface.co/onnx-community/cohere-transcribe-2.0-nano-ONNX) (Apache 2.0)
-- [Cohere Transcribe 2, ONNX](https://huggingface.co/onnx-community/cohere-transcribe-2.0-ONNX) (Apache 2.0)
-- [Gemma 4 E2B](https://huggingface.co/onnx-community/gemma-4-E2B-it-ONNX) and [E4B](https://huggingface.co/onnx-community/gemma-4-E4B-it-ONNX), ONNX (Apache 2.0)
-- [Qwen 3.5 4B, ONNX](https://huggingface.co/onnx-community/Qwen3.5-4B-ONNX-OPT) (Apache 2.0)
-- [Nemotron 3 Diarization, ONNX](https://huggingface.co/onnx-community/Nemotron-3-Diarization-ONNX) (OpenMDW 1.1).
-  `site/diarize.js` follows the Apache 2.0 reference code in Hugging Face Transformers.
-- [LAME](https://lame.sourceforge.io) (LGPL), for the MP3 files, as built by
-  [wasm-media-encoders](https://github.com/arseneyr/wasm-media-encoders) (MIT)
-- [Schibsted Grotesk](https://github.com/schibsted/schibsted-grotesk), the typeface, in `site/fonts` (SIL Open Font License 1.1)
+Really. Thoth has no server of its own. The page comes from GitHub, and the models from Hugging Face, once, after you say yes. Your meetings have no route out:
+
+![What goes over the internet, and what doesn't](docs/diagrams/internet.svg)
+
+You don't have to take our word for it. [The architecture page](docs/architecture.md#what-goes-over-the-internet) lists every connection, what the other side gets to see, and how to check it yourself.
+
+## Start in a minute
+
+1. Open **[matjanss.github.io/thoth](https://matjanss.github.io/thoth/)** in Edge or Chrome, or in Firefox or Safari on a Mac.
+2. Press **Download models**. It is 450 to 630 MB, once.
+3. Press **Record**, and start talking.
+
+The **[manual](docs/README.md)** has the rest: [recording a call](docs/recording.md), [correcting speakers](docs/transcript.md), [summaries](docs/summaries.md), [saving and moving meetings](docs/files.md), [privacy](docs/privacy.md) and [what to do when something goes wrong](docs/problems.md).
+
+> Thoth is a demo. Its models make mistakes, so check names, numbers and decisions against the audio. See [what has and hasn't been tested](docs/problems.md#what-has-and-hasnt-been-tested).
+
+<p align="center">
+  <img src="site/icon.svg" width="48" alt=""><br>
+  <sub>Named after the Egyptian god of writing. Made with open models and open software: see <a href="docs/development.md#uses">what it uses</a>.</sub>
+</p>

@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 440" width="1000" height="440" role="img" aria-labelledby="t d" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">
+<title id="t">Two ways to a summary</title>
+<desc id="d">On this computer a language model writes the summary and nothing leaves. For an external AI service Thoth only prepares the text, and you carry it there.</desc>
+<defs><marker id="go" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#0b665d"/></marker><marker id="no" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#b33519"/></marker><marker id="by" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#516662"/></marker></defs>
+<rect width="1000" height="440" rx="14" fill="#ffffff" stroke="#cfdcd9"/>
+<rect x="24" y="170" width="190" height="96" rx="9" fill="#f3f0e6" stroke="#b9ab7f" stroke-width="1.4"/>
+<text x="119.0" y="206.0" font-size="14" fill="#10211f" font-weight="700" text-anchor="middle">Transcript</text>
+<text x="119.0" y="224.0" font-size="12.5" fill="#645a3a" font-weight="400" text-anchor="middle">plus your choices,</text>
+<text x="119.0" y="241.0" font-size="12.5" fill="#645a3a" font-weight="400" text-anchor="middle">agenda and template</text>
+<rect x="256" y="170" width="190" height="96" rx="9" fill="#0d3835" stroke="#0d3835" stroke-width="1.4"/>
+<text x="351.0" y="206.0" font-size="14" fill="#ffffff" font-weight="700" text-anchor="middle">Request</text>
+<text x="351.0" y="224.0" font-size="12.5" fill="#a9c9c3" font-weight="400" text-anchor="middle">instructions and text,</text>
+<text x="351.0" y="241.0" font-size="12.5" fill="#a9c9c3" font-weight="400" text-anchor="middle">made on this computer</text>
+<path d="M216 218 L254 218" fill="none" stroke="#0b665d" stroke-width="2" stroke-linejoin="round" marker-end="url(#go)"/>
+<rect x="490" y="24" width="486" height="180" rx="12" fill="#eef5f3" stroke="#cfdcd9"/>
+<text x="506" y="49" font-size="14" fill="#0b665d" font-weight="700" text-anchor="start">This computer</text>
+<rect x="514" y="80" width="200" height="84" rx="9" fill="#dcefeb" stroke="#0b665d" stroke-width="1.4"/>
+<text x="614.0" y="118.5" font-size="14" fill="#10211f" font-weight="700" text-anchor="middle">Summary worker</text>
+<text x="614.0" y="136.5" font-size="12.5" fill="#516662" font-weight="400" text-anchor="middle">Gemma 4 or Qwen 3.5</text>
+<rect x="752" y="80" width="200" height="84" rx="9" fill="#f3f0e6" stroke="#b9ab7f" stroke-width="1.4"/>
+<text x="852.0" y="118.5" font-size="14" fill="#10211f" font-weight="700" text-anchor="middle">Summary</text>
+<text x="852.0" y="136.5" font-size="12.5" fill="#645a3a" font-weight="400" text-anchor="middle">kept with the meeting</text>
+<path d="M448 200 L470 200 L470 122 L512 122" fill="none" stroke="#0b665d" stroke-width="2" stroke-linejoin="round" marker-end="url(#go)"/>
+<path d="M716 122 L750 122" fill="none" stroke="#0b665d" stroke-width="2" stroke-linejoin="round" marker-end="url(#go)"/>
+<rect x="490" y="232" width="486" height="184" rx="12" fill="#fff8f5" stroke="#b33519" stroke-dasharray="6 5"/>
+<text x="506" y="257" font-size="14" fill="#b33519" font-weight="700" text-anchor="start">External AI service</text>
+<rect x="514" y="288" width="200" height="84" rx="9" fill="#fff4d6" stroke="#c98a00" stroke-width="1.4"/>
+<text x="614.0" y="318.0" font-size="14" fill="#10211f" font-weight="700" text-anchor="middle">You paste or upload</text>
+<text x="614.0" y="336.0" font-size="12.5" fill="#5f4a10" font-weight="400" text-anchor="middle">Thoth opens nothing</text>
+<text x="614.0" y="353.0" font-size="12.5" fill="#5f4a10" font-weight="400" text-anchor="middle">and sends nothing</text>
+<rect x="752" y="288" width="200" height="84" rx="9" fill="#fde7e0" stroke="#b33519" stroke-width="1.4"/>
+<text x="852.0" y="326.5" font-size="14" fill="#7a2411" font-weight="700" text-anchor="middle">The other company</text>
+<text x="852.0" y="344.5" font-size="12.5" fill="#7a2411" font-weight="400" text-anchor="middle">now has the text</text>
+<path d="M448 236 L470 236 L470 330 L512 330" fill="none" stroke="#0b665d" stroke-width="2" stroke-linejoin="round" marker-end="url(#go)"/>
+<path d="M716 330 L750 330" fill="none" stroke="#516662" stroke-width="2" stroke-linejoin="round" marker-end="url(#by)" stroke-dasharray="6 5"/>
+</svg>

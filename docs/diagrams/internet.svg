@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 640" width="1000" height="640" role="img" aria-labelledby="t d" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">
+<title id="t">What goes over the internet</title>
+<desc id="d">Page files come from GitHub Pages at every visit and models from Hugging Face once, after you agree. Audio, text, names and documents have no route out. Only you can carry a file or copied text elsewhere.</desc>
+<defs><marker id="go" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#0b665d"/></marker><marker id="no" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#b33519"/></marker><marker id="by" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#516662"/></marker></defs>
+<rect width="1000" height="640" rx="14" fill="#ffffff" stroke="#cfdcd9"/>
+<rect x="24" y="24" width="560" height="592" rx="12" fill="#eef5f3" stroke="#cfdcd9"/>
+<text x="40" y="49" font-size="14" fill="#0b665d" font-weight="700" text-anchor="start">Your computer</text>
+<rect x="48" y="64" width="512" height="376" rx="12" fill="#ffffff" stroke="#cfdcd9"/>
+<text x="64" y="89" font-size="14" fill="#0b665d" font-weight="700" text-anchor="start">Your browser: Thoth</text>
+<rect x="72" y="108" width="216" height="62" rx="9" fill="#0d3835" stroke="#0d3835" stroke-width="1.4"/>
+<text x="180.0" y="135.5" font-size="14" fill="#ffffff" font-weight="700" text-anchor="middle">Page and program</text>
+<text x="180.0" y="153.5" font-size="12.5" fill="#a9c9c3" font-weight="400" text-anchor="middle">stored for use offline</text>
+<rect x="72" y="196" width="216" height="62" rx="9" fill="#dcefeb" stroke="#0b665d" stroke-width="1.4"/>
+<text x="180.0" y="223.5" font-size="14" fill="#10211f" font-weight="700" text-anchor="middle">Models</text>
+<text x="180.0" y="241.5" font-size="12.5" fill="#516662" font-weight="400" text-anchor="middle">stored after the download</text>
+<rect x="72" y="290" width="464" height="126" rx="9" fill="#f3f0e6" stroke="#b9ab7f" stroke-width="1.4"/>
+<text x="304.0" y="332.5" font-size="14" fill="#10211f" font-weight="700" text-anchor="middle">Everything about your meetings</text>
+<text x="304.0" y="350.5" font-size="12.5" fill="#645a3a" font-weight="400" text-anchor="middle">audio · transcript · names of speakers · summary</text>
+<text x="304.0" y="367.5" font-size="12.5" fill="#645a3a" font-weight="400" text-anchor="middle">documents · notes · tags · search words</text>
+<text x="304.0" y="384.5" font-size="12.5" fill="#645a3a" font-weight="400" text-anchor="middle">settings · signing key · list of what was removed</text>
+<rect x="72" y="494" width="216" height="90" rx="9" fill="#ffffff" stroke="#9fb8b3" stroke-width="1.4"/>
+<text x="180.0" y="527.0" font-size="14" fill="#10211f" font-weight="700" text-anchor="middle">Files and copied text</text>
+<text x="180.0" y="545.0" font-size="12.5" fill="#516662" font-weight="400" text-anchor="middle">ZIP, MP3, Markdown, subtitles,</text>
+<text x="180.0" y="562.0" font-size="12.5" fill="#516662" font-weight="400" text-anchor="middle">what you copy</text>
+<rect x="720" y="24" width="256" height="592" rx="12" fill="#f6f6f4" stroke="#cfdcd9"/>
+<text x="736" y="49" font-size="14" fill="#516662" font-weight="700" text-anchor="start">Internet</text>
+<rect x="744" y="108" width="208" height="62" rx="9" fill="#ffffff" stroke="#9fb8b3" stroke-width="1.4"/>
+<text x="848.0" y="135.5" font-size="14" fill="#10211f" font-weight="700" text-anchor="middle">GitHub Pages</text>
+<text x="848.0" y="153.5" font-size="12.5" fill="#516662" font-weight="400" text-anchor="middle">hosts the page</text>
+<rect x="744" y="196" width="208" height="62" rx="9" fill="#ffffff" stroke="#9fb8b3" stroke-width="1.4"/>
+<text x="848.0" y="223.5" font-size="14" fill="#10211f" font-weight="700" text-anchor="middle">Hugging Face</text>
+<text x="848.0" y="241.5" font-size="12.5" fill="#516662" font-weight="400" text-anchor="middle">hosts the models</text>
+<rect x="744" y="322" width="208" height="62" rx="9" fill="#ffffff" stroke="#9fb8b3" stroke-width="1.4"/>
+<text x="848.0" y="358.0" font-size="14" fill="#10211f" font-weight="700" text-anchor="middle">Any other address</text>
+<rect x="744" y="494" width="208" height="90" rx="9" fill="#ffffff" stroke="#9fb8b3" stroke-width="1.4"/>
+<text x="848.0" y="527.0" font-size="14" fill="#10211f" font-weight="700" text-anchor="middle">Mail, cloud, AI service</text>
+<text x="848.0" y="545.0" font-size="12.5" fill="#516662" font-weight="400" text-anchor="middle">only what you put</text>
+<text x="848.0" y="562.0" font-size="12.5" fill="#516662" font-weight="400" text-anchor="middle">there yourself</text>
+<path d="M744 139 L290 139" fill="none" stroke="#0b665d" stroke-width="2" stroke-linejoin="round" marker-end="url(#go)"/>
+<text x="652" y="130" font-size="12.5" fill="#0b665d" font-weight="600" text-anchor="middle">at every visit</text>
+<path d="M744 227 L290 227" fill="none" stroke="#0b665d" stroke-width="2" stroke-linejoin="round" marker-end="url(#go)"/>
+<text x="652" y="200" font-size="12.5" fill="#0b665d" font-weight="600" text-anchor="middle">once, after</text>
+<text x="652" y="216" font-size="12.5" fill="#0b665d" font-weight="600" text-anchor="middle">you say yes</text>
+<path d="M538 353 L640 353" fill="none" stroke="#b33519" stroke-width="2" stroke-linejoin="round" marker-end="url(#no)"/>
+<circle cx="652" cy="353" r="12" fill="#b33519"/><path d="M647.5 348.5l9 9m0-9l-9 9" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/>
+<text x="652" y="384" font-size="12.5" fill="#b33519" font-weight="700" text-anchor="middle">no route</text>
+<path d="M180 418 L180 492" fill="none" stroke="#0b665d" stroke-width="2" stroke-linejoin="round" marker-end="url(#go)"/>
+<text x="194" y="466" font-size="12.5" fill="#0b665d" font-weight="600" text-anchor="start">you save or copy</text>
+<path d="M290 539 L742 539" fill="none" stroke="#516662" stroke-width="2" stroke-linejoin="round" marker-end="url(#by)" stroke-dasharray="6 5"/>
+<rect x="424" y="500" width="176" height="78" rx="9" fill="#fff4d6" stroke="#c98a00" stroke-width="1.4"/>
+<text x="512.0" y="535.5" font-size="14" fill="#10211f" font-weight="700" text-anchor="middle">You</text>
+<text x="512.0" y="553.5" font-size="12.5" fill="#5f4a10" font-weight="400" text-anchor="middle">by hand, outside Thoth</text>
+</svg>

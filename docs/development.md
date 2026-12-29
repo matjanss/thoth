@@ -1,0 +1,43 @@
+# Development
+
+[Contents](README.md) · [Architecture](architecture.md)
+
+## Run locally
+
+    scripts/get-libraries.sh
+    python3 -m http.server --directory site 8080
+
+## Test
+
+    node --test tests/*.test.mjs
+
+The pictures in this documentation come from `node docs/screenshots.mjs`, or with names for some of them, such as `node docs/screenshots.mjs window dark`. It needs Playwright with Chromium, and Python with Pillow.
+
+## Publish
+
+There are two versions on one site:
+
+- Stable, at `/thoth/`: the commit named in the file `STABLE`
+- Dev, at `/thoth/dev/`: the latest commit on `main`
+
+A push to `main` deploys both with GitHub Actions, through `scripts/build.sh`. So new work only changes dev.
+To promote dev, put the full hash of the tested commit in `STABLE` and push that to `main`. To go back, put the previous hash there.
+
+The browser lets both versions reach the same storage. `site/edition.js` gives dev its own names, so it can't change the
+stable version's transcripts, settings, models or offline copy. Anything new that is stored must use it too.
+
+In the repository,
+**Settings → Pages → Source** must be set to **GitHub Actions**.
+
+## Uses
+
+- [Transformers.js](https://github.com/huggingface/transformers.js) (Apache 2.0)
+- [Cohere Transcribe 2 Nano, ONNX](https://huggingface.co/onnx-community/cohere-transcribe-2.0-nano-ONNX) (Apache 2.0)
+- [Cohere Transcribe 2, ONNX](https://huggingface.co/onnx-community/cohere-transcribe-2.0-ONNX) (Apache 2.0)
+- [Gemma 4 E2B](https://huggingface.co/onnx-community/gemma-4-E2B-it-ONNX) and [E4B](https://huggingface.co/onnx-community/gemma-4-E4B-it-ONNX), ONNX (Apache 2.0)
+- [Qwen 3.5 4B, ONNX](https://huggingface.co/onnx-community/Qwen3.5-4B-ONNX-OPT) (Apache 2.0)
+- [Nemotron 3 Diarization, ONNX](https://huggingface.co/onnx-community/Nemotron-3-Diarization-ONNX) (OpenMDW 1.1).
+  `site/diarize.js` follows the Apache 2.0 reference code in Hugging Face Transformers.
+- [LAME](https://lame.sourceforge.io) (LGPL), for the MP3 files, as built by
+  [wasm-media-encoders](https://github.com/arseneyr/wasm-media-encoders) (MIT)
+- [Schibsted Grotesk](https://github.com/schibsted/schibsted-grotesk), the typeface, in `site/fonts` (SIL Open Font License 1.1)

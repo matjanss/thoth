@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 400" width="1000" height="400" role="img" aria-labelledby="t d" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">
+<title id="t">How a call becomes one transcript</title>
+<desc id="d">The microphone and the call are recorded and transcribed as two tracks. Phrases that the microphone picked up from the call are left out, and the turns are merged by time.</desc>
+<defs><marker id="go" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#0b665d"/></marker><marker id="no" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#b33519"/></marker><marker id="by" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#516662"/></marker></defs>
+<rect width="1000" height="400" rx="14" fill="#ffffff" stroke="#cfdcd9"/>
+<rect x="24" y="24" width="300" height="168" rx="12" fill="#eef5f3" stroke="#cfdcd9"/>
+<text x="40" y="49" font-size="14" fill="#0b665d" font-weight="700" text-anchor="start">Your side</text>
+<rect x="48" y="68" width="252" height="48" rx="9" fill="#0d3835" stroke="#0d3835" stroke-width="1.4"/>
+<text x="174.0" y="97.0" font-size="14" fill="#ffffff" font-weight="700" text-anchor="middle">Microphone</text>
+<rect x="48" y="132" width="252" height="44" rx="9" fill="#dcefeb" stroke="#0b665d" stroke-width="1.4"/>
+<text x="174.0" y="159.0" font-size="14" fill="#10211f" font-weight="700" text-anchor="middle">own speakers, own text</text>
+<rect x="24" y="208" width="300" height="168" rx="12" fill="#eef5f3" stroke="#cfdcd9"/>
+<text x="40" y="233" font-size="14" fill="#0b665d" font-weight="700" text-anchor="start">The other side</text>
+<rect x="48" y="252" width="252" height="48" rx="9" fill="#0d3835" stroke="#0d3835" stroke-width="1.4"/>
+<text x="174.0" y="281.0" font-size="14" fill="#ffffff" font-weight="700" text-anchor="middle">Sound of the tab or computer</text>
+<rect x="48" y="316" width="252" height="44" rx="9" fill="#dcefeb" stroke="#0b665d" stroke-width="1.4"/>
+<text x="174.0" y="343.0" font-size="14" fill="#10211f" font-weight="700" text-anchor="middle">own speakers, own text</text>
+<path d="M174 116 L174 130" fill="none" stroke="#0b665d" stroke-width="2" stroke-linejoin="round" marker-end="url(#go)"/>
+<path d="M174 300 L174 314" fill="none" stroke="#0b665d" stroke-width="2" stroke-linejoin="round" marker-end="url(#go)"/>
+<rect x="392" y="114" width="240" height="80" rx="9" fill="#ffffff" stroke="#9fb8b3" stroke-width="1.4"/>
+<text x="512.0" y="142.0" font-size="14" fill="#10211f" font-weight="700" text-anchor="middle">Leave out the echo</text>
+<text x="512.0" y="160.0" font-size="12.5" fill="#516662" font-weight="400" text-anchor="middle">phrases the microphone</text>
+<text x="512.0" y="177.0" font-size="12.5" fill="#516662" font-weight="400" text-anchor="middle">picked up from the call</text>
+<path d="M302 154 L390 154" fill="none" stroke="#0b665d" stroke-width="2" stroke-linejoin="round" marker-end="url(#go)"/>
+<path d="M302 338 L512 338 L512 196" fill="none" stroke="#0b665d" stroke-width="2" stroke-linejoin="round" marker-end="url(#go)"/>
+<text x="406" y="330" font-size="12.5" fill="#0b665d" font-weight="600" text-anchor="middle">words of the call, to compare</text>
+<rect x="716" y="114" width="260" height="80" rx="9" fill="#ffffff" stroke="#9fb8b3" stroke-width="1.4"/>
+<text x="846.0" y="142.0" font-size="14" fill="#10211f" font-weight="700" text-anchor="middle">Merge by time</text>
+<text x="846.0" y="160.0" font-size="12.5" fill="#516662" font-weight="400" text-anchor="middle">an answer comes between</text>
+<text x="846.0" y="177.0" font-size="12.5" fill="#516662" font-weight="400" text-anchor="middle">question and reaction</text>
+<path d="M634 154 L714 154" fill="none" stroke="#0b665d" stroke-width="2" stroke-linejoin="round" marker-end="url(#go)"/>
+<path d="M512 338 L846 338 L846 196" fill="none" stroke="#0b665d" stroke-width="2" stroke-linejoin="round" marker-end="url(#go)"/>
+<rect x="716" y="24" width="260" height="58" rx="9" fill="#f3f0e6" stroke="#b9ab7f" stroke-width="1.4"/>
+<text x="846.0" y="58.0" font-size="14" fill="#10211f" font-weight="700" text-anchor="middle">One transcript</text>
+<path d="M846 112 L846 84" fill="none" stroke="#0b665d" stroke-width="2" stroke-linejoin="round" marker-end="url(#go)"/>
+<rect x="560" y="216" width="200" height="72" rx="9" fill="#fde7e0" stroke="#b33519" stroke-width="1.4"/>
+<text x="660.0" y="240.0" font-size="14" fill="#7a2411" font-weight="700" text-anchor="middle">The picture</text>
+<text x="660.0" y="258.0" font-size="12.5" fill="#7a2411" font-weight="400" text-anchor="middle">stopped at once,</text>
+<text x="660.0" y="275.0" font-size="12.5" fill="#7a2411" font-weight="400" text-anchor="middle">never recorded</text>
+</svg>

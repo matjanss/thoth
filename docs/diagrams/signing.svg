@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 330" width="1000" height="330" role="img" aria-labelledby="t d" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">
+<title id="t">How a file is signed</title>
+<desc id="d">Each file gets a SHA-256 code. The list of codes is signed with a key that stays in the browser. The list, the signature and the public key go into the ZIP.</desc>
+<defs><marker id="go" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#0b665d"/></marker><marker id="no" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#b33519"/></marker><marker id="by" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#516662"/></marker></defs>
+<rect width="1000" height="330" rx="14" fill="#ffffff" stroke="#cfdcd9"/>
+<rect x="24" y="40" width="200" height="100" rx="9" fill="#f3f0e6" stroke="#b9ab7f" stroke-width="1.4"/>
+<text x="124.0" y="69.5" font-size="14" fill="#10211f" font-weight="700" text-anchor="middle">Files</text>
+<text x="124.0" y="87.5" font-size="12.5" fill="#645a3a" font-weight="400" text-anchor="middle">transcript.md</text>
+<text x="124.0" y="104.5" font-size="12.5" fill="#645a3a" font-weight="400" text-anchor="middle">recording.mp3</text>
+<text x="124.0" y="121.5" font-size="12.5" fill="#645a3a" font-weight="400" text-anchor="middle">meeting.json …</text>
+<rect x="276" y="40" width="200" height="100" rx="9" fill="#ffffff" stroke="#9fb8b3" stroke-width="1.4"/>
+<text x="376.0" y="78.0" font-size="14" fill="#10211f" font-weight="700" text-anchor="middle">List of codes</text>
+<text x="376.0" y="96.0" font-size="12.5" fill="#516662" font-weight="400" text-anchor="middle">one SHA-256 per file,</text>
+<text x="376.0" y="113.0" font-size="12.5" fill="#516662" font-weight="400" text-anchor="middle">with date and signer</text>
+<rect x="528" y="40" width="200" height="100" rx="9" fill="#dcefeb" stroke="#0b665d" stroke-width="1.4"/>
+<text x="628.0" y="86.5" font-size="14" fill="#10211f" font-weight="700" text-anchor="middle">Signature</text>
+<text x="628.0" y="104.5" font-size="12.5" fill="#516662" font-weight="400" text-anchor="middle">ECDSA, P-256</text>
+<rect x="780" y="40" width="196" height="100" rx="9" fill="#f3f0e6" stroke="#b9ab7f" stroke-width="1.4"/>
+<text x="878.0" y="78.0" font-size="14" fill="#10211f" font-weight="700" text-anchor="middle">signature/ in the ZIP</text>
+<text x="878.0" y="96.0" font-size="12.5" fill="#645a3a" font-weight="400" text-anchor="middle">list, signature and</text>
+<text x="878.0" y="113.0" font-size="12.5" fill="#645a3a" font-weight="400" text-anchor="middle">public key</text>
+<path d="M226 90 L274 90" fill="none" stroke="#0b665d" stroke-width="2" stroke-linejoin="round" marker-end="url(#go)"/>
+<path d="M478 90 L526 90" fill="none" stroke="#0b665d" stroke-width="2" stroke-linejoin="round" marker-end="url(#go)"/>
+<path d="M730 90 L778 90" fill="none" stroke="#0b665d" stroke-width="2" stroke-linejoin="round" marker-end="url(#go)"/>
+<rect x="528" y="206" width="200" height="84" rx="9" fill="#0d3835" stroke="#0d3835" stroke-width="1.4"/>
+<text x="628.0" y="236.0" font-size="14" fill="#ffffff" font-weight="700" text-anchor="middle">Private key</text>
+<text x="628.0" y="254.0" font-size="12.5" fill="#a9c9c3" font-weight="400" text-anchor="middle">made in this browser,</text>
+<text x="628.0" y="271.0" font-size="12.5" fill="#a9c9c3" font-weight="400" text-anchor="middle">can’t be copied out</text>
+<path d="M628 204 L628 142" fill="none" stroke="#0b665d" stroke-width="2" stroke-linejoin="round" marker-end="url(#go)"/>
+<rect x="24" y="206" width="452" height="84" rx="9" fill="#ffffff" stroke="#9fb8b3" stroke-width="1.4"/>
+<text x="250.0" y="236.0" font-size="14" fill="#10211f" font-weight="700" text-anchor="middle">Checking</text>
+<text x="250.0" y="254.0" font-size="12.5" fill="#516662" font-weight="400" text-anchor="middle">new codes the same as in the list? signature right for this key?</text>
+<text x="250.0" y="271.0" font-size="12.5" fill="#516662" font-weight="400" text-anchor="middle">works in Thoth, or with openssl and sha256sum</text>
+<path d="M878 142 L878 310 L250 310 L250 292" fill="none" stroke="#516662" stroke-width="2" stroke-linejoin="round" marker-end="url(#by)" stroke-dasharray="6 5"/>
+</svg>
