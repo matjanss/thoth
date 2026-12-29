@@ -213,6 +213,17 @@ export async function readFile(blob, askPassword) {
   return found;
 }
 
+// Copies outside this browser
+
+export const hasCopy = ({ saved, copied, changed }) => Math.max(saved?.at ?? 0, copied ?? 0) >= changed;
+export const withoutCopy = () => meetings.all().filter((meeting) => meetings.kindOf(meeting) !== 'planned' && !hasCopy(meeting));
+export async function markCopied(list) {
+  for (const { id, changed } of list) {
+    const now = meetings.get(id);
+    if (now) await meetings.update(id, { copied: changed, changed: now.changed });
+  }
+}
+
 export async function add({ meeting, sound, documents, seal, check }) {
   const { id, when, created, changed, title, titleBy, category, categoryBy, tags, notes, keep, anonymised, ...rest } = meeting;
   const before = meetings.get(id);

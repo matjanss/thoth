@@ -135,8 +135,8 @@ aside h2 { font-size: 0.9375rem; letter-spacing: 0; }
 
 /* Main area */
 main { display: flex; flex-direction: column; overflow-y: auto; }
-main > .alert, #working, #cleanNote { margin: 1rem 1.75rem 0; }
-#cleanNote { display: flex; align-items: center; gap: 1rem; }
+main > .alert, #working, #cleanNote, #importNote { margin: 1rem 1.75rem 0; }
+#cleanNote, #copyNote { display: flex; align-items: center; gap: 1rem; }
 #working, #summaryWork { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; align-items: center; background: var(--tint); border-radius: 10px; padding: 0.6rem 0.6rem 0.75rem 1rem; }
 #working progress, #summaryWork progress { margin-right: 0.4rem; }
 .drop main { outline: 3px dashed var(--accent); outline-offset: -12px; }
@@ -330,7 +330,7 @@ dialog form { display: grid; gap: 0.9rem; }
 #categories li { display: grid; grid-template-columns: 9rem minmax(0, 1fr) auto; gap: 0.4rem; }
 #categories input { width: 100%; }
 #log { list-style: none; margin: 0; padding: 0; max-height: 10rem; overflow-y: auto; }
-#folderNote { display: grid; gap: 0.6rem; }
+#folderNote, #foundNote { display: grid; gap: 0.6rem; }
 .setting ul { margin-block: 0; padding-left: 1.1rem; display: grid; gap: 0.35rem; }
 #askSmall, #whoText { padding: 0.7rem 0.9rem; background: var(--tint); border-radius: 8px; }
 #whoText, #whoChoices { overflow-wrap: anywhere; }
@@ -360,7 +360,7 @@ dd { margin: 0; }
   aside { overflow: visible; padding: 1rem; }
   #history { max-height: 13rem; overflow-y: auto; }
   main { overflow: visible; }
-  main > .alert, #working, #cleanNote { margin-inline: 1rem; }
+  main > .alert, #working, #cleanNote, #importNote { margin-inline: 1rem; }
   #empty, #listening { padding: 2rem 1rem; }
   #document, #library { padding-inline: 1rem; }
   .filters { grid-template-columns: 1fr 1fr; }

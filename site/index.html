@@ -78,6 +78,14 @@
       </details>
     </section>
 
+    <div id="foundNote" class="notice" hidden>
+      <p id="foundNoteText" role="status"></p>
+      <div class="row">
+        <button id="foundAdd" type="button">Look at them</button>
+        <button id="foundSkip" type="button" class="quiet">Skip</button>
+      </div>
+    </div>
+
     <button id="libraryOpen" type="button" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-shelf"/></svg><span class="grow">Recordings</span><span id="libraryCount" class="muted"></span></button>
 
     <div id="folderNote" class="notice" hidden>
@@ -118,6 +126,8 @@
       <button id="cleanNoteClose" type="button" class="quiet">Close</button>
     </div>
 
+    <p id="importNote" class="notice" role="status" hidden></p>
+
     <div id="working" hidden>
       <p id="workText" class="grow" role="status"></p>
       <button id="stop" type="button"><svg class="icon" aria-hidden="true"><use href="#i-stop"/></svg>Stop</button>
@@ -154,6 +164,10 @@
           <input id="importFile" type="file" accept=".zip,.thoth" multiple hidden>
           <input id="checkFile" type="file" accept=".zip,.thoth,.mp3" hidden>
         </div>
+      </div>
+      <div id="copyNote" class="notice" hidden>
+        <span id="copyNoteText" class="grow"></span>
+        <button id="copyAll" type="button">Save a copy</button>
       </div>
       <div class="filters">
         <input id="search" type="search" placeholder="Search in titles, people, tags and everything said" aria-label="Search" autocomplete="off">
@@ -363,7 +377,7 @@
               <select id="autoSave">
                 <option value="">Off</option>
                 <option value="downloads">To Downloads</option>
-                <option value="folder">To a folder you choose</option>
+                <option value="folder">To an archive folder you choose</option>
               </select>
             </label>
             <p id="autoSaveHint" class="muted"></p>
@@ -371,6 +385,7 @@
             <div id="folderRow" class="row" hidden>
               <button id="folderChange" type="button">Change folder</button>
               <button id="folderMove" type="button"></button>
+              <button id="folderRead" type="button">Rebuild from this folder</button>
             </div>
           </div>
           <div class="setting">

@@ -23,7 +23,7 @@ It needs a browser with WebGPU: Edge or Chrome, or Firefox or Safari on a Mac.
 - One ZIP file per meeting: `transcript.md`, `summary.md`, `recording.mp3`, `documents/`, `meeting.json` and `signature/`. Any Thoth can add it to its recordings, so that is also how meetings go from a phone to a computer. With a password, the file is encrypted (AES-256-GCM) and only Thoth opens it
 - Signs every recording when it ends, and every ZIP file (ECDSA P-256, with a key that can't leave the browser). The signatures can be checked in Thoth, or with `openssl` and `sha256sum`. They show that nothing changed since, not that the clock of the computer was right
 - Optional clean-up after a number of days: remove the audio, take out names, or remove everything. It works while Thoth is open. Finding names is partly a guess, so the result is pseudonymous rather than certainly anonymous
-- Optional automatic saving of every meeting as a ZIP file, on computers: to Downloads, or in Edge and Chrome to a folder you choose. A file in that folder follows the changes made in Thoth
+- Optional automatic saving of every meeting as a ZIP file, on computers: to Downloads, or in Edge and Chrome to a folder you choose. A file in that folder follows the changes made in Thoth, and Thoth can rebuild its archive from the folder. In other browsers, Recordings shows which meetings have no copy outside the browser, and saves them as one file
 - Asks before it contacts any other site: Hugging Face, for the models and the sample. The page serves its own libraries
 - Works offline after the first use
 

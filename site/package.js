@@ -51,7 +51,7 @@ export async function meetingFiles(meeting, { sound, documents = [], signer }) {
     files.push({ name, blob });
     about.push({ ...facts, file: name });
   }
-  const { recording, terms, unsaved, saved, origin, bytes, soundRemoved, words, people, language, ...facts } = meeting;
+  const { recording, terms, unsaved, saved, copied, origin, bytes, soundRemoved, words, people, language, ...facts } = meeting;
   files.push({ name: 'meeting.json', blob: json({ format: FORMAT, version: 1, ...facts, documents: about, ...(sound && { sound: { peaks: [...sound.peaks], seconds: sound.seconds } }) }) });
   for (const file of files) Object.assign(file, await checksums(file.blob));
   if (seal && sound) files.push(...sealFiles('recording', seal));
@@ -72,12 +72,23 @@ const sealFiles = (name, seal) => [
 
 export { makeZip };
 
+const isMeeting = (name) => /(^|\/)meeting\.json$/.test(name) && !name.includes('/documents/') && !name.startsWith('documents/');
+
+// Reads only the list of files in the ZIP, so it is quick for a large one too.
+export const holdsMeetings = async (blob) => {
+  try {
+    return [...(await readZip(blob)).keys()].some(isMeeting);
+  } catch {
+    return false;
+  }
+};
+
 // Reads all meetings in a ZIP. Each is { meeting, sound, documents, check, recordingCheck, seal }.
 export async function readPackage(blob) {
   const files = await readZip(blob);
   const found = [];
   for (const name of files.keys()) {
-    if (!/(^|\/)meeting\.json$/.test(name) || name.includes('/documents/') || name.startsWith('documents/')) continue;
+    if (!isMeeting(name)) continue;
     const base = name.slice(0, -'meeting.json'.length);
     const get = async (file) => (files.has(base + file) ? files.get(base + file)() : undefined);
     const own = [...files.keys()].filter((file) => file.startsWith(base)).map((file) => file.slice(base.length));

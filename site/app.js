@@ -6,12 +6,13 @@ import {
 import { assignSpeaker, cleanName, speakerFor, speakersIn } from './speakers.js';
 import { liveFeed } from './live.js';
 import { mp3Writer, toMp3 } from './mp3.js';
-import { askAccess, canPick, deleteFile, fileExists, freeName, isAllowed, pickFolder, writeFile } from './folder.js';
-import { getRecording, loadFolder, putRecording, saveFolder } from './recordings.js';
+import { askAccess, canPick, deleteFile, fileExists, fileIn, freeName, isAllowed, listFiles, pickFolder, writeFile } from './folder.js';
+import { getRecording, loadChoice, loadFolder, saveChoice, putRecording, saveFolder } from './recordings.js';
 import * as archive from './archive.js';
 import { MOBILE, SAFARI } from './device.js';
 import { KINDS, opensAs } from './documents.js';
 import { $, download, element, icon, megabytes } from './dom.js';
+import { holdsMeetings } from './package.js';
 import { labelRequest, readLabels } from './labels.js';
 import { attach, chosenMeeting, exportMeetings, importFiles, openLibrary, refreshLibrary, setUpLibrary, showOptions } from './library.js';
 import * as meetings from './meetings.js';
@@ -1310,8 +1311,10 @@ async function complete(item, sound) {
 
 // The page can't see whether a download arrived, or was refused. So the meeting stays in the archive.
 async function saveToDownloads(id) {
+  const before = meetings.get(id);
   const { blob, name } = await archive.pack([id]);
   download(blob, name);
+  await archive.markCopied([before]);
   noteSaved(id, `Sent to Downloads as “${name}”. Names and corrections you add now are not in that file.`);
 }
 
@@ -1338,6 +1341,7 @@ async function saveToFolder(ids) {
         const { blob, name } = await archive.pack([id]);
         const free = `${await freeName(folder, name.replace(/\.zip$/, ''), ['.zip'])}.zip`;
         await writeFile(folder, free, blob);
+        await remember([await fileIn(folder, free)]);
         await meetings.update(id, { saved: { name: free, at: Math.max(changed, 1) }, unsaved: undefined, changed });
         noteSaved(id, `Saved in the folder “${folder.name}” as “${free}”. Your changes go into that file too.${$('keepSaved').checked ? '' : ' When you open another meeting, this one goes out of Thoth.'}`);
       } catch (error) {
@@ -1371,6 +1375,7 @@ async function rewrite(id) {
     if (!(await isAllowed(folder)) || !(await fileExists(folder, saved.name))) return;
     const { blob } = await archive.pack([id]);
     await writeFile(folder, saved.name, blob);
+    await remember([await fileIn(folder, saved.name)]);
     await meetings.update(id, { saved: { ...saved, at: changed }, changed: meetings.get(id).changed });
   } catch (error) {
     showError(`The change could not be saved in “${folder.name}”: ${error.message} It is saved in Thoth.`);
@@ -1382,6 +1387,77 @@ async function removeFile({ saved }) {
   if (!archive.options.files || !saved || !folder || !(await isAllowed(folder).catch(() => false))) return;
   await deleteFile(folder, saved.name).catch(() => showError(`“${saved.name}” could not be removed from the folder “${folder.name}”.`));
 }
+
+// Reading the folder back. Thoth remembers which files it has seen, in the same database as the meetings. So after that is
+// wiped, every file counts as new, while a meeting that was deleted on purpose doesn't come back by itself.
+let newFiles = []; // Files in the folder that are new or changed
+
+const markOf = (file) => `${file.size} ${file.lastModified}`;
+let remembering = Promise.resolve();
+function remember(list) {
+  remembering = remembering.catch(() => {}).then(async () => {
+    const seen = (await loadChoice('seen')) ?? {};
+    for (const file of list) seen[file.name] = markOf(file);
+    await saveChoice('seen', seen);
+  });
+  return remembering;
+}
+
+async function lookInFolder({ everything = false } = {}) {
+  // Without a copy in Thoth, all meetings are only in the folder, and that is how the user wants it.
+  if (MOBILE || !folder || $('autoSave').value !== 'folder' || (!everything && !archive.options.keepSaved) || !(await isAllowed(folder).catch(() => false))) return;
+  try {
+    const seen = (await loadChoice('seen')) ?? {};
+    const known = new Set(meetings.all().map(({ saved }) => saved?.name));
+    const list = [];
+    const fine = [];
+    for (const { name, file } of await listFiles(folder)) {
+      if (!everything && (seen[name] === markOf(file) || (!(name in seen) && known.has(name)))) continue;
+      if (/\.zip$/i.test(name) && !(await holdsMeetings(file))) fine.push(file);
+      else list.push(file);
+    }
+    if (fine.length) await remember(fine); // Something else that happens to be there
+    newFiles = list;
+  } catch (error) {
+    showError(`Thoth could not read the folder “${folder.name}”: ${error.message}`);
+  }
+  $('foundNote').hidden = newFiles.length === 0;
+  $('foundNoteText').textContent = `In “${folder.name}”, ${newFiles.length === 1 ? '1 file with meetings is' : `${newFiles.length} files with meetings are`} new to Thoth or changed.`;
+}
+
+async function readWaiting() {
+  const list = newFiles;
+  newFiles = [];
+  $('foundNote').hidden = true;
+  if (!list.length) return;
+  toggleLibrary(true);
+  await importFiles(list, async (id, { file, alone, meeting: { changed: at } }) => {
+    const { changed } = meetings.get(id);
+    // From now on, changes in Thoth go into that file. Not into one with more meetings or a password, because writing
+    // this meeting there would lose the others or the password.
+    await meetings.update(id, { ...(alone ? { saved: { name: file, at }, unsaved: undefined } : { copied: at }), changed });
+  });
+  await remember(list);
+  showFolder();
+}
+$('foundAdd').addEventListener('click', readWaiting);
+$('foundSkip').addEventListener('click', async () => {
+  await remember(newFiles);
+  newFiles = [];
+  $('foundNote').hidden = true;
+});
+$('folderRead').addEventListener('click', async () => {
+  showError();
+  if (!(await askAccess(folder))) return;
+  if (!archive.options.keepSaved) {
+    await archive.setOptions({ keepSaved: true });
+    $('keepSaved').checked = true;
+  }
+  await lookInFolder({ everything: true });
+  $('settingsDialog').close();
+  if (newFiles.length) readWaiting();
+  else showError(`There are no files with meetings in “${folder.name}”.`);
+});
 
 const unsaved = () => meetings.all().filter((meeting) => meeting.unsaved).map(({ id }) => id);
 const notInFolder = () => meetings.all().filter((meeting) => !meeting.saved && meetings.kindOf(meeting) !== 'planned').map(({ id }) => id);
@@ -1395,7 +1471,7 @@ async function showFolder() {
   $('autoSaveHint').textContent = {
     '': 'Every new meeting can be saved as a file when its transcript is done: one ZIP with the transcript, the summary, the audio and the documents.',
     downloads: 'Every new meeting is downloaded as one ZIP file when its transcript is done. It also stays in Thoth.',
-    folder: `Every new meeting is saved in “${folder?.name}” as one ZIP file when its transcript is done. That file follows the changes you make in Thoth.`,
+    folder: `Every new meeting is saved in “${folder?.name}” as one ZIP file when its transcript is done. That file follows the changes you make in Thoth, and Thoth can rebuild its archive from the folder.`,
   }[where] + (canPick() ? '' : ' Only Edge and Chrome can save to a folder you choose.')
     + (where ? ' If that folder is synchronised, for example with OneDrive or iCloud, the files leave this computer.' : '');
   const waiting = unsaved().length;
@@ -1418,8 +1494,10 @@ async function changeFolder() {
   }
   await saveFolder(folder).catch(() => {}); // Then it lasts until the page closes.
   for (const { id, saved, changed } of meetings.all()) if (saved) await meetings.update(id, { saved: undefined, changed }); // That was in the other folder.
+  await saveChoice('seen', {}).catch(() => {});
   await showFolder();
-  saveToFolder(unsaved());
+  await saveToFolder(unsaved());
+  await lookInFolder();
 }
 
 $('autoSave').addEventListener('change', async () => {
@@ -1430,6 +1508,7 @@ $('autoSave').addEventListener('change', async () => {
     return;
   }
   showFolder();
+  lookInFolder();
 });
 $('folderChange').addEventListener('click', changeFolder);
 $('keepSaved').addEventListener('change', () => archive.setOptions({ keepSaved: $('keepSaved').checked }));
@@ -1438,7 +1517,10 @@ $('folderMove').addEventListener('click', async () => {
 });
 $('folderRetry').addEventListener('click', async () => {
   showError();
-  if (await askAccess(folder)) await saveToFolder(unsaved());
+  if (await askAccess(folder)) {
+    await saveToFolder(unsaved());
+    await lookInFolder();
+  }
   showFolder();
 });
 
@@ -1806,6 +1888,19 @@ setUpLibrary({
   safari: SAFARI,
   canPick: canPick(),
   showError,
+  note(text) {
+    $('importNote').textContent = text;
+    $('importNote').hidden = !text;
+  },
+  // Straight to the folder if there is one, and otherwise as a file.
+  async copy(asFile) {
+    if ($('autoSave').value === 'folder' && folder && (await askAccess(folder))) {
+      for (const { id, saved } of archive.withoutCopy()) {
+        if (saved && (await fileExists(folder, saved.name))) await queue(() => rewrite(id));
+        else await saveToFolder([id]);
+      }
+    } else asFile();
+  },
   ask: askFirst,
   open: openMeeting,
   isBusyWith,
@@ -1974,7 +2069,9 @@ checkModel();
   await meetings.openMeetings(onArchive);
   if (meetings.problem()) showError(`Thoth can’t reach its archive in this browser, so nothing is kept: ${meetings.problem().message}`);
   showHistory();
+  folder ??= await loadFolder().catch(() => undefined);
   showFolder();
   await cleanUp();
+  await lookInFolder();
   setInterval(cleanUp, 15 * 60 * 1000);
 })();

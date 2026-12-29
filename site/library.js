@@ -82,6 +82,9 @@ export function showLibrary() {
   $('libraryFacts').textContent = all.length
     ? [several(all.length, 'meeting'), `${(seconds / 3600).toFixed(1)} hours`, `${megabytes(bytes)} of audio`, 'only in this browser'].join(' · ')
     : 'Everything here is kept in this browser only.';
+  const alone = archive.withoutCopy();
+  $('copyNote').hidden = alone.length === 0;
+  $('copyNoteText').textContent = `${alone.length === 1 ? '1 meeting exists' : `${alone.length} meetings exist`} only in this browser, or changed since the last copy. Clearing the browser’s data would delete ${alone.length === 1 ? 'it' : 'them'}.`;
   const byDate = ['newest', 'oldest'].includes($('order').value);
   let last;
   $('meetings').replaceChildren(...shown.flatMap((meeting) => {
@@ -91,7 +94,7 @@ export function showLibrary() {
     return [...(isNew ? [element('li', heading, { className: 'month' })] : []), rowOf(meeting)];
   }));
   $('noMeetings').hidden = shown.length > 0;
-  $('noMeetings').textContent = all.length ? 'No meeting fits these filters.' : 'No meetings yet. Record one, prepare one with its agenda, or add the file you saved on your phone.';
+  $('noMeetings').textContent = all.length ? 'No meeting fits these filters.' : 'No meetings yet. Record one, prepare one with its agenda, or add the file you saved on your phone. Did you have an archive folder? Choose it again in Settings, under “Save automatically”.';
   showMarked();
 }
 
@@ -416,6 +419,17 @@ async function askNames(id) {
 
 // Files with whole meetings. This part is also there on a phone.
 
+const ONE_FILE = 3.5e9; // Bytes of audio in one copy. A ZIP can hold 4 GB.
+
+// Saves what has no copy yet, the oldest first, and no more than fits in one file.
+function copyAll() {
+  const list = archive.withoutCopy().reverse();
+  let bytes = 0;
+  const fits = list.filter((meeting, i) => (bytes += meeting.bytes ?? 0) <= ONE_FILE || i === 0);
+  exportMeetings(fits.map(({ id }) => id));
+  if (fits.length < list.length) $('exportText').textContent += ` This is the first part: one file can hold 4 GB. ${list.length - fits.length} more follow after it.`;
+}
+
 export function exportMeetings(ids) {
   const some = ids.filter((id) => meetings.get(id) && meetings.kindOf(meetings.get(id)) !== 'planned');
   if (!some.length) return;
@@ -451,6 +465,8 @@ export function exportMeetings(ids) {
       $('exportStart').disabled = true;
       $('exportStatus').textContent = 'Making the file…';
       try {
+        const before = some.map((id) => meetings.get(id)).filter(Boolean);
+        const whole = $('exportSound').checked && $('exportDocuments').checked;
         const made = await archive.pack(some, { sound: $('exportSound').checked, documents: $('exportDocuments').checked, password });
         if (app.mobile) {
           ready = made;
@@ -459,6 +475,7 @@ export function exportMeetings(ids) {
         } else {
           download(made.blob, made.name);
           $('exportDialog').close();
+          if (whole) await archive.markCopied(before);
         }
       } catch (error) {
         $('exportStatus').textContent = `The file could not be made: ${error.message}`;
@@ -480,24 +497,41 @@ const askPassword = (name) => (wrong) => {
   });
 };
 
-export async function importFiles(list) {
+// `onRead` gets the id of every meeting that is here afterwards, and what was read.
+export async function importFiles(list, onRead = async () => {}) {
   const items = [];
-  for (const file of list) {
+  for (const [i, file] of list.entries()) {
+    if (list.length > 1) app.note(`Reading file ${i + 1} of ${list.length}, and checking whether it was changed…`);
     try {
-      items.push(...((await archive.readFile(file, askPassword(file.name))) ?? []));
+      const read = (await archive.readFile(file, askPassword(file.name))) ?? [];
+      items.push(...read.map((item) => ({ ...item, file: file.name, alone: read.length === 1 && !/\.thoth$/i.test(file.name) })));
     } catch (error) {
       app.showError(`“${file.name}” could not be added: ${error.message}`);
     }
   }
+  app.note('');
   if (!items.length) return;
-  const wanted = items.filter(({ action }) => action !== 'same');
+  // Of a meeting that is in several files, only the newest counts.
+  const newest = new Map();
+  for (const item of items) {
+    const other = newest.get(item.meeting.id);
+    // If they are the same, one in a file of its own, because that file can follow later changes.
+    const newer = item.meeting.changed - (other?.meeting.changed ?? 0);
+    if (other && (newer < 0 || (newer === 0 && (other.alone || !item.alone)))) item.action = 'double';
+    else {
+      if (other) other.action = 'double';
+      newest.set(item.meeting.id, item);
+    }
+  }
+  for (const item of items) if (item.action === 'same') await onRead(item.meeting.id, item);
+  const wanted = items.filter(({ action }) => ['new', 'newer'].includes(action));
   $('importTitle').textContent = wanted.length ? `Add ${several(wanted.length, 'meeting')}?` : 'Nothing new in this file';
   const unknown = new Map();
   $('importList').replaceChildren(...items.map(({ meeting, check, action, sound, documents }) => {
     if (check.state === 'same' && !check.who) unknown.set(check.code, check.by);
     const item = element('li', '');
     item.dataset.state = check.state;
-    const facts = [moment(meetings.timeOf(meeting)), sound ? `${shortTime(meeting.duration)} of audio` : 'without audio', documents.length && several(documents.length, 'document'), { new: '', newer: 'replaces the older version here', same: 'already here, skipped' }[action]];
+    const facts = [moment(meetings.timeOf(meeting)), sound ? `${shortTime(meeting.duration)} of audio` : 'without audio', documents.length && several(documents.length, 'document'), { new: '', newer: 'replaces the older version here', same: 'already here, skipped', double: 'also in another of these files, skipped' }[action]];
     item.append(element('strong', meetings.titleOf(meeting)), element('span', facts.filter(Boolean).join(' · '), { className: 'muted' }), element('span', describe(check), { className: 'check-result' }));
     return item;
   }));
@@ -517,12 +551,15 @@ export async function importFiles(list) {
   try {
     for (const item of wanted) {
       if (app.isBusyWith(item.meeting.id)) continue;
+      if (wanted.length > 1) app.note(`Adding meeting ${count + 1} of ${wanted.length}…`);
       await archive.add(item);
+      await onRead(item.meeting.id, item);
       count++;
     }
   } catch (error) {
     app.showError(error?.name === 'QuotaExceededError' ? 'There is no room left in this browser for all of these meetings.' : `Not everything could be added: ${error.message}`);
   }
+  app.note('');
   if (count) chosen = wanted[0].meeting.id;
   showLibrary();
   showDetails();
@@ -640,6 +677,7 @@ export function setUpLibrary(hooks) {
     marked.clear();
     showLibrary();
   });
+  $('copyAll').addEventListener('click', () => app.copy(copyAll));
   $('prepare').addEventListener('click', async () => {
     const id = crypto.randomUUID();
     await meetings.save({ id, source: 'Planned meeting', date: '', duration: 0, segments: [] }, { when: Date.now() });
