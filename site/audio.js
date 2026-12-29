@@ -104,9 +104,23 @@ async function shareSound(source) {
   return stream;
 }
 
+async function tapInto(context, numberOfInputs, onSound) {
+  try {
+    await context.audioWorklet.addModule('./tap.js');
+    const tap = new AudioWorkletNode(context, 'tap', { numberOfInputs, channelCount: 1, channelCountMode: 'explicit' });
+    tap.port.onmessage = ({ data }) => onSound(data, context.sampleRate);
+    tap.connect(context.destination); // Plays only silence, but browsers may skip a node that leads nowhere.
+    return tap;
+  } catch (error) {
+    console.warn('No live sound:', error);
+    return undefined;
+  }
+}
+
 // Records the microphone, and with source "tab" or "system" also the sound of a call, as a separate recording.
-// `finished` resolves to { mic, call }.
-export async function startRecording(source, { onLevel, onMicLost }) {
+// `finished` resolves to { mic, call }. `onSound` also gets the sound itself while it is recorded, as [mic, call] with
+// a sample rate. `tapped` tells whether that works in this browser.
+export async function startRecording(source, { onLevel, onMicLost, onSound }) {
   // The call first, because browsers allow this only right after a click.
   const call = source === 'mic' ? undefined : await shareSound(source);
   let mic;
@@ -118,10 +132,12 @@ export async function startRecording(source, { onLevel, onMicLost }) {
     throw new Error(`The microphone could not be used: ${error.message}`);
   }
   const context = new AudioContext();
+  const tap = onSound && (await tapInto(context, call ? 2 : 1, onSound));
   const side = (stream) => {
     const input = context.createMediaStreamSource(stream);
     const analyser = context.createAnalyser();
     input.connect(analyser);
+    if (tap) input.connect(tap, 0, stream === mic ? 0 : 1);
     let recorded = stream;
     if (call) {
       // A silent call may send nothing at all. Going through the same clock keeps both recordings equally long.
@@ -166,5 +182,5 @@ export async function startRecording(source, { onLevel, onMicLost }) {
     if (track.readyState === 'ended') stop();
     mic.getAudioTracks()[0].addEventListener('ended', onMicLost);
   }
-  return { stop, finished };
+  return { stop, finished, tapped: Boolean(tap) };
 }

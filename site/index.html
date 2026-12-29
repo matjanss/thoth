@@ -61,6 +61,8 @@
         </label>
         <label id="limitCustom" hidden><input id="limitMinutes" type="number" min="1" max="600" step="1" aria-label="Time limit in minutes"> minutes</label>
       </div>
+      <label><input id="live" type="checkbox"> Show the text while recording</label>
+      <p id="liveHint" class="muted">The text follows about 10 to 30 seconds behind. This keeps the graphics chip busy, so plug in your laptop for a long meeting. The speakers are told apart after you stop.</p>
       <div class="row">
         <button id="record" type="button" class="primary">Record</button>
         <button id="choose" type="button">Choose a file</button>
@@ -101,6 +103,7 @@
         <button id="stop" type="button">Stop</button>
         <progress id="workProgress" max="1" value="0"></progress>
       </div>
+      <p id="liveNote" class="muted" role="status" hidden></p>
       <p id="facts" class="muted"></p>
       <div class="row tabs" role="group" aria-label="View">
         <button id="textTab" type="button" aria-pressed="true">Text</button>
@@ -214,6 +217,10 @@
         Cohere Transcribe understands 14 languages. With “Detect automatically” the language is detected again for every part
         of up to 35 seconds, so a meeting can switch between Dutch and English.
         Check names, numbers and decisions against the audio, because the model makes mistakes.
+      </p>
+      <p>
+        If you show the text while recording, it is written in shorter parts, cut at pauses, and can hold slightly more mistakes.
+        “Transcribe again” writes it once more in longer parts.
       </p>
       <p>The larger Cohere Transcribe 2 makes fewer mistakes but is a much bigger download, so it isn't used here.</p>
       <p>Built with <a href="https://github.com/huggingface/transformers.js">Transformers.js</a>. It and Cohere Transcribe are Apache 2.0, Nemotron 3 Diarization is OpenMDW 1.1.</p>

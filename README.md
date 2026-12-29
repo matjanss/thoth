@@ -7,6 +7,7 @@ It needs a browser with WebGPU: Edge or Chrome, or Firefox or Safari on a Mac.
 - Record from the microphone, or open an audio or video file
 - Record a call in Edge or Chrome: the microphone plus a browser tab or all computer sound, as separate tracks. Firefox and Safari can't share sound
 - Optional time limit that stops the recording by itself, and can be changed while recording
+- Optional live transcript: the text appears during the recording, some seconds behind, and speakers are labelled after it stops
 - 14 languages, detected per part of up to 35 seconds, clean or verbatim
 - Up to 8 speakers told apart by voice and numbered in order of appearance
 - Name the speakers and correct who said what, per paragraph or for selected words

@@ -8,7 +8,7 @@ import {
   TextStreamer,
 } from './lib/transformers-4.4.0/transformers.min.js';
 import { diarize, isQuiet, speakerFinder } from './diarize.js';
-import { dropEcho, planParts, splitPauses } from './calls.js';
+import { dropEcho, joinTurns, planParts, splitPauses } from './calls.js';
 import { splitTurns } from './format.js';
 
 const SPEECH_MODEL = 'onnx-community/cohere-transcribe-2.0-nano-ONNX';
@@ -109,11 +109,51 @@ function speakersPerSide() {
     });
 }
 
+// Writes down one part. Returns undefined if nothing was said, or else { text, words, language } with timed words.
+async function recognise({ track, chunk, start }, { language, mode }) {
+  const { transcriber } = await ensureLoaded();
+  const { processor, model, tokenizer } = transcriber;
+  const inputs = await processor(chunk, { language: language || null, transcript_mode: mode });
+  // The prompt ends with the language. Without it, the model writes the language it hears first.
+  const promptLength = inputs.decoder_input_ids.dims[1];
+  if (!language) inputs.decoder_input_ids = inputs.decoder_input_ids.slice(null, [0, -1]);
+  const { sequences, past_key_values, alignment_logits } = await model.generate({
+    ...inputs,
+    max_new_tokens: 448,
+    return_dict_in_generate: true,
+    return_alignment_logits: true,
+    stopping_criteria: stopping,
+    streamer: new TextStreamer(tokenizer, {
+      skip_prompt: true,
+      skip_special_tokens: true,
+      // What the microphone hears of a call can turn out to be an echo, which should not show up while recording.
+      callback_function: (text) => (live && track === 'mic') || postMessage({ type: 'partial', text }),
+    }),
+  });
+  await past_key_values?.dispose();
+  const ids = sequences[0].tolist();
+  const text = processor.decode(ids, { skip_special_tokens: true }).trim();
+  if (!text) return undefined;
+  const languageToken = processor.decode([ids[promptLength - 1]], { skip_special_tokens: false });
+  const detected = languageToken.match(/^<\|([a-z]{2})\|>$/)?.[1] ?? null;
+  const words = processor
+    .align_word_timestamps(text, alignment_logits, detected)
+    .chunks.map((w) => ({ text: w.text, start: start + w.timestamp[0], end: start + w.timestamp[1] }));
+  return { text, words, language: detected };
+}
+
+// The turns in a part that has been written down. `callWords` are the words that the microphone may have picked up.
+function turnsIn({ track, start, end, text, words, language }, isCall, callWords, addSpeakers = (list) => list) {
+  const own = track === 'mic' ? dropEcho(words, callWords) : words;
+  const part = { start, end, text, words: addSpeakers(own), language, ...(isCall && { track }) };
+  return (isCall && words.length ? splitPauses(part) : [part]).flatMap(splitTurns);
+}
+
 // `tracks` is { all } for a single recording, or { mic, call } for the two sides of a call.
 async function transcribe({ tracks, language, mode }) {
   const { transcriber, speakerModel } = await ensureLoaded();
-  const { processor, model, tokenizer } = transcriber;
-  const { sampling_rate, hop_length } = processor.feature_extractor.config;
+  const { feature_extractor } = transcriber.processor;
+  const { sampling_rate, hop_length } = feature_extractor.config;
   const isCall = Boolean(tracks.call);
   const names = Object.keys(tracks);
   const label = speakersPerSide();
@@ -126,7 +166,7 @@ async function transcribe({ tracks, language, mode }) {
     const finder = activity && speakerFinder(activity);
     addSpeakers[track] = isCall ? label(track, finder) : (finder ?? ((words) => words));
     let start = 0;
-    for (const chunk of processor.feature_extractor.split_audio(audio)) {
+    for (const chunk of feature_extractor.split_audio(audio)) {
       const end = start + chunk.length / sampling_rate;
       // One side of a call is often silent for long, and the model can make up words in silence.
       const skip = chunk.length < hop_length || (isCall && isQuiet(activity, chunk, start, end));
@@ -136,57 +176,106 @@ async function transcribe({ tracks, language, mode }) {
   }
   if (isCall) parts = planParts(parts);
 
-  for (const [index, { track, chunk, start, end }] of parts.entries()) {
+  for (const [index, part] of parts.entries()) {
     if (stopping.interrupted) break;
     postMessage({ type: 'part', index, count: parts.length });
-    const inputs = await processor(chunk, { language: language || null, transcript_mode: mode });
-    // The prompt ends with the language. Without it, the model writes the language it hears first.
-    const promptLength = inputs.decoder_input_ids.dims[1];
-    if (!language) inputs.decoder_input_ids = inputs.decoder_input_ids.slice(null, [0, -1]);
-    const { sequences, past_key_values, alignment_logits } = await model.generate({
-      ...inputs,
-      max_new_tokens: 448,
-      return_dict_in_generate: true,
-      return_alignment_logits: true,
-      stopping_criteria: stopping,
-      streamer: new TextStreamer(tokenizer, {
-        skip_prompt: true,
-        skip_special_tokens: true,
-        callback_function: (text) => postMessage({ type: 'partial', text }),
-      }),
-    });
-    await past_key_values?.dispose();
-    const ids = sequences[0].tolist();
-    const text = processor.decode(ids, { skip_special_tokens: true }).trim();
-    if (!text) continue;
-    const languageToken = processor.decode([ids[promptLength - 1]], { skip_special_tokens: false });
-    const detected = languageToken.match(/^<\|([a-z]{2})\|>$/)?.[1] ?? null;
-    let words = processor
-      .align_word_timestamps(text, alignment_logits, detected)
-      .chunks.map((w) => ({ text: w.text, start: start + w.timestamp[0], end: start + w.timestamp[1] }));
-    const hadWords = words.length > 0;
-    if (track === 'call') callWords.push(...words);
-    if (track === 'mic') words = dropEcho(words, callWords);
-    const part = { start, end, text, words: addSpeakers[track](words), language: detected };
-    if (isCall) part.track = track;
-    for (const piece of isCall && hadWords ? splitPauses(part) : [part]) {
-      for (const turn of splitTurns(piece)) postMessage({ type: 'segment', ...turn });
+    const found = await recognise(part, { language, mode });
+    if (!found) continue;
+    if (part.track === 'call') callWords.push(...found.words);
+    for (const turn of turnsIn({ ...part, ...found }, isCall, callWords, addSpeakers[part.track])) {
+      postMessage({ type: 'segment', ...turn });
     }
   }
   postMessage({ type: 'done', stopped: stopping.interrupted });
 }
 
-self.onmessage = async ({ data }) => {
-  if (data.type === 'stop') {
-    stopping.interrupt();
-    return;
+// While recording
+
+const FAINT = 0.003; // Samples below this are silence.
+const UNSURE = 0.2; // With a single microphone, a part is only silent if nobody is even likely to be heard.
+
+let live; // { language, mode, isCall, parts }, where a part without words has `silent` set
+
+async function isSilent(model, { chunk, start, end }) {
+  if (chunk.every((sample) => Math.abs(sample) < FAINT)) return true;
+  const activity = model && (await diarize(chunk, (input) => runSpeakerModel(model, input)).catch(() => undefined));
+  return isQuiet(activity, chunk, 0, end - start, live.isCall ? undefined : UNSURE);
+}
+
+const callWordsOf = (parts) => parts.flatMap(({ track, words }) => (track === 'call' && words) || []);
+
+async function hear(part) {
+  if (stopping.interrupted) return;
+  const { speakerModel } = await ensureLoaded();
+  const { track, start, end } = part;
+  const silent = await isSilent(speakerModel, part);
+  const found = silent ? undefined : await recognise(part, live);
+  if (stopping.interrupted) return; // It is incomplete.
+  const heard = { track, start, end, silent, ...found };
+  live.parts.push(heard);
+  if (found) {
+    for (const turn of turnsIn(heard, live.isCall, callWordsOf(live.parts))) postMessage({ type: 'segment', ...turn });
   }
-  stopping.reset();
+  postMessage({ type: 'heard', end });
+}
+
+// After the recording, everything is written down already. Only then it is known who speaks when, and that also shows
+// whether a part that seemed silent was not.
+async function finishLive({ tracks }) {
+  const { speakerModel } = await ensureLoaded();
+  const names = Object.keys(tracks);
+  const label = speakersPerSide();
+  const addSpeakers = {};
+  const activities = {};
+  for (const [i, track] of names.entries()) {
+    if (stopping.interrupted) break;
+    const activity = await findSpeakers(speakerModel, tracks[track], (done) => (i + done) / names.length);
+    const finder = activity && speakerFinder(activity);
+    activities[track] = activity;
+    addSpeakers[track] = live.isCall ? label(track, finder) : (finder ?? ((words) => words));
+  }
+  for (const part of live.parts) {
+    const { track, start, end, silent } = part;
+    if (!silent || stopping.interrupted) continue;
+    const chunk = tracks[track].slice(Math.round(start * 16000), Math.round(end * 16000));
+    if (!isQuiet(activities[track], chunk, start, end)) Object.assign(part, await recognise({ track, chunk, start }, live));
+  }
+  if (!stopping.interrupted) {
+    const callWords = callWordsOf(live.parts);
+    const written = planParts(live.parts.filter((part) => part.text));
+    const turns = written.flatMap((part) => turnsIn(part, live.isCall, callWords, addSpeakers[part.track]));
+    postMessage({ type: 'labelled', segments: joinTurns(turns.sort((a, b) => a.start - b.start)) });
+  }
+  postMessage({ type: 'done', stopped: stopping.interrupted });
+  live = undefined;
+}
+
+const tasks = {
+  load: ({ download }) => ensureLoaded(download),
+  transcribe(data) {
+    stopping.reset();
+    return transcribe(data);
+  },
+  liveStart(data) {
+    stopping.reset();
+    live = { ...data, parts: [] };
+  },
+  hear,
+  finishLive, // Without a reset, because "stop" can come while parts are still waiting.
+};
+
+async function run(data) {
   try {
-    if (data.type === 'load') await ensureLoaded(data.download);
-    if (data.type === 'transcribe') await transcribe(data);
+    await tasks[data.type](data);
   } catch (error) {
     if (error instanceof NoPermission) postMessage({ type: 'missing' });
     else postMessage({ type: 'error', text: error?.message ?? String(error) });
   }
+}
+
+// One task after the other, because the parts of a recording come in while the one before is being written down.
+let queue = Promise.resolve();
+self.onmessage = ({ data }) => {
+  if (data.type === 'stop') stopping.interrupt();
+  else queue = queue.then(() => run(data));
 };

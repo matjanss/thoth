@@ -216,10 +216,10 @@ function averages(activity, start, end) {
 }
 
 // Whether nobody talks in this part. Goes by loudness if it isn't known who is heard when.
-export function isQuiet(activity, samples, start, end) {
+export function isQuiet(activity, samples, start, end, threshold = HEARD) {
   if (!activity) return samples.every((sample) => Math.abs(sample) < 0.01);
   const from = Math.floor(start * FRAMES_PER_SECOND) * SPEAKERS;
-  return activity.subarray(from, Math.ceil(end * FRAMES_PER_SECOND) * SPEAKERS).every((p) => p < HEARD);
+  return activity.subarray(from, Math.ceil(end * FRAMES_PER_SECOND) * SPEAKERS).every((p) => p < threshold);
 }
 
 // Returns a function that gives each word in a list its speaker. Speakers are numbered from 0 in the order

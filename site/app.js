@@ -4,6 +4,7 @@ import {
   buildCues, countWords, cueIndexAt, listSpeakers, shortTime, speakerName, timestamp, toMarkdown, toSrt, toText, toVtt,
 } from './format.js';
 import { assignSpeaker, cleanName, speakerFor, speakersIn } from './speakers.js';
+import { liveFeed } from './live.js';
 import * as store from './store.js';
 import { DETAILS, STYLES, summaryRequest, WRITERS } from './summary.js';
 
@@ -25,7 +26,9 @@ const SOURCES = {
 };
 const CALL_ADVICE = ' Only the sound is recorded, not the picture. Tell the others that you record, and use headphones if you can.';
 const LIMIT_WARNING = 60; // Seconds before the time limit that Thoth warns
+const MISSING = 2; // Seconds of sound that may be missing from the live transcript
 const MAX_LIMIT = 600; // Minutes
+const BEHIND = 45; // Seconds the live text may lag before Thoth says so
 const QUIET_CALL = 10; // Seconds without sound from the call before Thoth says so
 const SAMPLE = 'https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano/resolve/main/tests/audio/en_us-1671__row_000110.wav';
 const BAR = 4; // Pixels per waveform bar, gap included.
@@ -44,10 +47,12 @@ let bars = [];
 let recording;
 let recorded = 0; // Seconds of the running recording
 let limit = 0; // Seconds after which it stops, 0 for never
+let live; // Writing during a recording: { feed, sent, heard }, until the speakers are labelled
 let busy = false;
 let starting = false; // Between the click on Record and the microphone's answer
 let job; // Timing of the running transcription
 let partial; // The paragraph being written
+let atEnd = true; // Whether the transcript is scrolled to its end
 let wakeLock;
 
 const element = (tag, text, props = {}) => Object.assign(document.createElement(tag), { textContent: text, ...props });
@@ -61,20 +66,21 @@ function showError(text = '') {
 function refreshControls() {
   const supported = modelState !== 'unsupported';
   const locked = busy || starting || !supported;
-  const hasText = !busy && Boolean(current?.segments.length);
+  const hasText = !busy && !live && Boolean(current?.segments.length);
   $('record').disabled = locked;
-  for (const id of ['choose', 'sample', 'again', 'language', 'mode', 'source']) $(id).disabled = locked || Boolean(recording);
+  for (const id of ['choose', 'sample', 'again', 'language', 'mode', 'source', 'live']) $(id).disabled = locked || Boolean(recording);
   $('limit').disabled = $('limitMinutes').disabled = locked; // Not while recording, because a meeting can run late.
-  $('copy').disabled = $('clear').disabled = !hasText;
+  $('copy').disabled = !hasText && !(live && current?.segments.length);
+  $('clear').disabled = !hasText;
   document.querySelectorAll('[data-export], #summarize, #saveRequest').forEach((button) => (button.disabled = !hasText));
-  document.querySelectorAll('#history button, #clearHistory').forEach((button) => (button.disabled = busy));
-  document.querySelectorAll('#transcript .who').forEach((button) => (button.disabled = busy));
-  document.querySelectorAll('.listen').forEach((button) => (button.disabled = busy || !audio));
+  document.querySelectorAll('#history button, #clearHistory').forEach((button) => (button.disabled = busy || Boolean(live)));
+  document.querySelectorAll('#transcript .who').forEach((button) => (button.disabled = busy || Boolean(live)));
+  document.querySelectorAll('.listen').forEach((button) => (button.disabled = busy || Boolean(live) || !audio));
   $('speakers').hidden = !hasText;
   $('undo').hidden = !hasText || earlier.length === 0;
-  $('removeModel').disabled = busy || modelState === 'loading' || modelState === 'absent' || !supported;
+  $('removeModel').disabled = busy || Boolean(live) || modelState === 'loading' || modelState === 'absent' || !supported;
   $('working').hidden = !busy;
-  for (const id of ['cuePrevious', 'cuePlay', 'cueFollowing']) $(id).disabled = !audio || cues.length === 0;
+  for (const id of ['cuePrevious', 'cuePlay', 'cueFollowing']) $(id).disabled = !audio || Boolean(live) || cues.length === 0;
 }
 
 // Keeps the screen on, because a sleeping laptop stops the recording and the transcription.
@@ -189,6 +195,21 @@ const handlers = {
     const rest = audio.tracks.call ? 'Only your side and the call are told apart.' : 'The transcript continues without them.';
     showError(`The speakers could not be labelled: ${text}. ${rest}`);
   },
+  // One part of a running recording is done.
+  heard({ end }) {
+    live.heard++;
+    if (busy) job.started ??= performance.now();
+    live.end = end;
+    showLive();
+  },
+  // The text of a live transcript once more, now with speakers.
+  labelled({ segments }) {
+    current.segments = segments;
+    atEnd = true;
+    $('transcript').replaceChildren(...segments.map(paragraph));
+    scrollToEnd();
+    showCues();
+  },
   part({ index, count }) {
     const now = performance.now();
     job.started ??= now;
@@ -214,6 +235,7 @@ const handlers = {
     partial?.remove();
     partial = undefined;
     // The two sides of a call don't arrive in the order in which they spoke.
+    if (live) current.duration = Math.max(current.duration, segment.end);
     const place = placeOf(segment, current.segments);
     current.segments.splice(place, 0, segment);
     $('transcript').insertBefore(paragraph(segment), $('transcript').children[place] ?? null);
@@ -222,8 +244,8 @@ const handlers = {
     saveCurrent(); // After every part, so a crash loses at most one.
   },
   done({ stopped }) {
-    if (!stopped) current.elapsed = (performance.now() - job.started) / 1000;
-    if (audio.tracks.call) {
+    if (!stopped && !live) current.elapsed = (performance.now() - job.started) / 1000;
+    if (audio.tracks.call && !live) {
       current.segments = joinTurns(current.segments);
       $('transcript').replaceChildren(...current.segments.map(paragraph));
       showCues();
@@ -237,6 +259,7 @@ const handlers = {
   // Part of the stored models is gone, for example because the browser made room. Starting again asks the user.
   missing() {
     dropWorker();
+    if (recording) dropLive();
     const waiting = busy;
     if (waiting) finish();
     setModel('absent');
@@ -245,8 +268,13 @@ const handlers = {
   },
   error({ text }) {
     dropWorker();
-    finish();
-    showError(`Transcription failed: ${text}`);
+    if (recording && live) {
+      dropLive();
+      showError(`The live text stopped: ${text}. The recording goes on, and is transcribed when it ends.`);
+    } else {
+      finish();
+      showError(`Transcription failed: ${text}`);
+    }
     checkModel();
   },
 };
@@ -265,19 +293,27 @@ async function checkModel() {
 
 // Transcript
 
+// Not while the user has scrolled up to read something.
 function scrollToEnd() {
-  $('transcript').scrollTop = $('transcript').scrollHeight;
+  if (atEnd) $('transcript').scrollTop = $('transcript').scrollHeight;
 }
+$('transcript').addEventListener('scroll', () => {
+  const { scrollHeight, scrollTop, clientHeight } = $('transcript');
+  atEnd = scrollHeight - scrollTop - clientHeight < 40;
+});
 
 const nameOf = (speaker) => speakerName(speaker, current?.names);
 
-function paragraph({ start, text, speaker }) {
+const SIDES = { mic: 'Microphone', call: 'Call' };
+
+function paragraph({ start, text, speaker, track }) {
   const p = element('p', '', { dir: 'auto' });
   const heading = element('span', '', { className: 'heading' });
-  const who = element('button', nameOf(speaker) || 'Unknown speaker', { type: 'button', className: 'who', disabled: busy });
+  const who = element('button', nameOf(speaker) || SIDES[track] || 'Unknown speaker', { type: 'button', className: 'who', disabled: busy || Boolean(live) });
+  who.hidden = Boolean(live) && speaker === undefined && !track;
   who.title = 'Change who said this';
   who.onclick = () => askWho([{ index: [...$('transcript').children].indexOf(p) }], text);
-  const listen = element('button', '', { type: 'button', className: 'listen', title: 'Listen from here', disabled: busy || !audio });
+  const listen = element('button', '', { type: 'button', className: 'listen', title: 'Listen from here', disabled: busy || Boolean(live) || !audio });
   listen.append(element('time', timestamp(start)));
   listen.onclick = () => playFrom(start);
   heading.append(who, listen);
@@ -314,6 +350,17 @@ function saveCurrent() {
   showHistory();
 }
 
+function startTranscript(source, duration, names = {}) {
+  $('summaryStatus').hidden = true;
+  current = { id: crypto.randomUUID(), source, date: new Date().toLocaleString(), duration, segments: [], names };
+  earlier = [];
+  atEnd = true;
+  $('transcript').replaceChildren();
+  showCues();
+  showFacts();
+  showNames();
+}
+
 async function transcribe(names = {}) {
   showError();
   if (!(await loadModel())) {
@@ -321,21 +368,8 @@ async function transcribe(names = {}) {
     return;
   }
   busy = true;
-  $('summaryStatus').hidden = true;
   job = {};
-  current = {
-    id: crypto.randomUUID(),
-    source: audio.name,
-    date: new Date().toLocaleString(),
-    duration: audio.samples.length / SAMPLE_RATE,
-    segments: [],
-    names,
-  };
-  earlier = [];
-  cues = [];
-  $('transcript').replaceChildren();
-  showCues();
-  showFacts();
+  startTranscript(audio.name, audio.samples.length / SAMPLE_RATE, names);
   $('workText').textContent = 'Waiting for the speech models…';
   $('workProgress').value = 0;
   refreshControls();
@@ -345,6 +379,13 @@ async function transcribe(names = {}) {
 
 function finish(note) {
   busy = false;
+  if (live) {
+    live = undefined;
+    $('liveNote').hidden = true;
+    $('transcript').replaceChildren(...current.segments.map(paragraph));
+    scrollToEnd();
+    if (current.segments.length) saveCurrent();
+  }
   partial?.remove();
   partial = undefined;
   if (current && !current.segments.length) showTranscript(undefined);
@@ -367,6 +408,68 @@ $('stop').addEventListener('click', () => {
 });
 
 $('clear').addEventListener('click', () => showTranscript(undefined));
+
+// Live transcript
+
+function startLive(name) {
+  live = { sent: 0, heard: 0, end: 0 };
+  job = {};
+  audio = undefined; // The player gets this recording when it ends.
+  startTranscript(name, 0);
+  current.live = true;
+  getWorker().postMessage({ type: 'liveStart', language: $('language').value, mode: $('mode').value, isCall: $('source').value !== 'mic' });
+  showLive();
+}
+
+// Gets the sound of the running recording, block by block.
+function feedLive(blocks, rate) {
+  if (!live) return;
+  live.feed ??= liveFeed(blocks.length > 1 ? ['mic', 'call'] : ['all'], rate, (part) => {
+    live.sent++;
+    getWorker().postMessage({ type: 'hear', ...part }, [part.chunk.buffer]);
+  });
+  live.feed.push(blocks);
+}
+
+function showLive() {
+  let text = 'Listening. The text appears after a pause in the conversation.';
+  if (busy) {
+    const left = live.sent - live.heard;
+    text = '';
+    if (left > 0) $('workText').textContent = `Writing the last of the recording: ${left} ${left === 1 ? 'part' : 'parts'} left`;
+    $('workProgress').value = live.heard / live.sent || 0;
+  } else if (modelState !== 'ready') {
+    text = 'Waiting for the speech models. The text catches up once they are ready.';
+  } else if (live.sent > live.heard && recorded - live.end > BEHIND) {
+    const minutes = Math.round((recorded - live.end) / 60);
+    text = `The text is ${minutes > 1 ? `${minutes} minutes` : 'a minute'} behind. Nothing is lost: Thoth goes on writing after the recording ends.`;
+  }
+  if ($('liveNote').textContent !== text) $('liveNote').textContent = text;
+  $('liveNote').hidden = !text;
+}
+
+// The recording itself goes on, and is transcribed as usual when it ends.
+function dropLive() {
+  if (!live) return;
+  live = undefined;
+  $('liveNote').hidden = true;
+  partial?.remove();
+  partial = undefined;
+  refreshControls();
+}
+
+// All sound has been passed on. What is left to do is writing the last parts and labelling the speakers.
+function finishLive(name, tracks) {
+  busy = true;
+  current.source = name;
+  current.duration = (tracks.all ?? tracks.mic).length / SAMPLE_RATE;
+  $('workText').textContent = modelState === 'ready' ? 'Writing the last of the recording…' : 'Waiting for the speech models…';
+  if (live.heard) job.started = performance.now(); // Then the models are ready, and "Stop" can be passed on to them.
+  refreshControls();
+  updateWakeLock();
+  showLive();
+  getWorker().postMessage({ type: 'finishLive', tracks });
+}
 
 // Speakers
 
@@ -491,20 +594,21 @@ async function openAudio(blob, name, call) {
   refreshControls();
   $('workText').textContent = 'Reading the audio…';
   $('workProgress').removeAttribute('value');
-  let samples;
   let tracks;
   try {
-    samples = await decode(blob);
-    tracks = { all: samples };
-    if (call) {
-      tracks = { mic: samples, call: await decode(call) };
-      samples = mix(tracks.mic, tracks.call);
-    }
+    const samples = await decode(blob);
+    tracks = call ? { mic: samples, call: await decode(call) } : { all: samples };
   } catch {
     finish();
     showError(`This browser could not read the audio in “${name}”.`);
     return;
   }
+  showAudio(name, tracks);
+  transcribe();
+}
+
+function showAudio(name, tracks) {
+  const samples = tracks.all ?? mix(tracks.mic, tracks.call);
   audio = { samples, name, tracks };
   URL.revokeObjectURL(player.src);
   player.src = URL.createObjectURL(toWav(samples));
@@ -512,7 +616,6 @@ async function openAudio(blob, name, call) {
   $('audioName').textContent = `${name} (${shortTime(samples.length / SAMPLE_RATE)})`;
   $('player').hidden = $('waveform').hidden = false;
   measureWaveform();
-  transcribe();
 }
 
 function measureWaveform() {
@@ -548,8 +651,9 @@ $('forward').addEventListener('click', () => (player.currentTime += 10));
 $('speed').addEventListener('change', () => {
   player.playbackRate = player.defaultPlaybackRate = Number($('speed').value);
 });
-// The same audio gives the same speaker numbers, so the names still fit.
-$('again').addEventListener('click', () => transcribe({ ...current?.names }));
+// The same audio gives the same speaker numbers, so the names still fit. Except for a call that was written while
+// recording: its parts were in another order, so its speakers can be numbered differently.
+$('again').addEventListener('click', () => transcribe(current?.live && audio.tracks.call ? {} : { ...current?.names }));
 
 $('choose').addEventListener('click', () => $('file').click());
 $('file').addEventListener('change', () => {
@@ -652,9 +756,12 @@ $('record').addEventListener('click', async () => {
       recorded = seconds;
       $('recordTime').textContent = shortTime(seconds) + (limit ? ` / ${shortTime(limit)}` : '');
       drawWaveform();
+      if (live) showLive();
       checkLimit();
     };
-    recording = await startRecording(source, { onLevel, onMicLost });
+    recording = await startRecording(source, { onLevel, onMicLost, onSound: $('live').checked ? feedLive : undefined });
+    if (recording.tapped) startLive(`${source === 'mic' ? 'Recording' : 'Call'} ${new Date().toLocaleString()}`);
+    else if ($('live').checked) showError('This browser could not show the text while recording. The recording is transcribed when it ends.');
   } catch (error) {
     showError(error.message);
     return;
@@ -670,12 +777,24 @@ $('record').addEventListener('click', async () => {
 
   const { mic, call } = await recording.finished;
   recording = undefined;
+  const seconds = recorded;
   if (!limit || recorded < limit) noteLimit('');
   recorded = 0;
   setLimit();
   $('record').textContent = 'Record';
   $('recordTime').hidden = $('recordNote').hidden = true;
-  openAudio(mic, `${call ? 'Call' : 'Recording'} ${new Date().toLocaleString()}`, call);
+  const name = `${call ? 'Call' : 'Recording'} ${new Date().toLocaleString()}`;
+  const tracks = live?.feed?.end();
+  // If sound went missing on its way to the live transcript, the recording itself is transcribed.
+  if (tracks && (tracks.all ?? tracks.mic).length / SAMPLE_RATE > seconds - MISSING) {
+    showAudio(name, tracks);
+    finishLive(name, tracks);
+  } else {
+    if (live) dropWorker(); // It may still be writing parts.
+    dropLive();
+    if (!worker) await checkModel();
+    openAudio(mic, name, call);
+  }
 });
 
 // Subtitles
@@ -913,10 +1032,14 @@ $('limit').value = settings.limit ?? '';
 if ($('limit').selectedIndex < 0) $('limit').value = '';
 $('limitMinutes').value = validMinutes(settings.limitMinutes);
 $('limitMinutes').addEventListener('change', () => ($('limitMinutes').value = validMinutes($('limitMinutes').value)));
+$('live').checked = settings.live === true;
+const showLiveHint = () => ($('liveHint').hidden = !$('live').checked);
+$('live').addEventListener('change', showLiveHint);
+showLiveHint();
 for (const id of ['limit', 'limitMinutes']) $(id).addEventListener('change', setLimit);
 setLimit();
 
-const SETTINGS = ['language', 'mode', 'source', 'limit', 'limitMinutes', 'writer', 'style', 'detail', 'notes', 'times', 'hideNames', 'own'];
+const SETTINGS = ['language', 'mode', 'source', 'limit', 'limitMinutes', 'live', 'writer', 'style', 'detail', 'notes', 'times', 'hideNames', 'own'];
 for (const id of SETTINGS) {
   $(id).addEventListener('change', () =>
     store.saveSettings(Object.fromEntries(SETTINGS.map((name) => [name, $(name).type === 'checkbox' ? $(name).checked : $(name).value]))),
