@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en-GB">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -192,6 +192,7 @@
 
       <div id="summaryView" class="view" hidden>
         <label class="field">Written by <select id="writer"></select></label>
+        <p id="externalWarning" class="alert" role="alert" hidden><strong>Information may leak.</strong> An external AI service is run by another company. Whatever you paste or upload there leaves this computer, and that company may store it, read it or use it. Check first that you may share this meeting.</p>
         <div id="summaryOptions">
           <div class="pair">
             <label class="field">Kind of summary <select id="style"></select></label>
@@ -211,9 +212,9 @@
             <textarea id="own" rows="3" maxlength="2000" placeholder="For example: put the budget first, and keep it under one page"></textarea>
           </label>
           <div class="row">
-            <button id="summarize" type="button" class="primary"></button>
+            <button id="summarise" type="button" class="primary"></button>
             <button id="saveRequest" type="button">Download as a file</button>
-            <button id="summarizerOpen" type="button" class="quiet" hidden>Change model</button>
+            <button id="summariserOpen" type="button" class="quiet" hidden>Change model</button>
           </div>
           <p id="summaryHint" class="muted"></p>
           <p id="summaryStatus" class="notice" role="status" hidden></p>
@@ -300,15 +301,15 @@
               </select>
             </label>
             <p id="deviceState" class="muted"></p>
-            <p class="muted">A language model on this computer then writes the summary, and the transcript stays here. It is a one-time download, and Thoth asks first. You can still choose Mistral, Claude or ChatGPT for any transcript, on its Summary tab.</p>
+            <p class="muted">A language model on this computer then writes the summary, and the transcript stays here. It is a one-time download, and Thoth asks first. You can still choose an external AI service for any transcript, on its Summary tab.</p>
           </div>
         </section>
 
         <section id="modelsPane" hidden>
           <label class="field">Speech model <select id="speech"></select></label>
           <p id="speechHint" class="muted"></p>
-          <label class="field">Summary model, on this computer <select id="summarizer"></select></label>
-          <p id="summarizerHint" class="muted"></p>
+          <label class="field">Summary model, on this computer <select id="summariser"></select></label>
+          <p id="summariserHint" class="muted"></p>
           <p id="summaryModel" class="muted"></p>
           <h3>In use</h3>
           <dl id="models"></dl>
@@ -352,15 +353,15 @@
             On a computer with enough memory, <a href="https://huggingface.co/google/gemma-4-E2B-it">Gemma 4 E2B</a>,
             <a href="https://huggingface.co/google/gemma-4-E4B-it">Gemma 4 E4B</a> or
             <a href="https://huggingface.co/Qwen/Qwen3.5-4B">Qwen 3.5 4B</a>, whichever you choose, writes the summary
-            on this computer. These are small models, so check decisions, names and dates. You can also use a larger one:
-            Thoth then puts instructions and the transcript together for a language model of your choice.
-            For Claude and ChatGPT it copies that text and opens their site, where you sign in and paste it yourself.
-            Thoth never sees your account or the answer.
+            on this computer. These are small models, so check decisions, names and dates. You can also use a larger one
+            at an external AI service, such as Claude or ChatGPT. Thoth then puts the instructions and the transcript together
+            for you to paste or upload there yourself. That takes the transcript off this computer. Thoth doesn't contact the
+            service, and never sees your account or the answer.
           </p>
           <p>
             With a call, your microphone and the call's sound are recorded and transcribed separately, so Thoth knows which side
             said what, also when people talk at once. The recording that is kept holds both sides in one track, so
-            “Transcribe again” on an older call can't tell the sides apart anymore. Browsers only share sound together with a picture. Thoth stops the picture
+            “Transcribe again” on an older call can't tell the sides apart any more. Browsers only share sound together with a picture. Thoth stops the picture
             at once and doesn't keep any of it.
           </p>
           <p>

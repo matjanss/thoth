@@ -1,12 +1,11 @@
 import { mainLanguage, shortTime, speakerName, toMarkdown } from './format.js';
 
-// Who writes the summary: a model on this computer, or one of the others. Claude and ChatGPT are only opened: the user signs in and pastes there, so Thoth holds no account.
+// Who writes the summary. Thoth never contacts an external service: the user copies or uploads the text there.
 export const WRITERS = {
   device: { name: 'This computer' },
+  '': { name: 'Choose…' },
   none: { name: 'Nobody, I only want the transcript' },
-  mistral: { name: 'Our own Mistral' },
-  claude: { name: 'Claude', company: 'Anthropic', site: 'claude.ai', url: 'https://claude.ai/new' },
-  chatgpt: { name: 'ChatGPT', company: 'OpenAI', site: 'chatgpt.com', url: 'https://chatgpt.com/' },
+  external: { name: 'External AI Service' },
 };
 
 const ACTIONS = 'only what someone took on or was asked to do, and not what was dropped later in the meeting. Leave an unknown owner or deadline empty';
@@ -59,7 +58,7 @@ export const STYLES = {
   },
   summary: {
     name: 'Short summary',
-    task: 'Summarize this meeting in plain paragraphs, without headings or lists',
+    task: 'Summarise this meeting in plain paragraphs, without headings or lists',
     format: {
       short: 'Use at most three sentences, only about what came out of the meeting.',
       normal: 'Use at most two paragraphs: what the meeting was about, what came out of it and why.',
@@ -83,7 +82,7 @@ export const DETAILS = {
   full: 'Who said what',
 };
 
-const languageName = (code) => new Intl.DisplayNames(['en'], { type: 'language' }).of(code);
+const languageName = (code) => code === 'en' ? 'British English' : new Intl.DisplayNames(['en'], { type: 'language' }).of(code);
 
 function instructions({ style, detail, times, own, brief }, language) {
   const { task, sections, format } = STYLES[style];

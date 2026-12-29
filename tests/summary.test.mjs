@@ -30,7 +30,7 @@ test('every style and level of detail gives its own complete request', () => {
 
 test('language, times and own instructions', () => {
   const request = summaryRequest(transcript, { ...options, language: 'en', times: false, own: ' Budget first. ' });
-  assert.match(request, /Write everything in English/);
+  assert.match(request, /Write everything in British English/);
   assert.match(request, /Leave out the times/);
   assert.ok(request.indexOf('\nBudget first.\n') < request.indexOf('# Transcript'));
   assert.doesNotMatch(summaryRequest(transcript, options), /The user also asks/);
