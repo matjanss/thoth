@@ -42,8 +42,6 @@ Speakers become Speaker 1, Speaker 2 and so on, and other people Person A, Perso
 
 This can't be undone. Finding names is a guess: untick what isn't a person, and add who is missing. What someone says can still show who they are, so the result is *pseudonymous*, not certainly anonymous.
 
-> **Check the list for ordinary words.** Thoth can take the last word of a heading in the summary and the first word below it for a name, such as “Summary The”. Untick it, or every “The” is replaced too. An automatic clean-up doesn't show this list. If you use it on meetings with a summary, switch off *Also take out other words that look like a name* for now. This is solved in the [dev version](https://matjanss.github.io/thoth/dev/), and not yet in the stable one.
-
 ## Signatures
 
 Thoth signs every recording as soon as it ends, and every file it saves. So you can see later whether anything was changed.
