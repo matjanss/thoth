@@ -41,3 +41,5 @@ In the repository,
 - [LAME](https://lame.sourceforge.io) (LGPL), for the MP3 files, as built by
   [wasm-media-encoders](https://github.com/arseneyr/wasm-media-encoders) (MIT)
 - [Schibsted Grotesk](https://github.com/schibsted/schibsted-grotesk), the typeface, in `site/fonts` (SIL Open Font License 1.1)
+- The sample, `site/sample.mp3`: 88 seconds of meeting IS1008b (from 16:31) of the [AMI Meeting Corpus](https://groups.inf.ed.ac.uk/ami/corpus/),
+  [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Changed: cut out, made evenly loud, and saved as MP3.

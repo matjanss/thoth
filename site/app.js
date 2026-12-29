@@ -46,7 +46,7 @@ const MISSING = 2; // Seconds of sound that may be missing from the live transcr
 const MAX_LIMIT = 600; // Minutes
 const BEHIND = 45; // Seconds the live text may lag before Thoth says so
 const QUIET_CALL = 10; // Seconds without sound from the call before Thoth says so
-const SAMPLE = 'https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano/resolve/main/tests/audio/en_us-1671__row_000110.wav';
+const SAMPLE = 'sample.mp3'; // Comes with the page. Source and licence: docs/development.md
 const COLOURS = 8; // Speaker colours in style.css
 const PEAKS = 2000; // Kept with a recording for the waveform, which never has more bars
 const BAR = 4; // Pixels per waveform bar, gap included.
@@ -1017,14 +1017,13 @@ $('file').addEventListener('change', () => {
 });
 
 $('sample').addEventListener('click', async () => {
-  if (!(await askToDownload('Download the sample?', 'It is a short English recording of 0.3 MB from huggingface.co and its download servers.'))) return;
   $('sample').disabled = true;
   try {
     const response = await fetch(SAMPLE);
     if (!response.ok) throw new Error();
     await openAudio(await response.blob(), 'Sample');
   } catch {
-    showError('The sample could not be downloaded.');
+    showError('The sample could not be loaded.');
     refreshControls();
   }
 });
