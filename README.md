@@ -18,7 +18,7 @@ It needs a browser with WebGPU: Edge or Chrome, or Firefox or Safari on a Mac.
 - Export as Markdown, text, SRT or VTT
 - Optional summary by a language model: pick the style, detail, language and your own instructions. On a computer that can run it, a model writes the summary there: Gemma 4 E2B, Qwen 3.5 4B or Gemma 4 E4B, a download of 2.8 to 4.9 GB. Edge and Chrome must report 16 GB of memory. For an external AI service, Thoth warns that information may leak, and copies the text or makes one file for you to take there yourself. It doesn't contact the service, and holds no account or API key
 - The last 20 transcripts are kept in the browser with their recordings, as mono MP3 at 128 kbit/s (about 58 MB per hour). Open one to listen again, or download the MP3 from the Download menu
-- Optional automatic saving of every transcript (Markdown) and recording (MP3): to Downloads, or in Edge and Chrome to a folder you choose. What is saved in that folder leaves the list of 20, and corrections and a summary made while it is open go there too. Downloads stay in the list, because a page can't see whether a download arrived
+- On a computer, not on a phone or tablet: optional automatic saving of every transcript (Markdown) and recording (MP3): to Downloads, or in Edge and Chrome to a folder you choose. What is saved in that folder leaves the list of 20, and corrections and a summary made while it is open go there too. Downloads stay in the list, because a page can't see whether a download arrived
 - Asks before it contacts any other site: Hugging Face, for the models and the sample. The page serves its own libraries
 - Works offline after the first use
 
