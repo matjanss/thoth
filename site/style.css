@@ -277,6 +277,7 @@ main > .alert, #working, #cleanNote, #importNote { margin: 1rem 1.75rem 0; }
 #details { display: grid; gap: 1.1rem; align-content: start; padding: 1rem 1.1rem; background: var(--tint); border-radius: 12px; margin-bottom: 1rem; overflow-wrap: anywhere; }
 #details section { display: grid; gap: 0.6rem; justify-items: start; }
 #details .pair { grid-template-columns: 1.35fr 1fr; }
+#details .fixed { font-size: 0.9375rem; padding-block: 0.45rem; }
 #details [type='datetime-local'] { padding-inline: 0.55rem; font-size: 0.875rem; }
 #details section > .check { font-size: 0.875rem; }
 .tags { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; }

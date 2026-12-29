@@ -23,7 +23,8 @@ const changed = (ids) => {
   onChange(ids);
 };
 
-export const timeOf = (meeting) => meeting.when ?? meeting.at ?? meeting.created;
+// When Thoth recorded it, which nobody can change. Otherwise what the user filled in.
+export const timeOf = (meeting) => meeting.at ?? meeting.when ?? meeting.created;
 export const titleOf = (meeting) => meeting.title || meeting.source || 'Meeting';
 export const kindOf = ({ words, recording }) => (words ? 'transcript' : recording ? 'recording' : 'planned');
 export const all = () => [...cache.values()].sort((a, b) => timeOf(b) - timeOf(a));
@@ -70,7 +71,6 @@ export async function save(item, extra) {
   const facts = Object.fromEntries(OWN.filter((key) => item[key] !== undefined).map((key) => [key, item[key]]));
   const { id, segments = [], summary, previous } = item;
   const meeting = { created: Date.now(), ...cache.get(id), id, ...facts, ...factsOf(item), summarised: Boolean(summary), changed: Date.now(), ...extra };
-  if (meeting.at && !meeting.when) meeting.when = meeting.at;
   await run('readwrite', (table) => table.put({ id, segments, summary, previous }), 'texts');
   await store(meeting);
   changed([id]);

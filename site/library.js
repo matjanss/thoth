@@ -199,15 +199,23 @@ export async function showDetails() {
 
   const title = element('input', '', { value: meeting.title ?? '', placeholder: meetings.titleOf(meeting), maxLength: 200, autocomplete: 'off' });
   title.onchange = () => change({ title: title.value.trim() || undefined, titleBy: undefined });
-  const when = element('input', '', { type: 'datetime-local', value: local(meetings.timeOf(meeting)) });
-  when.onchange = () => when.value && change({ when: new Date(when.value).getTime() });
+  // Thoth knows when it made a recording itself, so only the date of a plan or of an opened file can be filled in.
+  let when;
+  if (meeting.at) {
+    when = element('div', 'Recorded ', { className: 'field' });
+    when.append(element('span', moment(meeting.at), { className: 'fixed' }));
+  } else {
+    const input = element('input', '', { type: 'datetime-local', value: local(meetings.timeOf(meeting)) });
+    input.onchange = () => input.value && change({ when: new Date(input.value).getTime() });
+    when = field(kind === 'planned' ? 'When is the meeting?' : 'When was this recorded?', input);
+  }
   const category = element('select', '');
   const names = [...new Set([...options.categories.map(({ name }) => name), meeting.category].filter(Boolean))];
   category.append(new Option('None', ''), ...names.map((name) => new Option(name, name)));
   category.value = meeting.category ?? '';
   category.onchange = () => change({ category: category.value || undefined, categoryBy: 'user' });
   const pair = element('div', '', { className: 'pair' });
-  pair.append(field('Date and time', when), field(meeting.category && meeting.categoryBy !== 'user' ? 'Category (chosen by Thoth)' : 'Category', category));
+  pair.append(when, field(meeting.category && meeting.categoryBy !== 'user' ? 'Category (chosen by Thoth)' : 'Category', category));
 
   const main = element('div', '', { className: 'row' });
   if (kind === 'planned') main.append(button('Record this meeting', () => app.record(id), 'mic', { className: 'primary' }));

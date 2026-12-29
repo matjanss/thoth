@@ -907,7 +907,7 @@ async function keepRecording(item) {
     const facts = { recording: id, bytes: mp3.size, seal: item.seal, soundRemoved: undefined };
     if (!meetings.get(meeting)) await meetings.save({ id: meeting, source: name, date: new Date().toLocaleString(), at, segments: [] });
     const { words } = meetings.get(meeting);
-    await meetings.update(meeting, words ? facts : { ...facts, source: name, duration, ...(at && { at, when: at }) });
+    await meetings.update(meeting, words ? facts : { ...facts, source: name, duration, ...(at && { at }) });
     $('stored').textContent = megabytes(await store.storageUsed());
   } catch (error) {
     const reason = error?.name === 'QuotaExceededError' ? 'There is no room in this browser to keep this recording' : 'This browser could not keep this recording';
