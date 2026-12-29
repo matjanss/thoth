@@ -119,21 +119,41 @@
       </div>
       <div class="row">
         <span class="muted">Download</span>
-        <button type="button" data-export="md">Markdown for Mistral</button>
+        <button type="button" data-export="md">Markdown</button>
         <button type="button" data-export="txt">Text</button>
         <button type="button" data-export="srt">SRT</button>
         <button type="button" data-export="vtt">VTT</button>
       </div>
-      <label>Minutes from Mistral in
-        <select id="notes">
-          <option value="">the language of the meeting</option>
-          <option value="nl">Dutch</option>
-          <option value="en">English</option>
-        </select>
-      </label>
-      <p class="muted">
-        The Markdown file starts with instructions for Mistral. Upload it and type: “Follow the instructions in this file.”
-      </p>
+    </section>
+
+    <section>
+      <h2>Summary</h2>
+      <label>Written by <select id="writer"></select></label>
+      <div id="summaryOptions" class="options">
+        <div class="row">
+          <label>Style <select id="style"></select></label>
+          <label>Detail <select id="detail"></select></label>
+          <label>Language
+            <select id="notes">
+              <option value="">That of the meeting</option>
+              <option value="nl">Dutch</option>
+              <option value="en">English</option>
+            </select>
+          </label>
+        </div>
+        <label id="timesLabel"><input id="times" type="checkbox"> Add the time of each passage, to check it against the audio</label>
+        <label><input id="hideNames" type="checkbox"> Replace the names I gave with Speaker 1, Speaker 2 and so on</label>
+        <p id="hideNamesHint" class="muted">Names that people say aloud stay in the transcript.</p>
+        <label class="stacked">Your own instructions (optional)
+          <textarea id="own" rows="2" maxlength="2000" placeholder="For example: put the budget first, and keep it under one page"></textarea>
+        </label>
+        <div class="row">
+          <button id="summarize" type="button" class="primary"></button>
+          <button id="saveRequest" type="button">Download as a file</button>
+        </div>
+        <p id="summaryHint" class="muted"></p>
+        <p id="summaryStatus" role="status" hidden></p>
+      </div>
     </section>
 
     <details id="historyPanel">
@@ -168,6 +188,11 @@
         The names you give them are kept with the transcript in this browser and are part of the files you download.
       </p>
       <p>
+        Thoth doesn't write the summary itself. It puts instructions and the transcript together for a language model of your choice.
+        For Claude and ChatGPT it copies that text and opens their site, where you sign in and paste it yourself.
+        Thoth never sees your account or the answer.
+      </p>
+      <p>
         With a call, your microphone and the call's sound are recorded and transcribed separately, so Thoth knows which side
         said what, also when people talk at once. Browsers only share sound together with a picture. Thoth stops the picture
         at once and doesn't keep any of it.
@@ -199,9 +224,9 @@
     <form method="dialog">
       <h2 id="askTitle"></h2>
       <p id="askText"></p>
-      <p class="muted">Hugging Face then sees your internet address, your browser type and which files are requested, as with any download. Your audio and transcripts are not sent.</p>
+      <p id="askSmall" class="muted"></p>
       <div class="row">
-        <button value="yes" class="primary">Download</button>
+        <button id="askYes" value="yes" class="primary"></button>
         <button value="no" autofocus>Not now</button>
       </div>
     </form>

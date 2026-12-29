@@ -5,6 +5,7 @@ import {
 } from './format.js';
 import { assignSpeaker, cleanName, speakerFor, speakersIn } from './speakers.js';
 import * as store from './store.js';
+import { DETAILS, STYLES, summaryRequest, WRITERS } from './summary.js';
 
 const LANGUAGES = {
   '': 'Detect automatically', en: 'English', nl: 'Dutch', ar: 'Arabic', zh: 'Chinese (Mandarin)', fr: 'French',
@@ -60,7 +61,7 @@ function refreshControls() {
   $('record').disabled = locked;
   for (const id of ['choose', 'sample', 'again', 'language', 'mode', 'source']) $(id).disabled = locked || Boolean(recording);
   $('copy').disabled = $('clear').disabled = !hasText;
-  document.querySelectorAll('[data-export]').forEach((button) => (button.disabled = !hasText));
+  document.querySelectorAll('[data-export], #summarize, #saveRequest').forEach((button) => (button.disabled = !hasText));
   document.querySelectorAll('#history button, #clearHistory').forEach((button) => (button.disabled = busy));
   document.querySelectorAll('#transcript .who').forEach((button) => (button.disabled = busy));
   document.querySelectorAll('.listen').forEach((button) => (button.disabled = busy || !audio));
@@ -86,16 +87,28 @@ document.addEventListener('visibilitychange', updateWakeLock);
 // Permission
 
 // Every contact with another site goes through here first. Resolves to true if the user agrees.
-function askToDownload(title, text) {
+// `onYes` runs during the click itself, because Safari only allows copying then.
+function askFirst({ title, text, small, yes, onYes }) {
   const dialog = $('ask');
   $('askTitle').textContent = title;
   $('askText').textContent = text;
+  $('askSmall').textContent = small;
+  $('askYes').textContent = yes;
+  $('askYes').onclick = onYes ?? null;
   dialog.returnValue = 'no'; // Also the answer when the dialog is closed with Escape.
   dialog.showModal();
   return new Promise((resolve) => {
     dialog.addEventListener('close', () => resolve(dialog.returnValue === 'yes'), { once: true });
   });
 }
+
+const askToDownload = (title, text) =>
+  askFirst({
+    title,
+    text,
+    small: 'Hugging Face then sees your internet address, your browser type and which files are requested, as with any download. Your audio and transcripts are not sent.',
+    yes: 'Download',
+  });
 
 // Model
 
@@ -281,6 +294,7 @@ function showFacts(note = '') {
 
 function showTranscript(item) {
   current = item;
+  $('summaryStatus').hidden = true;
   earlier = [];
   const parts = item?.segments.map(paragraph) ?? [];
   $('transcript').replaceChildren(...(parts.length ? parts : [element('p', 'Your transcript appears here.', { className: 'muted' })]));
@@ -302,6 +316,7 @@ async function transcribe(names = {}) {
     return;
   }
   busy = true;
+  $('summaryStatus').hidden = true;
   job = {};
   current = {
     id: crypto.randomUUID(),
@@ -702,20 +717,91 @@ $('copy').addEventListener('click', async () => {
 });
 
 const exporters = {
-  md: () => toMarkdown(current, $('notes').value),
+  md: () => toMarkdown(current),
   txt: () => toText(current.segments, current.names),
   srt: () => toSrt(cues, current.names),
   vtt: () => toVtt(cues, current.names),
 };
+const fileName = (text) => text.replace(/\.[^.]{1,5}$/, '').replace(/[^\p{L}\p{N}]+/gu, '-');
+
+function download(text, name) {
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(new Blob([text], { type: 'text/plain' }));
+  link.download = name;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+}
+
 document.querySelectorAll('[data-export]').forEach((button) => {
   button.addEventListener('click', () => {
     const type = button.dataset.export;
-    const link = document.createElement('a');
-    link.href = URL.createObjectURL(new Blob([exporters[type]()], { type: 'text/plain' }));
-    link.download = `${current.source.replace(/\.[^.]{1,5}$/, '').replace(/[^\p{L}\p{N}]+/gu, '-')}.${type}`;
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+    download(exporters[type](), `${fileName(current.source)}.${type}`);
   });
+});
+
+// Summary
+
+const buildRequest = () =>
+  summaryRequest(current, {
+    style: $('style').value,
+    detail: $('detail').value,
+    language: $('notes').value,
+    times: $('times').checked,
+    hideNames: $('hideNames').checked,
+    own: $('own').value,
+  });
+
+const TYPE_THIS = '“Follow the instructions in this file.”';
+
+function saveRequest() {
+  download(buildRequest(), `${$('hideNames').checked ? 'Meeting' : fileName(current.source)}-to-summarize.md`);
+}
+
+function showSummaryOptions() {
+  const { name, site } = WRITERS[$('writer').value];
+  $('summaryOptions').hidden = $('writer').value === 'none';
+  $('timesLabel').hidden = $('style').value === 'email';
+  $('hideNamesHint').hidden = !$('hideNames').checked;
+  $('saveRequest').hidden = !site;
+  $('summarize').textContent = site ? `Copy and open ${name}` : 'Download the file for Mistral';
+  $('summaryHint').textContent = site
+    ? `Thoth copies the instructions and the transcript, and you paste them into ${name} yourself. What you paste leaves this computer.`
+    : `The file holds the instructions and the transcript. Upload it to Mistral and type: ${TYPE_THIS}`;
+  $('summaryStatus').hidden = true;
+}
+
+$('saveRequest').addEventListener('click', saveRequest);
+$('summarize').addEventListener('click', async () => {
+  const { name, company, site, url } = WRITERS[$('writer').value];
+  if (!site) {
+    saveRequest();
+    return;
+  }
+  showError();
+  const request = buildRequest();
+  let copying;
+  const agreed = await askFirst({
+    title: `Take this transcript to ${name}?`,
+    text: `Thoth copies the instructions and the whole transcript (${countWords(current.segments)} words) and opens ${site} in a new tab. Once you paste the text there, it leaves this computer and goes to ${company}.`,
+    small: `Check that you may share this meeting with ${company}. Thoth itself sends nothing. Opening ${site} shows it your internet address and browser type, as with any site.`,
+    yes: `Copy and open ${name}`,
+    onYes: () => {
+      copying = navigator.clipboard.writeText(request).then(() => true, () => false);
+    },
+  });
+  if (!agreed) return;
+  // The copy has to be finished first: a page in the background may not copy.
+  if (!(await copying)) {
+    showError(`The browser did not allow copying. Use “Download as a file” and add that file to a chat in ${name}.`);
+    return;
+  }
+  const link = element('a', `Open ${name}`, { href: url, target: '_blank', rel: 'noopener noreferrer' });
+  $('summaryStatus').replaceChildren(
+    `Copied. Paste it into ${name} with ${/Mac/.test(navigator.platform) ? '⌘V' : 'Ctrl+V'}. If it becomes an attachment, also type: ${TYPE_THIS} No new tab? `,
+    link,
+  );
+  $('summaryStatus').hidden = false;
+  link.click();
 });
 
 // History
@@ -768,9 +854,24 @@ const settings = store.loadSettings();
 $('language').value = settings.language in LANGUAGES ? settings.language : '';
 $('mode').value = settings.mode === 'verbatim' ? 'verbatim' : 'clean';
 $('notes').value = ['nl', 'en'].includes(settings.notes) ? settings.notes : '';
-for (const id of ['language', 'mode', 'notes', 'source']) {
+const fill = (id, names, fallback) => {
+  $(id).append(...Object.entries(names).map(([value, name]) => new Option(name, value)));
+  $(id).value = Object.hasOwn(names, settings[id]) ? settings[id] : fallback;
+};
+const namesOf = (choices) => Object.fromEntries(Object.entries(choices).map(([key, { name }]) => [key, name]));
+fill('writer', namesOf(WRITERS), 'mistral');
+fill('style', namesOf(STYLES), 'notes');
+fill('detail', DETAILS, 'normal');
+$('times').checked = settings.times !== false;
+$('hideNames').checked = settings.hideNames === true;
+$('own').value = settings.own ?? '';
+for (const id of ['writer', 'style', 'detail', 'notes', 'times', 'hideNames', 'own']) $(id).addEventListener('change', showSummaryOptions);
+showSummaryOptions();
+
+const SETTINGS = ['language', 'mode', 'source', 'writer', 'style', 'detail', 'notes', 'times', 'hideNames', 'own'];
+for (const id of SETTINGS) {
   $(id).addEventListener('change', () =>
-    store.saveSettings({ language: $('language').value, mode: $('mode').value, notes: $('notes').value, source: $('source').value }),
+    store.saveSettings(Object.fromEntries(SETTINGS.map((name) => [name, $(name).type === 'checkbox' ? $(name).checked : $(name).value]))),
   );
 }
 

@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { summaryRequest } from '../site/summary.js';
 import { buildCues, listSpeakers, mainLanguage, toMarkdown, toSrt, toText, toVtt } from '../site/format.js';
 import { assignSpeaker, cleanName, speakerFor, speakersIn } from '../site/speakers.js';
 
@@ -59,8 +60,7 @@ test('names in every export', () => {
   assert.match(toVtt(buildCues(segments), names), /<v B &amp; &lt;C&gt;>dat/);
   assert.deepEqual(listSpeakers(segments, { 0: 'Anna', 1: 'Anna' }), ['Anna']);
   const file = toMarkdown({ source: 'a', date: 'b', segments, names });
-  assert.match(file, /Write everything in Dutch[^]*Speakers: Anna, B & <C>\n[^]*\*\*Anna:\*\* Mooi\.[^]*minutes in Dutch/);
-  assert.match(toMarkdown({ source: 'a', date: 'b', segments }, 'en'), /Write everything in English/);
+  assert.match(file, /Speakers: Anna, B & <C>\n[^]*\*\*Anna:\*\* Mooi\./);
   assert.equal(mainLanguage([turn('Yes', 0, 0, 'en'), turn('Ja hoor', 1, 1)]), 'nl');
-  assert.match(toMarkdown({ source: 'a', date: 'b', segments: [{ start: 0, text: 'x' }] }), /language most of the meeting/);
+  assert.match(summaryRequest({ source: 'a', date: 'b', segments: [{ start: 0, text: 'x' }] }, { style: 'notes', detail: 'normal' }), /language most of the meeting/);
 });

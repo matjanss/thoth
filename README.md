@@ -10,7 +10,8 @@ It needs a browser with WebGPU: Edge or Chrome, or Firefox or Safari on a Mac.
 - Up to 8 speakers told apart by voice and numbered in order of appearance
 - Name the speakers and correct who said what, per paragraph or for selected words
 - Text appears while it is written, with a player, a waveform and timed subtitles
-- Export as Markdown, text, SRT or VTT; the Markdown file starts with instructions for a language model to write the minutes
+- Export as Markdown, text, SRT or VTT
+- Optional summary by a language model: pick the style, detail, language and your own instructions. Thoth makes one file to upload to your own Mistral, or copies the text and opens Claude or ChatGPT for you to paste it. It holds no account or API key
 - The last 20 transcripts are kept in the browser, without audio
 - Asks before it contacts any other site: Hugging Face, for the models and the sample. The page serves its own libraries
 - Works offline after the first use
