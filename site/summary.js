@@ -8,7 +8,7 @@ export const WRITERS = {
   chatgpt: { name: 'ChatGPT', company: 'OpenAI', site: 'chatgpt.com', url: 'https://chatgpt.com/' },
 };
 
-const ACTIONS = 'only what someone took on or was asked to do. Leave an unknown owner or deadline empty';
+const ACTIONS = 'only what someone took on or was asked to do, and not what was dropped later in the meeting. Leave an unknown owner or deadline empty';
 const DECISIONS = 'only what was actually agreed, not what was merely proposed';
 
 // Every style says what to write at each level of detail.
@@ -49,7 +49,7 @@ export const STYLES = {
   },
   decisions: {
     name: 'Decisions list',
-    task: 'List the decisions of this meeting, and nothing else',
+    task: 'List the decisions of this meeting, and nothing else. Leave out tasks that someone takes on and matters that were left open',
     format: {
       short: `Make one numbered list with one sentence per decision: ${DECISIONS}.`,
       normal: `Make one numbered list: ${DECISIONS}. Give the reason with each decision, if one was given.`,
@@ -67,7 +67,7 @@ export const STYLES = {
   },
   email: {
     name: 'Follow-up email',
-    task: 'Write an email to the people who were in this meeting, with a subject line, that one of them can send',
+    task: 'Write an email to the people who were in this meeting, with a subject line, that one of them can send. Keep the tone businesslike and friendly',
     format: {
       short: `Give only the decisions and the action items with owner and deadline: ${ACTIONS}.`,
       normal: `Give the main points and the reasons for them, the decisions, and the action items with owner and deadline: ${ACTIONS}.`,
@@ -99,9 +99,10 @@ function instructions({ style, detail, times, own }, language) {
     'Rules:',
     '',
     '- Use only what is in the transcript. If there is nothing to report, say so.',
+    '- Don\'t fill in reasons, agreement or objections that nobody spoke out. Leave them empty.',
     // Times in an email would mean nothing to those who receive it.
     times && style !== 'email'
-      ? '- Put the time of the passage, such as [00:12:34], after every decision, action item, open question and main point, so that it can be checked.'
+      ? '- Put the time of the passage, such as [00:12:34], after every decision, action item, open question and main point, so that it can be checked. In a table, give the time its own column.'
       : '- Leave out the times of the passages.',
     '- Use the speakers\' names exactly as they are written. Keep labels such as "Speaker 2" and don\'t guess who that is.',
     '- Keep dates as they were said, such as "next Friday". Don\'t date the meeting: if a date is given below, it is when the transcript was made, which may not be the day of the meeting.',
@@ -133,7 +134,7 @@ export function summaryRequest(transcript, options) {
     toMarkdown(shown),
     '# End of transcript',
     '',
-    `${STYLES[options.style].task}${language ? `, in ${languageName(language)}` : ''}. Follow the instructions at the top.`,
+    `${STYLES[options.style].task}. ${language ? `Write in ${languageName(language)} and follow` : 'Follow'} the instructions at the top.`,
     '',
   ].join('\n');
 }

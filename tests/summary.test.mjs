@@ -20,7 +20,7 @@ test('every style and level of detail gives its own complete request', () => {
     for (const detail of Object.keys(DETAILS)) {
       const request = summaryRequest(transcript, { ...options, style, detail });
       assert.doesNotMatch(request, /undefined/);
-      assert.match(request, /in Dutch/);
+      assert.match(request, /Write in Dutch/);
       assert.match(request, /\[00:00:05\] \*\*Bram:\*\* Ja\./);
       requests.add(request);
     }
