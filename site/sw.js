@@ -30,7 +30,8 @@ self.addEventListener('activate', (event) => event.waitUntil(activate()));
 const stored = async (store, request, options) => (await caches.open(store)).match(request, options);
 
 async function fromNetwork(request, store) {
-  const response = await fetch(request);
+  // Asks the server whether a file changed. Without this, the browser can use some files of an earlier version for 10 minutes.
+  const response = await fetch(request, { cache: 'no-cache' });
   if (response.ok) {
     const copy = response.clone();
     caches.open(store).then((cache) => cache.put(request, copy)).catch(() => {});
