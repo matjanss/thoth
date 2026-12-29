@@ -58,7 +58,7 @@ export async function modelsInStorage() {
   if (!(await globalThis.caches?.has(MODEL_CACHE))) return storedModels([]);
   const cache = await caches.open(MODEL_CACHE);
   const files = (await cache.keys()).map(async (request) => {
-    const response = await cache.match(request);
+    const response = await cache.match(request, { ignoreVary: true });
     return { url: request.url, bytes: Number(response?.headers.get('content-length')) || 0 };
   });
   return storedModels(await Promise.all(files));
@@ -67,10 +67,21 @@ export async function modelsInStorage() {
 export async function removeModel(key) {
   const cache = await caches.open(MODEL_CACHE);
   for (const request of await cache.keys()) {
-    if (request.url.includes(`/${MODELS[key].repo}/`)) await cache.delete(request);
+    if (request.url.includes(`/${MODELS[key].repo}/`)) await cache.delete(request, { ignoreVary: true });
   }
 }
 
+// Counted here, because Safari's own estimate stays the same for a while after something is removed.
 export async function storageUsed() {
-  return (await navigator.storage?.estimate?.())?.usage ?? 0;
+  let total = 0;
+  for (const key of [HISTORY, SETTINGS]) total += 2 * (localStorage.getItem(key)?.length ?? 0);
+  for (const name of (await globalThis.caches?.keys()) ?? []) {
+    const cache = await caches.open(name);
+    for (const request of await cache.keys()) {
+      const response = await cache.match(request, { ignoreVary: true });
+      // For a compressed file this is the size of the download. Only small files come without a size.
+      total += Number(response?.headers.get('content-length')) || (await response?.blob())?.size || 0;
+    }
+  }
+  return total;
 }
