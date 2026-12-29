@@ -10,17 +10,19 @@ It needs a browser with WebGPU: Edge or Chrome, or Firefox or Safari on a Mac.
 - Text appears while it is written, with a player, a waveform and timed subtitles
 - Export as Markdown, text, SRT or VTT
 - The last 20 transcripts are kept in the browser, without audio
+- Asks before it contacts any other site: Hugging Face, for the models and the sample. The page serves its own libraries
 - Works offline after the first use
 
 Not built yet: names for speakers and call audio capture.
 
 ## Run locally
 
+    scripts/get-libraries.sh
     python3 -m http.server --directory site 8080
 
 ## Publish
 
-A push to `main` deploys `site/` with GitHub Actions. In the repository,
+A push to `main` deploys `site/` with GitHub Actions, together with the libraries from `scripts/get-libraries.sh`. In the repository,
 **Settings → Pages → Source** must be set to **GitHub Actions**.
 
 ## Uses

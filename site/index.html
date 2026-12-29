@@ -3,6 +3,10 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- The browser itself refuses every other address. The worker isn't covered by this; net.js guards it. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://huggingface.co https://*.hf.co; media-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="x-dns-prefetch-control" content="off">
   <meta name="theme-color" content="#1f5c57">
   <title>Thoth: private meeting transcripts</title>
   <link rel="icon" href="icon.svg" type="image/svg+xml">
@@ -15,7 +19,7 @@
       <img src="icon.svg" alt="" width="44" height="44">
       <div>
         <h1>Thoth</h1>
-        <p class="muted">Transcripts made on this computer. Your audio is not uploaded.</p>
+        <p class="muted">Transcripts made on this computer. Your audio is not uploaded, and Thoth asks before it contacts another site.</p>
       </div>
     </header>
 
@@ -132,7 +136,7 @@
       <p>
         Thoth transcribes with
         <a href="https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano">Cohere Transcribe 2 Nano</a>,
-        an open model that runs on this computer's graphics chip. The page downloads its models once.
+        an open model that runs on this computer's graphics chip. The page downloads its models once, from Hugging Face, after you agree.
         After that it also works without a connection, as long as the browser keeps the files.
       </p>
       <p>
@@ -149,6 +153,18 @@
       <p>Built with <a href="https://github.com/huggingface/transformers.js">Transformers.js</a>. It and Cohere Transcribe are Apache 2.0, Nemotron 3 Diarization is OpenMDW 1.1.</p>
     </details>
   </main>
+
+  <dialog id="ask" aria-labelledby="askTitle" aria-describedby="askText">
+    <form method="dialog">
+      <h2 id="askTitle"></h2>
+      <p id="askText"></p>
+      <p class="muted">Hugging Face then sees your internet address, your browser type and which files are requested, as with any download. Your audio and transcripts are not sent.</p>
+      <div class="row">
+        <button value="yes" class="primary">Download</button>
+        <button value="no" autofocus>Not now</button>
+      </div>
+    </form>
+  </dialog>
   <script type="module" src="app.js"></script>
 </body>
 </html>

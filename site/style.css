@@ -54,6 +54,9 @@ audio { width: 100%; }
 #cues b { flex: none; }
 #cues [aria-current] { background: light-dark(#e2efec, #26403c); }
 #history { padding: 0; list-style: none; display: grid; gap: 0.6rem; }
+dialog { background: var(--card); color: var(--text); border: 1px solid var(--line); border-radius: 10px; padding: 1.25rem; max-width: 30rem; }
+dialog::backdrop { background: rgb(0 0 0 / 0.5); }
+dialog form { display: grid; gap: 0.75rem; }
 dl { display: grid; grid-template-columns: auto 1fr; gap: 0.3rem 1rem; }
 dt { color: var(--muted); }
 dd { margin: 0; }

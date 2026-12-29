@@ -63,6 +63,20 @@ async function updateWakeLock() {
 }
 document.addEventListener('visibilitychange', updateWakeLock);
 
+// Permission
+
+// Every contact with another site goes through here first. Resolves to true if the user agrees.
+function askToDownload(title, text) {
+  const dialog = $('ask');
+  $('askTitle').textContent = title;
+  $('askText').textContent = text;
+  dialog.returnValue = 'no'; // Also the answer when the dialog is closed with Escape.
+  dialog.showModal();
+  return new Promise((resolve) => {
+    dialog.addEventListener('close', () => resolve(dialog.returnValue === 'yes'), { once: true });
+  });
+}
+
 // Model
 
 function setModel(state) {
@@ -95,15 +109,25 @@ function getWorker() {
 }
 
 function dropWorker() {
+  if (worker) worker.onmessage = worker.onerror = null; // Messages can still be on their way.
   worker?.terminate();
   worker = undefined;
 }
 
-function loadModel() {
-  if (modelState === 'ready' || modelState === 'loading') return;
+// Returns false if the models are not here and the user doesn't want to download them.
+async function loadModel() {
+  if (modelState === 'unknown') await checkModel();
+  if (modelState === 'ready' || modelState === 'loading') return true;
+  if (modelState === 'unsupported') return false;
+  const download = modelState === 'absent';
+  if (download && !(await askToDownload(
+    'Download the speech models?',
+    'Thoth needs them to transcribe. They come from huggingface.co and its download servers, about 450 to 620 MB, and stay in this browser.',
+  ))) return false;
   navigator.storage?.persist?.().catch(() => {});
   setModel('loading');
-  getWorker().postMessage({ type: 'load' });
+  getWorker().postMessage({ type: 'load', download });
+  return true;
 }
 
 const handlers = {
@@ -161,6 +185,15 @@ const handlers = {
     if (!stopped) current.elapsed = (performance.now() - job.started) / 1000;
     if (current.segments.length) saveCurrent();
     finish(stopped ? 'Stopped.' : current.segments.length ? '' : 'No speech was found.');
+  },
+  // Part of the stored models is gone, for example because the browser made room. Starting again asks the user.
+  missing() {
+    dropWorker();
+    const waiting = busy;
+    if (waiting) finish();
+    setModel('absent');
+    if (waiting) transcribe();
+    else loadModel();
   },
   error({ text }) {
     dropWorker();
@@ -225,6 +258,10 @@ function saveCurrent() {
 
 async function transcribe() {
   showError();
+  if (!(await loadModel())) {
+    finish('Not transcribed: the speech models are not on this computer.');
+    return;
+  }
   busy = true;
   job = {};
   current = {
@@ -240,7 +277,6 @@ async function transcribe() {
   showFacts();
   $('workText').textContent = 'Waiting for the speech models…';
   $('workProgress').value = 0;
-  loadModel();
   refreshControls();
   updateWakeLock();
   getWorker().postMessage({ type: 'transcribe', audio: audio.samples, language: $('language').value, mode: $('mode').value });
@@ -339,6 +375,7 @@ $('file').addEventListener('change', () => {
 });
 
 $('sample').addEventListener('click', async () => {
+  if (!(await askToDownload('Download the sample?', 'It is a short English recording of 0.3 MB from huggingface.co and its download servers.'))) return;
   $('sample').disabled = true;
   try {
     const response = await fetch(SAMPLE);
@@ -362,7 +399,7 @@ window.addEventListener('drop', (event) => {
   event.preventDefault();
   $('capture').classList.remove('drop');
   const [file] = event.dataTransfer.files;
-  if (file && !$('choose').disabled) openAudio(file, file.name);
+  if (file && !$('choose').disabled && !$('ask').open) openAudio(file, file.name);
 });
 
 $('record').addEventListener('click', async () => {
@@ -374,6 +411,12 @@ $('record').addEventListener('click', async () => {
   player.pause();
   starting = true;
   refreshControls();
+  if (!(await loadModel())) { // Asked now, so that the models are ready by the time the recording ends.
+    starting = false;
+    refreshControls();
+    showError('Not recording: Thoth needs the speech models first.');
+    return;
+  }
   try {
     recording = await startRecording((level, seconds) => {
       bars.push(Math.min(1, level * 1.5));
@@ -392,7 +435,6 @@ $('record').addEventListener('click', async () => {
   $('record').textContent = 'Stop recording';
   $('player').hidden = true;
   $('waveform').hidden = $('recordTime').hidden = false;
-  loadModel(); // Ready by the time the recording ends.
   updateWakeLock();
 
   const blob = await recording.finished;
