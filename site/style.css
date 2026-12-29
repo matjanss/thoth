@@ -88,11 +88,11 @@ aside {
   display: flex; flex-direction: column; gap: 1.25rem; padding: 1.1rem 1.1rem 0.75rem;
 }
 aside > * { flex: none; }
-aside header { display: flex; gap: 0.7rem; align-items: center; }
+aside header { display: flex; gap: 0.6rem; align-items: center; }
 aside header img { border-radius: 10px; }
 h1 { font-size: 1.375rem; font-weight: 800; line-height: 1.1; letter-spacing: -0.02em; }
 #devLabel { padding: 0.1rem 0.45rem; border-radius: 6px; background: #f5b942; color: #2b1d00; font-size: 0.8125rem; letter-spacing: 0; vertical-align: 0.15em; }
-aside header p { font-size: 0.875rem; color: var(--muted); }
+aside header p { font-size: 0.8125rem; color: var(--muted); white-space: nowrap; }
 aside section { display: grid; gap: 0.75rem; }
 aside h2 { font-size: 0.9375rem; letter-spacing: 0; }
 #record, #recordStop { background: var(--record); border-color: var(--record); color: #fff; font-weight: 700; }
@@ -111,12 +111,23 @@ aside h2 { font-size: 0.9375rem; letter-spacing: 0; }
 #modelCard { position: sticky; bottom: 0; margin-top: auto; box-shadow: 0 0 0 0.75rem var(--side); padding: 0.8rem 0.9rem; border-radius: 10px; background: #082826; gap: 0.45rem; }
 #modelCard .row { flex-wrap: nowrap; }
 #modelsOpen { min-height: 1.75rem; padding: 0 0.5rem; margin-right: -0.4rem; font-size: 0.8125rem; text-decoration: underline; text-underline-offset: 3px; }
-#modelName { white-space: nowrap; font-size: 0.875rem; line-height: 1.3; }
+#modelName { white-space: nowrap; font-size: 0.8125rem; line-height: 1.3; }
 #modelName::before { content: ''; display: inline-block; width: 0.55rem; height: 0.55rem; margin-right: 0.45rem; border-radius: 50%; border: 1.5px solid var(--muted); }
 [data-state='ready'] #modelName::before { background: #63dba8; border-color: #63dba8; }
 [data-state='loading'] #modelName::before { background: #f2c14e; border-color: #f2c14e; }
 #modelText { font-size: 0.875rem; color: var(--muted); }
-#aboutOpen { min-height: 2rem; margin: 0 -0.5rem 0 auto; padding: 0 0.5rem; font-size: 0.875rem; }
+#settingsOpen { min-height: 2rem; margin: 0 -0.5rem 0 auto; padding: 0 0.5rem; gap: 0.3rem; font-size: 0.875rem; }
+#settingsOpen .icon { margin: 0; }
+#recordSettings { border: 1px solid var(--line); border-radius: 10px; }
+#recordSettings summary { display: flex; gap: 0.5rem; align-items: center; padding: 0.6rem 0.8rem; border-radius: 9px; cursor: pointer; list-style: none; }
+#recordSettings summary::-webkit-details-marker { display: none; }
+#recordSettings summary:hover { background: var(--raised); }
+#recordSettings summary strong { display: block; font-size: 0.9375rem; }
+#recordSettings summary .icon { transition: rotate 0.15s; }
+#recordSettings[open] summary .icon { rotate: 180deg; }
+#recordSettings[open] #recordRecap { display: none; }
+#recordRecap { font-size: 0.8125rem; line-height: 1.4; display: block; }
+#recordSettings > div { display: grid; gap: 0.75rem; padding: 0.3rem 0.8rem 0.9rem; }
 
 /* Main area */
 main { display: flex; flex-direction: column; overflow-y: auto; }
@@ -231,6 +242,12 @@ dialog { margin: auto; background: var(--page); color: var(--text); border: 1px 
 dialog.wide { width: min(38rem, calc(100vw - 2rem)); }
 dialog::backdrop { background: rgb(4 24 22 / 0.55); }
 dialog form { display: grid; gap: 0.9rem; }
+#settingsDialog .tabs { margin-top: 0; }
+#panes { height: min(27rem, calc(100dvh - 17rem)); overflow-y: auto; padding: 0.25rem; margin: 0 -0.25rem; }
+#panes section { display: grid; gap: 0.9rem; }
+.setting { display: grid; gap: 0.5rem; }
+.setting > .muted { margin-left: 2.9rem; }
+.setting ul { margin-block: 0; padding-left: 1.1rem; display: grid; gap: 0.35rem; }
 #askSmall, #whoText { padding: 0.7rem 0.9rem; background: var(--tint); border-radius: 8px; }
 #whoText, #whoChoices { overflow-wrap: anywhere; }
 #whoName { flex: 1; }

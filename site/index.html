@@ -25,6 +25,8 @@
     <symbol id="i-undo" viewBox="0 0 24 24"><path d="M8.5 5 4.5 9l4 4M5 9h9a5 5 0 0 1 0 10h-3"/></symbol>
     <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
     <symbol id="i-bin" viewBox="0 0 24 24"><path d="M5 7h14M10 7V4.5h4V7M7 7l.8 12.5h8.4L17 7M10.5 11v5M13.5 11v5"/></symbol>
+    <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 8h9M18 8h2M4 16h2M11 16h9"/><circle cx="15.5" cy="8" r="2.5"/><circle cx="8.5" cy="16" r="2.5"/></symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m7 10 5 5 5-5"/></symbol>
     <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5.5" y="10.5" width="13" height="9" rx="2"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/></symbol>
   </svg>
 
@@ -35,38 +37,44 @@
         <h1>Thoth <span id="devLabel" hidden>dev</span></h1>
         <p>Meeting transcripts</p>
       </div>
-      <button id="aboutOpen" type="button" class="quiet" aria-label="About Thoth">About</button>
+      <button id="settingsOpen" type="button" class="quiet"><svg class="icon" aria-hidden="true"><use href="#i-sliders"/></svg>Settings</button>
     </header>
 
     <section id="capture" aria-label="New transcript">
       <button id="record" type="button"><svg class="icon" aria-hidden="true"><use href="#i-mic"/></svg><svg class="icon" aria-hidden="true"><use href="#i-stop"/></svg><span id="recordLabel">Record</span></button>
-      <button id="choose" type="button"><svg class="icon" aria-hidden="true"><use href="#i-file"/></svg>Open a file</button>
+      <button id="choose" type="button" hidden><svg class="icon" aria-hidden="true"><use href="#i-file"/></svg>Open a file</button>
       <input id="file" type="file" accept="audio/*,video/*" hidden>
       <p id="recordNote" class="notice" role="status" hidden></p>
       <p id="limitNote" class="notice" role="status" hidden></p>
-      <label class="field">Record from <select id="source"></select></label>
-      <p id="sourceHint" class="muted"></p>
-      <div class="pair">
-        <label class="field">Language <select id="language"></select></label>
-        <label class="field" title="Clean leaves out fillers such as “um”. Verbatim keeps them.">Text style
-          <select id="mode">
-            <option value="clean">Clean</option>
-            <option value="verbatim">Verbatim</option>
-          </select>
-        </label>
-        <label class="field">Time limit
-          <select id="limit">
-            <option value="">None</option>
-            <option value="30">30 minutes</option>
-            <option value="60">60 minutes</option>
-            <option value="90">90 minutes</option>
-            <option value="custom">Custom</option>
-          </select>
-        </label>
-        <label id="limitCustom" class="field" hidden>Minutes <input id="limitMinutes" type="number" min="1" max="600" step="1" aria-label="Time limit in minutes"></label>
-      </div>
-      <label class="check"><input id="live" class="switch" type="checkbox"> Show the text while recording</label>
-      <p id="liveHint" class="muted">The text follows about 10 to 30 seconds behind. This keeps the graphics chip busy, so plug in your laptop for a long meeting. The speakers are told apart after you stop.</p>
+      <details id="recordSettings">
+        <summary>
+          <span class="grow"><strong>Recording settings</strong><span id="recordRecap" class="muted"></span></span>
+          <svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg>
+        </summary>
+        <div>
+          <label class="field">Record from <select id="source"></select></label>
+          <p id="sourceHint" class="muted"></p>
+          <div class="pair">
+            <label class="field">Language <select id="language"></select></label>
+            <label class="field" title="Clean leaves out fillers such as “um”. Verbatim keeps them.">Text style
+              <select id="mode">
+                <option value="clean">Clean</option>
+                <option value="verbatim">Verbatim</option>
+              </select>
+            </label>
+            <label class="field">Time limit
+              <select id="limit">
+                <option value="">None</option>
+                <option value="30">30 minutes</option>
+                <option value="60">60 minutes</option>
+                <option value="90">90 minutes</option>
+                <option value="custom">Custom</option>
+              </select>
+            </label>
+            <label id="limitCustom" class="field" hidden>Minutes <input id="limitMinutes" type="number" min="1" max="600" step="1" aria-label="Time limit in minutes"></label>
+          </div>
+        </div>
+      </details>
     </section>
 
     <section id="historyPanel" aria-labelledby="historyTitle">
@@ -81,7 +89,7 @@
     <section id="modelCard" aria-label="Speech models">
       <div class="row">
         <strong id="modelName" class="grow"></strong>
-        <button id="modelsOpen" type="button" class="quiet">Models</button>
+        <button id="modelsOpen" type="button" class="quiet">Change</button>
       </div>
       <p id="modelText" role="status">Checking for the speech models…</p>
       <progress id="modelProgress" max="1" value="0" aria-label="Loading the speech models" hidden></progress>
@@ -107,7 +115,7 @@
       <h2>Record a meeting, or drop a recording here</h2>
       <p>Thoth writes down what was said and who said it, in Dutch, English and 12 other languages.</p>
       <div class="row">
-        <button id="chooseHere" type="button" class="primary"><svg class="icon" aria-hidden="true"><use href="#i-file"/></svg>Choose a file</button>
+        <button id="chooseHere" type="button" class="primary" hidden><svg class="icon" aria-hidden="true"><use href="#i-file"/></svg>Choose a file</button>
         <button id="sample" type="button">Try a sample</button>
       </div>
       <p id="emptyNote" role="status"></p>
@@ -231,64 +239,88 @@
     </div>
   </footer>
 
-  <dialog id="modelsDialog" class="wide" aria-labelledby="modelsTitle">
+  <dialog id="settingsDialog" class="wide" aria-labelledby="settingsTitle">
     <form method="dialog">
-      <h2 id="modelsTitle">Speech models</h2>
-      <label class="field">Speech model <select id="speech"></select></label>
-      <p id="speechHint" class="muted"></p>
-      <h3>In use</h3>
-      <dl id="models"></dl>
-      <h3>Stored in this browser</h3>
-      <ul id="storedModels"></ul>
-      <dl>
-        <dt>Total, with the page itself</dt><dd id="stored">0 MB</dd>
-        <dt>Graphics</dt><dd id="gpu">Shown once the models are loaded</dd>
-      </dl>
-      <div class="row"><button class="primary">Done</button></div>
-    </form>
-  </dialog>
+      <h2 id="settingsTitle">Settings</h2>
+      <div class="tabs" role="group" aria-label="Settings">
+        <button type="button" data-pane="general">General</button>
+        <button type="button" data-pane="models">Models</button>
+        <button type="button" data-pane="advanced">Advanced</button>
+        <button type="button" data-pane="about">About</button>
+      </div>
+      <p id="settingsLocked" class="notice" hidden>Some settings can't be changed while Thoth records or transcribes.</p>
+      <div id="panes">
+        <section id="generalPane">
+          <div class="setting">
+            <label class="check"><input id="openFile" class="switch" type="checkbox"> Show the “Open a file” button</label>
+            <p class="muted">For transcribing a recording you already have. Without the button, you can still drop a file on the window.</p>
+          </div>
+        </section>
 
-  <dialog id="about" class="wide" aria-labelledby="aboutTitle">
-    <form method="dialog">
-      <h2 id="aboutTitle">About Thoth</h2>
-      <p>
-        Thoth transcribes with
-        <a href="https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano">Cohere Transcribe 2 Nano</a> or the full
-        <a href="https://huggingface.co/CohereLabs/cohere-transcribe-2.0">Cohere Transcribe 2</a>, whichever you choose.
-        Both are open models. The chosen one runs on this computer's graphics chip. The page downloads each model once, from Hugging Face, after you agree.
-        After that it also works without a connection, as long as the browser keeps the files.
-      </p>
-      <p>
-        <a href="https://huggingface.co/nvidia/Nemotron-3-Diarization">Nemotron 3 Diarization</a> tells up to eight
-        speakers apart by their voices and numbers them in order of appearance. It doesn't know who they are, keeps no
-        voice profiles, and can mix people up, mostly when they talk at once or sit far from the microphone.
-        The names you give them are kept with the transcript in this browser and are part of the files you download.
-      </p>
-      <p>
-        Thoth doesn't write the summary itself. It puts instructions and the transcript together for a language model of your choice.
-        For Claude and ChatGPT it copies that text and opens their site, where you sign in and paste it yourself.
-        Thoth never sees your account or the answer.
-      </p>
-      <p>
-        With a call, your microphone and the call's sound are recorded and transcribed separately, so Thoth knows which side
-        said what, also when people talk at once. Browsers only share sound together with a picture. Thoth stops the picture
-        at once and doesn't keep any of it.
-      </p>
-      <p>
-        Cohere Transcribe understands 14 languages. With “Automatic” the language is detected again for every part
-        of up to 35 seconds, so a meeting can switch between Dutch and English.
-        Check names, numbers and decisions against the audio, because the model makes mistakes.
-      </p>
-      <p>
-        If you show the text while recording, it is written in shorter parts, cut at pauses, and can hold slightly more mistakes.
-        “Transcribe again” writes it once more in longer parts.
-      </p>
-      <p>
-        In Cohere's own tests, the full model gets 3.5 of every 100 Dutch words wrong and Nano 4.8. When a language is mixed
-        with English, that is 7 against 15.
-      </p>
-      <p>Built with <a href="https://github.com/huggingface/transformers.js">Transformers.js</a>. It and Cohere Transcribe are Apache 2.0, Nemotron 3 Diarization is OpenMDW 1.1.</p>
-      <div class="row"><button class="primary" autofocus>Close</button></div>
+        <section id="modelsPane" hidden>
+          <label class="field">Speech model <select id="speech"></select></label>
+          <p id="speechHint" class="muted"></p>
+          <h3>In use</h3>
+          <dl id="models"></dl>
+          <h3>Stored in this browser</h3>
+          <ul id="storedModels"></ul>
+          <dl>
+            <dt>Total, with the page itself</dt><dd id="stored">0 MB</dd>
+            <dt>Graphics</dt><dd id="gpu">Shown once the models are loaded</dd>
+          </dl>
+        </section>
+
+        <section id="advancedPane" hidden>
+          <div class="setting">
+            <label class="check"><input id="live" class="switch" type="checkbox"> Show the text while recording</label>
+            <p class="muted">Off: Thoth only records, and writes the transcript when you stop. This is lightest on the laptop.</p>
+            <p class="muted">On: the text follows about 10 to 30 seconds behind, and most of it is ready when you stop. What it costs:</p>
+            <ul class="muted">
+              <li>The graphics chip works during the whole meeting. The battery drains faster and the laptop can get warm, so plug it in for a long meeting.</li>
+              <li>The speech model stays in memory while you record. On a slower laptop, other apps can slow down and the text can fall further behind.</li>
+              <li>The text can hold slightly more mistakes, because it is written in shorter parts. “Transcribe again” writes it once more in longer parts.</li>
+            </ul>
+            <p class="muted">Either way, the speakers are told apart after you stop.</p>
+          </div>
+        </section>
+
+        <section id="aboutPane" hidden>
+          <p>
+            Thoth transcribes with
+            <a href="https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano">Cohere Transcribe 2 Nano</a> or the full
+            <a href="https://huggingface.co/CohereLabs/cohere-transcribe-2.0">Cohere Transcribe 2</a>, whichever you choose.
+            Both are open models. The chosen one runs on this computer's graphics chip. The page downloads each model once, from Hugging Face, after you agree.
+            After that it also works without a connection, as long as the browser keeps the files.
+          </p>
+          <p>
+            <a href="https://huggingface.co/nvidia/Nemotron-3-Diarization">Nemotron 3 Diarization</a> tells up to eight
+            speakers apart by their voices and numbers them in order of appearance. It doesn't know who they are, keeps no
+            voice profiles, and can mix people up, mostly when they talk at once or sit far from the microphone.
+            The names you give them are kept with the transcript in this browser and are part of the files you download.
+          </p>
+          <p>
+            Thoth doesn't write the summary itself. It puts instructions and the transcript together for a language model of your choice.
+            For Claude and ChatGPT it copies that text and opens their site, where you sign in and paste it yourself.
+            Thoth never sees your account or the answer.
+          </p>
+          <p>
+            With a call, your microphone and the call's sound are recorded and transcribed separately, so Thoth knows which side
+            said what, also when people talk at once. Browsers only share sound together with a picture. Thoth stops the picture
+            at once and doesn't keep any of it.
+          </p>
+          <p>
+            Cohere Transcribe understands 14 languages. With “Automatic” the language is detected again for every part
+            of up to 35 seconds, so a meeting can switch between Dutch and English.
+            Check names, numbers and decisions against the audio, because the model makes mistakes.
+          </p>
+          <p>
+            In Cohere's own tests, the full model gets 3.5 of every 100 Dutch words wrong and Nano 4.8. When a language is mixed
+            with English, that is 7 against 15.
+          </p>
+          <p>Built with <a href="https://github.com/huggingface/transformers.js">Transformers.js</a>. It and Cohere Transcribe are Apache 2.0, Nemotron 3 Diarization is OpenMDW 1.1.</p>
+        </section>
+      </div>
+      <div class="row"><button class="primary">Done</button></div>
     </form>
   </dialog>
 

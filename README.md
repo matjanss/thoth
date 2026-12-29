@@ -4,7 +4,8 @@ Meeting transcripts made in the browser. Audio is processed on the computer and 
 
 It needs a browser with WebGPU: Edge or Chrome, or Firefox or Safari on a Mac.
 
-- Record from the microphone, or open an audio or video file
+- Record from the microphone, or drop an audio or video file on the window. An “Open a file” button can be switched on in the settings
+- Recording settings in a card that folds, under the record button. Everything else is in the settings window
 - Record a call in Edge or Chrome: the microphone plus a browser tab or all computer sound, as separate tracks. Firefox and Safari can't share sound
 - Optional time limit that stops the recording by itself, and can be changed while recording
 - Optional live transcript: the text appears during the recording, some seconds behind, and speakers are labelled after it stops

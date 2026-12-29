@@ -16,13 +16,15 @@ const LANGUAGES = {
   es: 'Spanish', vi: 'Vietnamese',
 };
 const SOURCES = {
-  mic: { name: 'Microphone' },
+  mic: { name: 'Microphone', short: 'Microphone' },
   tab: {
     name: 'Microphone and a browser tab',
+    short: 'Microphone and tab',
     hint: 'For Teams or Webex in this browser. After you press Record, pick the meeting’s tab and make sure that sharing its audio is on.',
   },
   system: {
     name: 'Microphone and all computer sound',
+    short: 'Microphone and computer sound',
     hint: 'For the Teams or Webex app. After you press Record, pick your entire screen and switch on sharing the system audio. Other sounds on this computer are recorded too.',
   },
 };
@@ -86,6 +88,7 @@ function refreshControls() {
   for (const id of ['choose', 'sample', 'again', 'language', 'mode', 'source', 'live']) $(id).disabled = locked || Boolean(recording);
   $('speech').disabled = locked || Boolean(recording) || Boolean(live); // Free while loading, to go back from a long download.
   $('limit').disabled = $('limitMinutes').disabled = locked; // Not while recording, because a meeting can run late.
+  $('settingsLocked').hidden = !$('speech').disabled || !supported;
   $('copy').disabled = !hasText && !(live && current?.segments.length);
   $('clear').disabled = !hasText;
   document.querySelectorAll('[data-export], #summarize, #saveRequest').forEach((button) => (button.disabled = !hasText));
@@ -855,6 +858,7 @@ function checkLimit() {
     noteLimit(`The recording stopped at the time limit of ${shortTime(limit)}.`);
     recording?.stop();
   } else if (limit > LIMIT_WARNING && limit - recorded <= LIMIT_WARNING) {
+    if ($('limitNote').hidden) $('recordSettings').open = true; // Once, so that the time limit is in view.
     noteLimit('The recording stops in less than a minute. Choose a longer time limit to go on.');
   } else {
     noteLimit(chosenLimit() && !limit ? 'That time has already passed, so this recording has no time limit now.' : '');
@@ -1201,18 +1205,31 @@ if ($('limit').selectedIndex < 0) $('limit').value = '';
 $('limitMinutes').value = validMinutes(settings.limitMinutes);
 $('limitMinutes').addEventListener('change', () => ($('limitMinutes').value = validMinutes($('limitMinutes').value)));
 $('live').checked = settings.live === true;
-const showLiveHint = () => ($('liveHint').hidden = !$('live').checked);
-$('live').addEventListener('change', showLiveHint);
-showLiveHint();
+$('openFile').checked = settings.openFile === true;
+const showOpenFile = () => ($('choose').hidden = $('chooseHere').hidden = !$('openFile').checked);
+$('openFile').addEventListener('change', showOpenFile);
+showOpenFile();
 for (const id of ['limit', 'limitMinutes']) $(id).addEventListener('change', setLimit);
 setLimit();
 
-const SETTINGS = ['speech', 'language', 'mode', 'source', 'limit', 'limitMinutes', 'live', 'writer', 'style', 'detail', 'notes', 'times', 'hideNames', 'own'];
+const SETTINGS = ['speech', 'language', 'mode', 'source', 'limit', 'limitMinutes', 'live', 'openFile', 'writer', 'style', 'detail', 'notes', 'times', 'hideNames', 'own'];
 for (const id of SETTINGS) {
   $(id).addEventListener('change', () =>
     store.saveSettings(Object.fromEntries(SETTINGS.map((name) => [name, $(name).type === 'checkbox' ? $(name).checked : $(name).value]))),
   );
 }
+
+// What the folded card is set to.
+function showRecap() {
+  const minutes = chosenLimit() / 60;
+  $('recordRecap').textContent = [
+    SOURCES[$('source').value]?.short,
+    $('language').value ? LANGUAGES[$('language').value] : 'Automatic language',
+    $('mode').selectedOptions[0].text,
+    minutes ? `Stops after ${minutes} min` : 'No time limit',
+  ].filter(Boolean).join(' · ');
+}
+$('recordSettings').addEventListener('change', showRecap);
 
 // Offers only what this browser can record.
 async function showSources() {
@@ -1227,11 +1244,28 @@ async function showSources() {
   $('source').value = sources.includes(settings.source) ? settings.source : 'mic';
   $('source').addEventListener('change', showHint);
   showHint();
+  showRecap();
 }
 
 $('loadModel').addEventListener('click', loadModel);
-$('modelsOpen').addEventListener('click', () => $('modelsDialog').showModal());
-$('aboutOpen').addEventListener('click', () => $('about').showModal());
+
+// Every tab in the settings window has a data-pane, and shows the section with that name plus "Pane".
+const settingsTabs = document.querySelectorAll('[data-pane]');
+function showPane(name) {
+  settingsTabs.forEach((tab) => {
+    const chosen = tab.dataset.pane === name;
+    tab.setAttribute('aria-pressed', String(chosen));
+    $(`${tab.dataset.pane}Pane`).hidden = !chosen;
+  });
+  $('panes').scrollTop = 0;
+}
+settingsTabs.forEach((tab) => tab.addEventListener('click', () => showPane(tab.dataset.pane)));
+function openSettings(pane) {
+  showPane(pane);
+  $('settingsDialog').showModal();
+}
+$('settingsOpen').addEventListener('click', () => openSettings('general'));
+$('modelsOpen').addEventListener('click', () => openSettings('models'));
 
 window.addEventListener('beforeunload', (event) => {
   if (recording || busy) event.preventDefault();
@@ -1243,6 +1277,7 @@ if (DEV) {
   $('historyHint').textContent = 'Dev version: transcripts are kept until you close this tab, without their audio.';
 }
 navigator.serviceWorker?.register('./sw.js').catch(() => {});
+showRecap();
 showSources();
 showHistory();
 refreshControls();
