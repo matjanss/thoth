@@ -43,6 +43,8 @@ let earlier = []; // The segments before each correction, for undoing
 let cues = [];
 let activeCue = -1;
 let audio; // Samples of the loaded audio
+let listeningTo; // The speaker whose Listen button started the player
+let playerInView = true;
 let bars = [];
 let recording;
 let recorded = 0; // Seconds of the running recording
@@ -480,10 +482,40 @@ function saveCorrection() {
   showHistory();
 }
 
-function playFrom(seconds) {
+function playFrom(seconds, speaker) {
+  listeningTo = speaker;
   player.currentTime = seconds;
   player.play();
+  showPlaying();
 }
+
+// Offers to stop the player wherever the user is on the page.
+function showPlaying() {
+  const playing = !player.paused;
+  if (!playing) listeningTo = undefined;
+  document.querySelectorAll('#names .listen').forEach((button) => {
+    button.textContent = playing && button.dataset.speaker === String(listeningTo) ? 'Stop' : 'Listen';
+  });
+  $('whoStop').hidden = !playing;
+  $('nowPlaying').hidden = !playing || playerInView;
+  showPlayingText();
+}
+
+function showPlayingText() {
+  if ($('nowPlaying').hidden) return;
+  const time = player.currentTime;
+  const segment = current?.segments.findLast((s) => s.start <= time && time < s.end);
+  $('nowPlayingText').textContent = ['Playing', shortTime(time), nameOf(segment?.speaker)].filter(Boolean).join(' · ');
+}
+
+for (const type of ['play', 'pause', 'emptied']) player.addEventListener(type, showPlaying);
+player.addEventListener('timeupdate', showPlayingText);
+for (const id of ['nowPlayingStop', 'whoStop']) $(id).addEventListener('click', () => player.pause());
+// The margin is the strip at the bottom that the Stop bar covers.
+new IntersectionObserver(([entry]) => {
+  playerInView = entry.isIntersecting;
+  showPlaying();
+}, { rootMargin: '0px 0px -80px', threshold: 0.9 }).observe(player);
 
 function showNames() {
   const segments = current?.segments ?? [];
@@ -497,14 +529,20 @@ function showNames() {
       input.addEventListener('change', () => rename(speaker, input));
       label.append(input);
       const listen = element('button', 'Listen', { type: 'button', className: 'listen', title: 'Play the longest turn of this speaker' });
+      listen.dataset.speaker = speaker;
       listen.onclick = () => {
+        if (!player.paused && listeningTo === speaker) {
+          player.pause();
+          return;
+        }
         const turns = current.segments.filter((s) => s.speaker === speaker);
-        playFrom(turns.reduce((a, b) => (b.end - b.start > a.end - a.start ? b : a)).start);
+        playFrom(turns.reduce((a, b) => (b.end - b.start > a.end - a.start ? b : a)).start, speaker);
       };
       row.append(label, listen);
       return row;
     }),
   );
+  showPlaying();
 }
 
 function rename(speaker, input) {

@@ -10,7 +10,7 @@ It needs a browser with WebGPU: Edge or Chrome, or Firefox or Safari on a Mac.
 - Optional live transcript: the text appears during the recording, some seconds behind, and speakers are labelled after it stops
 - 14 languages, detected per part of up to 35 seconds, clean or verbatim
 - Up to 8 speakers told apart by voice and numbered in order of appearance
-- Name the speakers and correct who said what, per paragraph or for selected words
+- Name the speakers and correct who said what, per paragraph or for selected words. While a clip plays, a Stop button stays in view
 - Text appears while it is written, with a player, a waveform and timed subtitles
 - Export as Markdown, text, SRT or VTT
 - Optional summary by a language model: pick the style, detail, language and your own instructions. Thoth makes one file to upload to your own Mistral, or copies the text and opens Claude or ChatGPT for you to paste it. It holds no account or API key
