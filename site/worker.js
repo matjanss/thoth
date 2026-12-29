@@ -7,7 +7,8 @@ import {
   Tensor,
   TextStreamer,
 } from './lib/transformers-4.4.0/transformers.min.js';
-import { diarize, speakerFinder } from './diarize.js';
+import { diarize, isQuiet, speakerFinder } from './diarize.js';
+import { dropEcho, planParts, splitPauses } from './calls.js';
 import { splitTurns } from './format.js';
 
 const SPEECH_MODEL = 'onnx-community/cohere-transcribe-2.0-nano-ONNX';
@@ -83,63 +84,94 @@ async function runSpeakerModel(model, { features, frames, cached, cachedBlocks, 
   return { logits: output.logits.data, embeddings: output.chunk_embeds.data, silence: output.silence_embeds.data };
 }
 
-// Returns a function that adds speakers to words. Without a working speaker model the transcript goes on unlabelled.
-async function findSpeakers(model, audio) {
+// Returns who is heard when. Without a working speaker model this is undefined, and the transcript goes on without it.
+async function findSpeakers(model, audio, progress) {
   try {
     if (!model) throw new Error('the speaker model did not load');
-    const activity = await diarize(audio, (input) => runSpeakerModel(model, input), (done) => {
-      postMessage({ type: 'speakers', done });
+    return await diarize(audio, (input) => runSpeakerModel(model, input), (done) => {
+      postMessage({ type: 'speakers', done: progress(done) });
       return !stopping.interrupted;
     });
-    if (activity) return speakerFinder(activity);
   } catch (error) {
     postMessage({ type: 'unlabelled', text: error?.message ?? String(error) });
   }
-  return (words) => words;
+  return undefined;
 }
 
-async function transcribe({ audio, language, mode }) {
+// Numbers the speakers of both sides of a call in one row. Without a speaker model, each side is one speaker.
+function speakersPerSide() {
+  const numbers = new Map();
+  return (track, addSpeakers) => (words) =>
+    (addSpeakers?.(words) ?? words).map((word) => {
+      const key = `${track} ${word.speaker ?? 0}`;
+      if (!numbers.has(key)) numbers.set(key, numbers.size);
+      return { ...word, speaker: numbers.get(key) };
+    });
+}
+
+// `tracks` is { all } for a single recording, or { mic, call } for the two sides of a call.
+async function transcribe({ tracks, language, mode }) {
   const { transcriber, speakerModel } = await ensureLoaded();
   const { processor, model, tokenizer } = transcriber;
-  const addSpeakers = await findSpeakers(speakerModel, audio);
   const { sampling_rate, hop_length } = processor.feature_extractor.config;
-  const chunks = processor.feature_extractor.split_audio(audio);
-  let offset = 0;
-  for (const [index, chunk] of chunks.entries()) {
-    if (stopping.interrupted) break;
-    postMessage({ type: 'part', index, count: chunks.length });
-    const duration = chunk.length / sampling_rate;
-    if (chunk.length >= hop_length) {
-      const inputs = await processor(chunk, { language: language || null, transcript_mode: mode });
-      // The prompt ends with the language. Without it, the model writes the language it hears first.
-      const promptLength = inputs.decoder_input_ids.dims[1];
-      if (!language) inputs.decoder_input_ids = inputs.decoder_input_ids.slice(null, [0, -1]);
-      const { sequences, past_key_values, alignment_logits } = await model.generate({
-        ...inputs,
-        max_new_tokens: 448,
-        return_dict_in_generate: true,
-        return_alignment_logits: true,
-        stopping_criteria: stopping,
-        streamer: new TextStreamer(tokenizer, {
-          skip_prompt: true,
-          skip_special_tokens: true,
-          callback_function: (text) => postMessage({ type: 'partial', text }),
-        }),
-      });
-      await past_key_values?.dispose();
-      const ids = sequences[0].tolist();
-      const text = processor.decode(ids, { skip_special_tokens: true }).trim();
-      if (text) {
-        const languageToken = processor.decode([ids[promptLength - 1]], { skip_special_tokens: false });
-        const detected = languageToken.match(/^<\|([a-z]{2})\|>$/)?.[1] ?? null;
-        const words = processor
-          .align_word_timestamps(text, alignment_logits, detected)
-          .chunks.map((w) => ({ text: w.text, start: offset + w.timestamp[0], end: offset + w.timestamp[1] }));
-        const part = { start: offset, end: offset + duration, text, words: addSpeakers(words), language: detected };
-        for (const turn of splitTurns(part)) postMessage({ type: 'segment', ...turn });
-      }
+  const isCall = Boolean(tracks.call);
+  const names = Object.keys(tracks);
+  const label = speakersPerSide();
+  const addSpeakers = {};
+  const callWords = [];
+  let parts = [];
+  for (const [i, track] of names.entries()) {
+    const audio = tracks[track];
+    const activity = await findSpeakers(speakerModel, audio, (done) => (i + done) / names.length);
+    const finder = activity && speakerFinder(activity);
+    addSpeakers[track] = isCall ? label(track, finder) : (finder ?? ((words) => words));
+    let start = 0;
+    for (const chunk of processor.feature_extractor.split_audio(audio)) {
+      const end = start + chunk.length / sampling_rate;
+      // One side of a call is often silent for long, and the model can make up words in silence.
+      const skip = chunk.length < hop_length || (isCall && isQuiet(activity, chunk, start, end));
+      if (!skip) parts.push({ track, chunk, start, end });
+      start = end;
     }
-    offset += duration;
+  }
+  if (isCall) parts = planParts(parts);
+
+  for (const [index, { track, chunk, start, end }] of parts.entries()) {
+    if (stopping.interrupted) break;
+    postMessage({ type: 'part', index, count: parts.length });
+    const inputs = await processor(chunk, { language: language || null, transcript_mode: mode });
+    // The prompt ends with the language. Without it, the model writes the language it hears first.
+    const promptLength = inputs.decoder_input_ids.dims[1];
+    if (!language) inputs.decoder_input_ids = inputs.decoder_input_ids.slice(null, [0, -1]);
+    const { sequences, past_key_values, alignment_logits } = await model.generate({
+      ...inputs,
+      max_new_tokens: 448,
+      return_dict_in_generate: true,
+      return_alignment_logits: true,
+      stopping_criteria: stopping,
+      streamer: new TextStreamer(tokenizer, {
+        skip_prompt: true,
+        skip_special_tokens: true,
+        callback_function: (text) => postMessage({ type: 'partial', text }),
+      }),
+    });
+    await past_key_values?.dispose();
+    const ids = sequences[0].tolist();
+    const text = processor.decode(ids, { skip_special_tokens: true }).trim();
+    if (!text) continue;
+    const languageToken = processor.decode([ids[promptLength - 1]], { skip_special_tokens: false });
+    const detected = languageToken.match(/^<\|([a-z]{2})\|>$/)?.[1] ?? null;
+    let words = processor
+      .align_word_timestamps(text, alignment_logits, detected)
+      .chunks.map((w) => ({ text: w.text, start: start + w.timestamp[0], end: start + w.timestamp[1] }));
+    const hadWords = words.length > 0;
+    if (track === 'call') callWords.push(...words);
+    if (track === 'mic') words = dropEcho(words, callWords);
+    const part = { start, end, text, words: addSpeakers[track](words), language: detected };
+    if (isCall) part.track = track;
+    for (const piece of isCall && hadWords ? splitPauses(part) : [part]) {
+      for (const turn of splitTurns(piece)) postMessage({ type: 'segment', ...turn });
+    }
   }
   postMessage({ type: 'done', stopped: stopping.interrupted });
 }

@@ -24,7 +24,7 @@ export const joinWords = (text, next) => text + (NO_SPACES.test(text) ? '' : ' '
 
 // Splits a part of the transcript where the speaker changes.
 export function splitTurns(part) {
-  const { words, language } = part;
+  const { words, language, track } = part;
   if (!words.length) return [part];
   const turns = [];
   for (const word of words) {
@@ -34,7 +34,7 @@ export function splitTurns(part) {
       turn.end = word.end;
       turn.words.push(word);
     } else {
-      turns.push({ start: word.start, end: word.end, text: word.text, words: [word], language, speaker: word.speaker });
+      turns.push({ start: word.start, end: word.end, text: word.text, words: [word], language, speaker: word.speaker, ...(track && { track }) });
     }
   }
   if (turns.length === 1) return [{ ...part, speaker: turns[0].speaker }];
@@ -68,7 +68,7 @@ export function buildCues(segments) {
       }
     }
   }
-  return cues;
+  return cues.sort((a, b) => a.start - b.start); // In a call, turns can overlap.
 }
 
 // The last subtitle that has started, or -1.

@@ -52,30 +52,118 @@ export function peaks(samples, count) {
   return result.map((p) => p / top);
 }
 
-export async function startRecording(onLevel) {
-  const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+// Which kinds of recording this browser offers. It is asked by letting it read options that it may not know;
+// without sound or picture the request itself always fails, so nothing is shown to the user.
+export async function recordingSources() {
+  const known = new Set();
+  const options = { audio: false, video: false };
+  for (const name of ['systemAudio', 'windowAudio']) {
+    Object.defineProperty(options, name, { get: () => void known.add(name) });
+  }
+  try {
+    await navigator.mediaDevices.getDisplayMedia(options);
+  } catch {
+    // Expected, see above.
+  }
+  // Browsers that share sound know these options. Firefox and Safari share only the picture.
+  return known.size ? ['mic', 'tab', 'system'] : ['mic'];
+}
+
+const stopTracks = (stream) => stream?.getTracks().forEach((track) => track.stop());
+
+async function shareSound(source) {
+  const controller = globalThis.CaptureController && new CaptureController();
+  const tab = source === 'tab';
+  let stream;
+  try {
+    const request = navigator.mediaDevices.getDisplayMedia({
+      ...(controller && { controller }),
+      video: { displaySurface: tab ? 'browser' : 'monitor' }, // Browsers don't share sound without a picture.
+      audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
+      selfBrowserSurface: 'exclude',
+      surfaceSwitching: 'exclude',
+      systemAudio: tab ? 'exclude' : 'include',
+      windowAudio: tab ? 'exclude' : 'system',
+      ...(tab && { monitorTypeSurfaces: 'exclude' }),
+    });
+    // Stays on this page, where the browser may still ask for the microphone.
+    try {
+      controller?.setFocusBehavior('no-focus-change');
+    } catch {
+      // An older browser: it shows the shared tab instead.
+    }
+    stream = await request;
+  } catch (error) {
+    if (error.name !== 'NotAllowedError') throw error;
+    throw new Error('Nothing was shared. If the browser did not let you choose, your organisation may have blocked sharing.');
+  }
+  stream.getVideoTracks().forEach((track) => track.stop()); // The picture is never used.
+  if (!stream.getAudioTracks().length) {
+    throw new Error('The call was shared without its sound. Try again, and switch on sharing the audio where you choose what to share.');
+  }
+  return stream;
+}
+
+// Records the microphone, and with source "tab" or "system" also the sound of a call, as a separate recording.
+// `finished` resolves to { mic, call }.
+export async function startRecording(source, { onLevel, onMicLost }) {
+  // The call first, because browsers allow this only right after a click.
+  const call = source === 'mic' ? undefined : await shareSound(source);
+  let mic;
+  try {
+    // "all" also removes the sound of other programs from the microphone. Browsers that don't know it take it as "yes".
+    mic = await navigator.mediaDevices.getUserMedia({ audio: call ? { echoCancellation: { ideal: 'all' } } : true });
+  } catch (error) {
+    stopTracks(call);
+    throw new Error(`The microphone could not be used: ${error.message}`);
+  }
   const context = new AudioContext();
-  const analyser = context.createAnalyser();
-  context.createMediaStreamSource(stream).connect(analyser);
-  const samples = new Float32Array(analyser.fftSize);
+  const side = (stream) => {
+    const input = context.createMediaStreamSource(stream);
+    const analyser = context.createAnalyser();
+    input.connect(analyser);
+    let recorded = stream;
+    if (call) {
+      // A silent call may send nothing at all. Going through the same clock keeps both recordings equally long.
+      const output = context.createMediaStreamDestination();
+      output.channelCount = 1;
+      input.connect(output);
+      recorded = output.stream;
+    }
+    const parts = [];
+    const recorder = new MediaRecorder(recorded);
+    recorder.ondataavailable = (event) => parts.push(event.data);
+    const finished = new Promise((resolve) => {
+      recorder.onstop = () => resolve(new Blob(parts, { type: recorder.mimeType }));
+    });
+    const samples = new Float32Array(analyser.fftSize);
+    const level = () => {
+      analyser.getFloatTimeDomainData(samples);
+      return samples.reduce((m, s) => Math.max(m, Math.abs(s)), 0);
+    };
+    return { recorder, finished, level };
+  };
+  const sides = { mic: side(mic), ...(call && { call: side(call) }) };
+  const stop = () => Object.values(sides).forEach(({ recorder }) => recorder.state !== 'inactive' && recorder.stop());
+
   const started = performance.now();
   const timer = setInterval(() => {
-    analyser.getFloatTimeDomainData(samples);
-    onLevel(samples.reduce((m, s) => Math.max(m, Math.abs(s)), 0), (performance.now() - started) / 1000);
+    onLevel({ mic: sides.mic.level(), call: sides.call?.level() }, (performance.now() - started) / 1000);
   }, 100);
-
-  const parts = [];
-  const recorder = new MediaRecorder(stream);
-  recorder.ondataavailable = (event) => parts.push(event.data);
   // Also resolves if the microphone is unplugged, so that recording is not lost.
-  const finished = new Promise((resolve) => {
-    recorder.onstop = () => {
-      clearInterval(timer);
-      stream.getTracks().forEach((track) => track.stop());
-      context.close();
-      resolve(new Blob(parts, { type: recorder.mimeType }));
-    };
+  const finished = Promise.all([sides.mic.finished, sides.call?.finished]).then(([micBlob, callBlob]) => {
+    clearInterval(timer);
+    stopTracks(mic);
+    stopTracks(call);
+    context.close();
+    return { mic: micBlob, call: callBlob };
   });
-  recorder.start(1000);
-  return { stop: () => recorder.state !== 'inactive' && recorder.stop(), finished };
+  for (const { recorder } of Object.values(sides)) recorder.start(1000);
+  if (call) {
+    const [track] = call.getAudioTracks();
+    track.addEventListener('ended', stop); // Sharing was stopped or the meeting's tab was closed.
+    if (track.readyState === 'ended') stop();
+    mic.getAudioTracks()[0].addEventListener('ended', onMicLost);
+  }
+  return { stop, finished };
 }

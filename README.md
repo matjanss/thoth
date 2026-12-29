@@ -5,6 +5,7 @@ Meeting transcripts made in the browser. Audio is processed on the computer and 
 It needs a browser with WebGPU: Edge or Chrome, or Firefox or Safari on a Mac.
 
 - Record from the microphone, or open an audio or video file
+- Record a call in Edge or Chrome: the microphone plus a browser tab or all computer sound, as separate tracks. Firefox and Safari can't share sound
 - 14 languages, detected per part of up to 35 seconds, clean or verbatim
 - Up to 8 speakers told apart by voice and numbered in order of appearance
 - Name the speakers and correct who said what, per paragraph or for selected words
@@ -13,8 +14,6 @@ It needs a browser with WebGPU: Edge or Chrome, or Firefox or Safari on a Mac.
 - The last 20 transcripts are kept in the browser, without audio
 - Asks before it contacts any other site: Hugging Face, for the models and the sample. The page serves its own libraries
 - Works offline after the first use
-
-Not built yet: call audio capture.
 
 ## Run locally
 

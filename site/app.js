@@ -1,4 +1,5 @@
-import { decode, peaks, SAMPLE_RATE, startRecording, toWav } from './audio.js';
+import { decode, peaks, recordingSources, SAMPLE_RATE, startRecording, toWav } from './audio.js';
+import { joinTurns, mix, placeOf } from './calls.js';
 import {
   buildCues, countWords, cueIndexAt, listSpeakers, shortTime, speakerName, timestamp, toMarkdown, toSrt, toText, toVtt,
 } from './format.js';
@@ -10,6 +11,19 @@ const LANGUAGES = {
   de: 'German', el: 'Greek', it: 'Italian', ja: 'Japanese', ko: 'Korean', pl: 'Polish', pt: 'Portuguese',
   es: 'Spanish', vi: 'Vietnamese',
 };
+const SOURCES = {
+  mic: { name: 'Microphone' },
+  tab: {
+    name: 'Microphone and a browser tab',
+    hint: 'For Teams or Webex in this browser. After you press Record, pick the meeting’s tab and make sure that sharing its audio is on.',
+  },
+  system: {
+    name: 'Microphone and all computer sound',
+    hint: 'For the Teams or Webex app. After you press Record, pick your entire screen and switch on sharing the system audio. Other sounds on this computer are recorded too.',
+  },
+};
+const CALL_ADVICE = ' Only the sound is recorded, not the picture. Tell the others that you record, and use headphones if you can.';
+const QUIET_CALL = 10; // Seconds without sound from the call before Thoth says so
 const SAMPLE = 'https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano/resolve/main/tests/audio/en_us-1671__row_000110.wav';
 const BAR = 4; // Pixels per waveform bar, gap included.
 
@@ -44,7 +58,7 @@ function refreshControls() {
   const locked = busy || starting || !supported;
   const hasText = !busy && Boolean(current?.segments.length);
   $('record').disabled = locked;
-  for (const id of ['choose', 'sample', 'again', 'language', 'mode']) $(id).disabled = locked || Boolean(recording);
+  for (const id of ['choose', 'sample', 'again', 'language', 'mode', 'source']) $(id).disabled = locked || Boolean(recording);
   $('copy').disabled = $('clear').disabled = !hasText;
   document.querySelectorAll('[data-export]').forEach((button) => (button.disabled = !hasText));
   document.querySelectorAll('#history button, #clearHistory').forEach((button) => (button.disabled = busy));
@@ -154,7 +168,8 @@ const handlers = {
     $('workProgress').value = done;
   },
   unlabelled({ text }) {
-    showError(`The speakers could not be labelled: ${text}. The transcript continues without them.`);
+    const rest = audio.tracks.call ? 'Only your side and the call are told apart.' : 'The transcript continues without them.';
+    showError(`The speakers could not be labelled: ${text}. ${rest}`);
   },
   part({ index, count }) {
     const now = performance.now();
@@ -177,20 +192,29 @@ const handlers = {
     partial.textContent += text;
     scrollToEnd();
   },
-  segment({ start, end, text, words, language, speaker }) {
+  segment({ type, ...segment }) {
     partial?.remove();
     partial = undefined;
-    const segment = { start, end, text, words, language, speaker };
-    current.segments.push(segment);
-    $('transcript').append(paragraph(segment));
+    // The two sides of a call don't arrive in the order in which they spoke.
+    const place = placeOf(segment, current.segments);
+    current.segments.splice(place, 0, segment);
+    $('transcript').insertBefore(paragraph(segment), $('transcript').children[place] ?? null);
     scrollToEnd();
     showCues();
     saveCurrent(); // After every part, so a crash loses at most one.
   },
   done({ stopped }) {
     if (!stopped) current.elapsed = (performance.now() - job.started) / 1000;
+    if (audio.tracks.call) {
+      current.segments = joinTurns(current.segments);
+      $('transcript').replaceChildren(...current.segments.map(paragraph));
+      showCues();
+    }
     if (current.segments.length) saveCurrent();
-    finish(stopped ? 'Stopped.' : current.segments.length ? '' : 'No speech was found.');
+    // One side without speech can mean that the wrong microphone or tab was recorded.
+    const silent = audio.tracks.call && ['mic', 'call'].find((side) => !current.segments.some((s) => s.track === side));
+    const note = silent && `No speech was found ${silent === 'mic' ? 'from the microphone' : 'in the call'}.`;
+    finish(stopped ? 'Stopped.' : current.segments.length ? note : 'No speech was found.');
   },
   // Part of the stored models is gone, for example because the browser made room. Starting again asks the user.
   missing() {
@@ -296,7 +320,7 @@ async function transcribe(names = {}) {
   $('workProgress').value = 0;
   refreshControls();
   updateWakeLock();
-  getWorker().postMessage({ type: 'transcribe', audio: audio.samples, language: $('language').value, mode: $('mode').value });
+  getWorker().postMessage({ type: 'transcribe', tracks: audio.tracks, language: $('language').value, mode: $('mode').value });
 }
 
 function finish(note) {
@@ -343,7 +367,9 @@ function showNames() {
   $('names').replaceChildren(
     ...speakersIn(segments).map((speaker) => {
       const row = element('div', '', { className: 'row' });
-      const label = element('label', speakerName(speaker));
+      const sides = new Set(segments.filter((s) => s.speaker === speaker).map((s) => s.track));
+      const side = sides.size === 1 && { mic: ' (microphone)', call: ' (call)' }[[...sides][0]];
+      const label = element('label', speakerName(speaker) + (side || ''));
       const input = element('input', '', { value: current.names?.[speaker] ?? '', maxLength: 60, placeholder: 'Name', autocomplete: 'off' });
       input.addEventListener('change', () => rename(speaker, input));
       label.append(input);
@@ -438,21 +464,28 @@ $('assign').addEventListener('click', () => {
 
 // Audio
 
-async function openAudio(blob, name) {
+// `call` is the other side of a recorded call.
+async function openAudio(blob, name, call) {
   showError();
   busy = true;
   refreshControls();
   $('workText').textContent = 'Reading the audio…';
   $('workProgress').removeAttribute('value');
   let samples;
+  let tracks;
   try {
     samples = await decode(blob);
+    tracks = { all: samples };
+    if (call) {
+      tracks = { mic: samples, call: await decode(call) };
+      samples = mix(tracks.mic, tracks.call);
+    }
   } catch {
     finish();
     showError(`This browser could not read the audio in “${name}”.`);
     return;
   }
-  audio = { samples, name };
+  audio = { samples, name, tracks };
   URL.revokeObjectURL(player.src);
   player.src = URL.createObjectURL(toWav(samples));
   player.playbackRate = player.defaultPlaybackRate = Number($('speed').value);
@@ -549,14 +582,29 @@ $('record').addEventListener('click', async () => {
     return;
   }
   try {
-    recording = await startRecording((level, seconds) => {
-      bars.push(Math.min(1, level * 1.5));
+    const source = $('source').value;
+    let callHeard = source === 'mic';
+    const note = (text = '') => {
+      $('recordNote').textContent = text;
+      $('recordNote').hidden = !text;
+    };
+    note();
+    const onMicLost = () => showError('The microphone stopped. The call is still being recorded.');
+    const onLevel = (levels, seconds) => {
+      if (!callHeard && levels.call > 0.005) {
+        callHeard = true;
+        note();
+      } else if (!callHeard && seconds > QUIET_CALL && $('recordNote').hidden) {
+        note('No sound from the call yet. If people are talking, stop and check what you share.');
+      }
+      bars.push(Math.min(1, Math.max(levels.mic, levels.call ?? 0) * 1.5));
       bars = bars.slice(-Math.floor($('waveform').clientWidth / BAR));
       $('recordTime').textContent = shortTime(seconds);
       drawWaveform();
-    });
+    };
+    recording = await startRecording(source, { onLevel, onMicLost });
   } catch (error) {
-    showError(`The microphone could not be used: ${error.message}`);
+    showError(error.message);
     return;
   } finally {
     starting = false;
@@ -568,11 +616,11 @@ $('record').addEventListener('click', async () => {
   $('waveform').hidden = $('recordTime').hidden = false;
   updateWakeLock();
 
-  const blob = await recording.finished;
+  const { mic, call } = await recording.finished;
   recording = undefined;
   $('record').textContent = 'Record';
-  $('recordTime').hidden = true;
-  openAudio(blob, `Recording ${new Date().toLocaleString()}`);
+  $('recordTime').hidden = $('recordNote').hidden = true;
+  openAudio(mic, `${call ? 'Call' : 'Recording'} ${new Date().toLocaleString()}`, call);
 });
 
 // Subtitles
@@ -720,10 +768,25 @@ const settings = store.loadSettings();
 $('language').value = settings.language in LANGUAGES ? settings.language : '';
 $('mode').value = settings.mode === 'verbatim' ? 'verbatim' : 'clean';
 $('notes').value = ['nl', 'en'].includes(settings.notes) ? settings.notes : '';
-for (const id of ['language', 'mode', 'notes']) {
+for (const id of ['language', 'mode', 'notes', 'source']) {
   $(id).addEventListener('change', () =>
-    store.saveSettings({ language: $('language').value, mode: $('mode').value, notes: $('notes').value }),
+    store.saveSettings({ language: $('language').value, mode: $('mode').value, notes: $('notes').value, source: $('source').value }),
   );
+}
+
+// Offers only what this browser can record.
+async function showSources() {
+  const sources = await recordingSources();
+  const showHint = () => {
+    const { value } = $('source');
+    if (value !== 'mic') $('sourceHint').textContent = SOURCES[value].hint + CALL_ADVICE;
+    else if (sources.length === 1) $('sourceHint').textContent = 'This browser can record only the microphone. Edge and Chrome can also record the sound of a call.';
+    $('sourceHint').hidden = value === 'mic' && sources.length > 1;
+  };
+  $('source').replaceChildren(...sources.map((source) => new Option(SOURCES[source].name, source)));
+  $('source').value = sources.includes(settings.source) ? settings.source : 'mic';
+  $('source').addEventListener('change', showHint);
+  showHint();
 }
 
 $('loadModel').addEventListener('click', loadModel);
@@ -738,6 +801,7 @@ window.addEventListener('beforeunload', (event) => {
 });
 
 navigator.serviceWorker?.register('./sw.js').catch(() => {});
+showSources();
 showHistory();
 refreshControls();
 checkModel();

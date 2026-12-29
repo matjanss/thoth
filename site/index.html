@@ -47,6 +47,8 @@
           </select>
         </label>
       </div>
+      <label>Record <select id="source"></select></label>
+      <p id="sourceHint" class="muted"></p>
       <div class="row">
         <button id="record" type="button" class="primary">Record</button>
         <button id="choose" type="button">Choose a file</button>
@@ -54,6 +56,7 @@
         <input id="file" type="file" accept="audio/*,video/*" hidden>
         <span id="recordTime" class="time" hidden>00:00</span>
       </div>
+      <p id="recordNote" role="status" hidden></p>
       <p class="muted">You can also drop an audio or video file here.</p>
 
       <canvas id="waveform" height="72" hidden></canvas>
@@ -163,6 +166,11 @@
         speakers apart by their voices and numbers them in order of appearance. It doesn't know who they are, keeps no
         voice profiles, and can mix people up, mostly when they talk at once or sit far from the microphone.
         The names you give them are kept with the transcript in this browser and are part of the files you download.
+      </p>
+      <p>
+        With a call, your microphone and the call's sound are recorded and transcribed separately, so Thoth knows which side
+        said what, also when people talk at once. Browsers only share sound together with a picture. Thoth stops the picture
+        at once and doesn't keep any of it.
       </p>
       <p>
         Cohere Transcribe understands 14 languages. With “Detect automatically” the language is detected again for every part
