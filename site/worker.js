@@ -1,15 +1,22 @@
+import { allowDownloads, NoPermission } from './net.js'; // First, so that nothing below can use the network without it.
 import {
+  env,
   InterruptableStoppingCriteria,
   pipeline,
   PreTrainedModel,
   Tensor,
   TextStreamer,
-} from 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.4.0';
+} from './lib/transformers-4.4.0/transformers.min.js';
 import { diarize, speakerFinder } from './diarize.js';
 import { splitTurns } from './format.js';
 
 const SPEECH_MODEL = 'onnx-community/cohere-transcribe-2.0-nano-ONNX';
 const SPEAKER_MODEL = 'onnx-community/Nemotron-3-Diarization-ONNX';
+// Without these paths Transformers.js gets the runtime from jsDelivr. The service worker stores it, so no second copy.
+const RUNTIME = new URL('./lib/onnxruntime-web-1.31.1/ort-wasm-simd-threaded.asyncify', import.meta.url).href;
+env.backends.onnx.wasm.wasmPaths = { mjs: `${RUNTIME}.mjs`, wasm: `${RUNTIME}.wasm` };
+env.useWasmCache = false;
+
 const stopping = new InterruptableStoppingCriteria();
 let loading;
 
@@ -53,11 +60,17 @@ async function load() {
   return result;
 }
 
-function ensureLoaded() {
-  loading ??= load().catch((error) => {
-    loading = undefined;
-    throw error;
-  });
+// With `download`, the user has allowed getting the models from Hugging Face, for this load only.
+function ensureLoaded(download = false) {
+  if (!loading) {
+    allowDownloads(download);
+    loading = load()
+      .catch((error) => {
+        loading = undefined;
+        throw error;
+      })
+      .finally(() => allowDownloads(false));
+  }
   return loading;
 }
 
@@ -138,9 +151,10 @@ self.onmessage = async ({ data }) => {
   }
   stopping.reset();
   try {
-    if (data.type === 'load') await ensureLoaded();
+    if (data.type === 'load') await ensureLoaded(data.download);
     if (data.type === 'transcribe') await transcribe(data);
   } catch (error) {
-    postMessage({ type: 'error', text: error?.message ?? String(error) });
+    if (error instanceof NoPermission) postMessage({ type: 'missing' });
+    else postMessage({ type: 'error', text: error?.message ?? String(error) });
   }
 };

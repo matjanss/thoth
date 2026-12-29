@@ -1,8 +1,8 @@
 // Lets the page open without a connection. Transformers.js stores the model itself.
 // Publishing replaces "dev" with the commit, so every release stores a complete set of its own files.
 const APP = 'thoth-app-dev';
-const LIBRARIES = 'thoth-libraries';
-const FILES = ['./', 'style.css', 'app.js', 'audio.js', 'format.js', 'speakers.js', 'store.js', 'worker.js', 'diarize.js', 'icon.svg', 'manifest.webmanifest'];
+const LIBRARIES = 'thoth-lib';
+const FILES = ['./', 'style.css', 'app.js', 'audio.js', 'format.js', 'speakers.js', 'store.js', 'worker.js', 'net.js', 'diarize.js', 'icon.svg', 'manifest.webmanifest'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -13,7 +13,7 @@ self.addEventListener('install', (event) => {
 
 async function activate() {
   for (const name of await caches.keys()) {
-    if (name.startsWith('thoth-app-') && name !== APP) await caches.delete(name);
+    if (name.startsWith('thoth-') && name !== APP && name !== LIBRARIES) await caches.delete(name);
   }
   await self.clients.claim();
 }
@@ -31,14 +31,14 @@ async function fromNetwork(request, store) {
 self.addEventListener('fetch', (event) => {
   const { request } = event;
   const url = new URL(request.url);
-  if (request.method !== 'GET') return;
-  if (url.origin === location.origin) {
+  if (request.method !== 'GET' || url.origin !== location.origin) return;
+  if (url.pathname.includes('/lib/')) {
+    // These addresses contain a version, so a stored copy never goes stale.
+    event.respondWith(caches.match(request).then((hit) => hit ?? fromNetwork(request, LIBRARIES)));
+  } else {
     // Network first, so that a new version shows up on the next visit.
     event.respondWith(
       fromNetwork(request, APP).catch(async () => (await caches.match(request, { ignoreSearch: true })) ?? Response.error()),
     );
-  } else if (url.hostname === 'cdn.jsdelivr.net') {
-    // These addresses contain a version, so a stored copy never goes stale.
-    event.respondWith(caches.match(request).then((hit) => hit ?? fromNetwork(request, LIBRARIES)));
   }
 });
