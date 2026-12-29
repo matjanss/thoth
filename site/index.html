@@ -50,6 +50,18 @@
       <label>Record <select id="source"></select></label>
       <p id="sourceHint" class="muted"></p>
       <div class="row">
+        <label>Time limit
+          <select id="limit">
+            <option value="">None</option>
+            <option value="30">30 minutes</option>
+            <option value="60">60 minutes</option>
+            <option value="90">90 minutes</option>
+            <option value="custom">Custom</option>
+          </select>
+        </label>
+        <label id="limitCustom" hidden><input id="limitMinutes" type="number" min="1" max="600" step="1" aria-label="Time limit in minutes"> minutes</label>
+      </div>
+      <div class="row">
         <button id="record" type="button" class="primary">Record</button>
         <button id="choose" type="button">Choose a file</button>
         <button id="sample" type="button">Try a sample</button>
@@ -57,6 +69,7 @@
         <span id="recordTime" class="time" hidden>00:00</span>
       </div>
       <p id="recordNote" role="status" hidden></p>
+      <p id="limitNote" role="status" hidden></p>
       <p class="muted">You can also drop an audio or video file here.</p>
 
       <canvas id="waveform" height="72" hidden></canvas>

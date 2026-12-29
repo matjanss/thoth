@@ -147,9 +147,10 @@ export async function startRecording(source, { onLevel, onMicLost }) {
   const stop = () => Object.values(sides).forEach(({ recorder }) => recorder.state !== 'inactive' && recorder.stop());
 
   const started = performance.now();
-  const timer = setInterval(() => {
-    onLevel({ mic: sides.mic.level(), call: sides.call?.level() }, (performance.now() - started) / 1000);
-  }, 100);
+  const tick = () => onLevel({ mic: sides.mic.level(), call: sides.call?.level() }, (performance.now() - started) / 1000);
+  const timer = setInterval(tick, 100);
+  // Browsers slow down the timers of a tab in the background, but not the recorder. The time limit needs to be on time.
+  for (const { recorder } of Object.values(sides)) recorder.addEventListener('dataavailable', tick);
   // Also resolves if the microphone is unplugged, so that recording is not lost.
   const finished = Promise.all([sides.mic.finished, sides.call?.finished]).then(([micBlob, callBlob]) => {
     clearInterval(timer);

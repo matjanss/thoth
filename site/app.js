@@ -24,6 +24,8 @@ const SOURCES = {
   },
 };
 const CALL_ADVICE = ' Only the sound is recorded, not the picture. Tell the others that you record, and use headphones if you can.';
+const LIMIT_WARNING = 60; // Seconds before the time limit that Thoth warns
+const MAX_LIMIT = 600; // Minutes
 const QUIET_CALL = 10; // Seconds without sound from the call before Thoth says so
 const SAMPLE = 'https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano/resolve/main/tests/audio/en_us-1671__row_000110.wav';
 const BAR = 4; // Pixels per waveform bar, gap included.
@@ -40,6 +42,8 @@ let activeCue = -1;
 let audio; // Samples of the loaded audio
 let bars = [];
 let recording;
+let recorded = 0; // Seconds of the running recording
+let limit = 0; // Seconds after which it stops, 0 for never
 let busy = false;
 let starting = false; // Between the click on Record and the microphone's answer
 let job; // Timing of the running transcription
@@ -60,6 +64,7 @@ function refreshControls() {
   const hasText = !busy && Boolean(current?.segments.length);
   $('record').disabled = locked;
   for (const id of ['choose', 'sample', 'again', 'language', 'mode', 'source']) $(id).disabled = locked || Boolean(recording);
+  $('limit').disabled = $('limitMinutes').disabled = locked; // Not while recording, because a meeting can run late.
   $('copy').disabled = $('clear').disabled = !hasText;
   document.querySelectorAll('[data-export], #summarize, #saveRequest').forEach((button) => (button.disabled = !hasText));
   document.querySelectorAll('#history button, #clearHistory').forEach((button) => (button.disabled = busy));
@@ -581,6 +586,33 @@ window.addEventListener('drop', (event) => {
   if (file && !$('choose').disabled && !document.querySelector('dialog[open]')) openAudio(file, file.name);
 });
 
+// Time limit
+
+const chosenLimit = () => 60 * Number($('limit').value === 'custom' ? $('limitMinutes').value : $('limit').value);
+
+// A limit that has already passed is ignored, so that a wrong choice never cuts off a meeting.
+function setLimit() {
+  $('limitCustom').hidden = $('limit').value !== 'custom';
+  limit = chosenLimit() > recorded ? chosenLimit() : 0;
+}
+
+function noteLimit(text) {
+  if ($('limitNote').textContent === text) return; // Screen readers would repeat it.
+  $('limitNote').textContent = text;
+  $('limitNote').hidden = !text;
+}
+
+function checkLimit() {
+  if (limit && recorded >= limit) {
+    noteLimit(`The recording stopped at the time limit of ${shortTime(limit)}.`);
+    recording?.stop();
+  } else if (limit > LIMIT_WARNING && limit - recorded <= LIMIT_WARNING) {
+    noteLimit('The recording stops in less than a minute. Choose a longer time limit to go on.');
+  } else {
+    noteLimit(chosenLimit() && !limit ? 'That time has already passed, so this recording has no time limit now.' : '');
+  }
+}
+
 $('record').addEventListener('click', async () => {
   if (recording) {
     recording.stop();
@@ -604,6 +636,9 @@ $('record').addEventListener('click', async () => {
       $('recordNote').hidden = !text;
     };
     note();
+    noteLimit('');
+    recorded = 0;
+    setLimit();
     const onMicLost = () => showError('The microphone stopped. The call is still being recorded.');
     const onLevel = (levels, seconds) => {
       if (!callHeard && levels.call > 0.005) {
@@ -614,8 +649,10 @@ $('record').addEventListener('click', async () => {
       }
       bars.push(Math.min(1, Math.max(levels.mic, levels.call ?? 0) * 1.5));
       bars = bars.slice(-Math.floor($('waveform').clientWidth / BAR));
-      $('recordTime').textContent = shortTime(seconds);
+      recorded = seconds;
+      $('recordTime').textContent = shortTime(seconds) + (limit ? ` / ${shortTime(limit)}` : '');
       drawWaveform();
+      checkLimit();
     };
     recording = await startRecording(source, { onLevel, onMicLost });
   } catch (error) {
@@ -633,6 +670,9 @@ $('record').addEventListener('click', async () => {
 
   const { mic, call } = await recording.finished;
   recording = undefined;
+  if (!limit || recorded < limit) noteLimit('');
+  recorded = 0;
+  setLimit();
   $('record').textContent = 'Record';
   $('recordTime').hidden = $('recordNote').hidden = true;
   openAudio(mic, `${call ? 'Call' : 'Recording'} ${new Date().toLocaleString()}`, call);
@@ -868,7 +908,15 @@ $('own').value = settings.own ?? '';
 for (const id of ['writer', 'style', 'detail', 'notes', 'times', 'hideNames', 'own']) $(id).addEventListener('change', showSummaryOptions);
 showSummaryOptions();
 
-const SETTINGS = ['language', 'mode', 'source', 'writer', 'style', 'detail', 'notes', 'times', 'hideNames', 'own'];
+const validMinutes = (value) => Math.min(MAX_LIMIT, Math.max(1, Math.round(value) || 45));
+$('limit').value = settings.limit ?? '';
+if ($('limit').selectedIndex < 0) $('limit').value = '';
+$('limitMinutes').value = validMinutes(settings.limitMinutes);
+$('limitMinutes').addEventListener('change', () => ($('limitMinutes').value = validMinutes($('limitMinutes').value)));
+for (const id of ['limit', 'limitMinutes']) $(id).addEventListener('change', setLimit);
+setLimit();
+
+const SETTINGS = ['language', 'mode', 'source', 'limit', 'limitMinutes', 'writer', 'style', 'detail', 'notes', 'times', 'hideNames', 'own'];
 for (const id of SETTINGS) {
   $(id).addEventListener('change', () =>
     store.saveSettings(Object.fromEntries(SETTINGS.map((name) => [name, $(name).type === 'checkbox' ? $(name).checked : $(name).value]))),
