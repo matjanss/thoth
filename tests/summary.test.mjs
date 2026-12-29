@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { DETAILS, STYLES, summaryRequest } from '../site/summary.js';
+import { briefly, DETAILS, STYLES, summaryRequest } from '../site/summary.js';
 
 const transcript = {
   source: 'Anna de Vries.m4a',
@@ -44,4 +44,18 @@ test('hidden names leave only what was said aloud', () => {
   assert.match(request, /Speakers: Speaker 1, Speaker 2\n/);
   assert.match(request, /\*\*Speaker 1:\*\* Mooi/);
   assert.equal(transcript.segments[2].speaker, 2);
+});
+
+test('the request for a model on this computer is short', () => {
+  const request = summaryRequest(transcript, { ...options, brief: true });
+  assert.match(request, /\[00:00\] Anna: Hoi Bram, zullen we beginnen\?\n\[00:05\] Bram: Ja\./);
+  assert.match(request, /such as \[12:34\]/);
+  assert.ok(request.length < summaryRequest(transcript, options).length);
+  assert.match(summaryRequest(transcript, { ...options, brief: true, times: false }), /\n\nAnna: Hoi Bram/);
+});
+
+test('turns of one speaker are joined for up to a minute', () => {
+  const segments = [0, 35, 70].map((start) => ({ start, end: start + 20, text: `t${start}`, speaker: 0 }));
+  assert.match(briefly({ segments, names: {} }, true), /\[00:00\] Speaker 1: t0 t35\n\[01:10\] Speaker 1: t70/);
+  assert.match(briefly({ segments, names: {} }, false), /\nSpeaker 1: t0 t35 t70\n/);
 });

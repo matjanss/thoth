@@ -1,4 +1,4 @@
-import { mainLanguage, speakerName, toMarkdown } from './format.js';
+import { mainLanguage, shortTime, speakerName, toMarkdown } from './format.js';
 
 // Who writes the summary: a model on this computer, or one of the others. Claude and ChatGPT are only opened: the user signs in and pastes there, so Thoth holds no account.
 export const WRITERS = {
@@ -85,7 +85,7 @@ export const DETAILS = {
 
 const languageName = (code) => new Intl.DisplayNames(['en'], { type: 'language' }).of(code);
 
-function instructions({ style, detail, times, own }, language) {
+function instructions({ style, detail, times, own, brief }, language) {
   const { task, sections, format } = STYLES[style];
   const wishes = own?.trim();
   return [
@@ -103,8 +103,9 @@ function instructions({ style, detail, times, own }, language) {
     '- Don\'t fill in reasons, agreement or objections that nobody spoke out. Leave them empty.',
     // Times in an email would mean nothing to those who receive it.
     times && style !== 'email'
-      ? '- Put the time of the passage, such as [00:12:34], after every decision, action item, open question and main point, so that it can be checked. In a table, give the time its own column.'
+      ? `- Put the time of the passage, such as ${brief ? '[12:34]' : '[00:12:34]'}, after every decision, action item, open question and main point, so that it can be checked. In a table, give the time its own column.`
       : '- Leave out the times of the passages.',
+    ...(brief ? ['- Be brief: one short sentence per point, and no point twice.'] : []), // Every word takes time.
     '- Use the speakers\' names exactly as they are written. Keep labels such as "Speaker 2" and don\'t guess who that is.',
     '- Keep dates as they were said, such as "next Friday". Don\'t date the meeting: if a date is given below, it is when the transcript was made, which may not be the day of the meeting.',
     '- Speech recognition made this transcript, so words, names and numbers can be wrong, and a sentence can be under the wrong speaker. Mark a doubtful passage with (?) instead of correcting it silently.',
@@ -125,6 +126,21 @@ export function withoutNames({ segments, names, date }) {
   return { date, segments: segments.map((s) => (s.speaker === undefined ? s : { ...s, speaker: same(s.speaker) })) };
 }
 
+const LONGEST = 60; // Seconds of one speaker that get a single time
+
+// The transcript in few words, because a small model on a laptop takes long to read: about a third is names and times.
+export function briefly({ segments, names }, times) {
+  const turns = [];
+  for (const { start, end, speaker, text } of segments) {
+    const name = speakerName(speaker, names);
+    const last = turns.at(-1);
+    if (last && last.name === name && (!times || end - last.start < LONGEST)) last.text += ` ${text}`;
+    else turns.push({ start, name, text });
+  }
+  const line = ({ start, name, text }) => [times && `[${shortTime(start)}]`, name && `${name}:`, text].filter(Boolean).join(' ');
+  return ['# Transcript', '', ...turns.map(line), ''].join('\n');
+}
+
 // The text for the language model. The task is repeated at the end, because a long transcript can push the start out
 // of the model's attention.
 export function summaryRequest(transcript, options) {
@@ -132,7 +148,7 @@ export function summaryRequest(transcript, options) {
   const language = options.language || mainLanguage(shown.segments);
   return [
     instructions(options, language),
-    toMarkdown(shown),
+    options.brief ? briefly(shown, options.times && options.style !== 'email') : toMarkdown(shown),
     '# End of transcript',
     '',
     `${STYLES[options.style].task}. ${language ? `Write in ${languageName(language)} and follow` : 'Follow'} the instructions at the top.`,

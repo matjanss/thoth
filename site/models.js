@@ -23,54 +23,112 @@ export const SPEAKERS = {
   repo: 'onnx-community/Nemotron-3-Diarization-ONNX',
   files: [/\/model_\w+\.onnx_data$/],
 };
-// Writes the summary. This version is fixed, so that the sizes are known and a download can go on where it stopped.
-// `memory` is in GB, and `buffer` is the largest piece that the graphics chip has to hold.
-export const SUMMARY = {
-  name: 'Gemma 4 E4B',
-  repo: 'onnx-community/gemma-4-E4B-it-ONNX',
-  revision: '2b6d2e26a962f70a33da8f7cd81e1afdd8d9cfb2',
-  dtype: 'q4f16',
-  size: '4.9 GB',
-  memory: 16,
-  buffer: 1409286144,
-  longest: 32000, // Tokens of a transcript with instructions: a meeting of somewhat over an hour
-  ends: [1, 106, 50], // Tokens after which the answer is finished
-  memories: ({ num_hidden_layers, num_kv_shared_layers }) =>
-    Array.from({ length: num_hidden_layers - num_kv_shared_layers }, (_, i) => [`present.${i}.key`, `present.${i}.value`]).flat(),
-  files: [
-    { name: 'config.json', size: 5741 },
-    { name: 'tokenizer.json', size: 19439251 },
-    { name: 'tokenizer_config.json', size: 18590 },
-    { name: 'chat_template.jinja', size: 16317 },
-    { name: 'onnx/embed_tokens_q4f16.onnx', size: 5619 },
-    { name: 'onnx/embed_tokens_q4f16.onnx_data', size: 2017460224 },
-    { name: 'onnx/decoder_model_merged_q4f16.onnx', size: 850610 },
-    { name: 'onnx/decoder_model_merged_q4f16.onnx_data', size: 2074847232 },
-    { name: 'onnx/decoder_model_merged_q4f16.onnx_data_1', size: 812318720 },
-  ],
+// These write the summary. Each version is fixed, so that the sizes are known and a download can go on where it stopped.
+// `memory` is in GB, `buffer` is the largest piece that the graphics chip has to hold, `ends` are the tokens after which
+// the answer is finished, and `memories` names what the model remembers of the text, given its configuration.
+const layers = (from, to, names) => Array.from({ length: to - from }, (_, i) => names(from + i)).flat();
+const keyAndValue = (i) => [`present.${i}.key`, `present.${i}.value`];
+const gemma = {
+  kind: 'Gemma4ForCausalLM',
+  ends: [1, 106, 50],
+  memories: ({ num_hidden_layers, num_kv_shared_layers }) => layers(0, num_hidden_layers - num_kv_shared_layers, keyAndValue),
 };
-export const MODELS = { ...SPEECH, speakers: SPEAKERS, summary: SUMMARY };
+export const SUMMARIES = {
+  gemmaSmall: {
+    name: 'Gemma 4 E2B',
+    label: 'fast',
+    hint: 'The quickest that still gets decisions and owners right most of the time. A download of about 3.1 GB. Its Dutch is a bit clumsy.',
+    repo: 'onnx-community/gemma-4-E2B-it-ONNX',
+    revision: '6f21c99d7e18237f8d2ce92aadfdbfeba877f63a',
+    size: '3.1 GB',
+    memory: 16,
+    buffer: 1174405120,
+    ...gemma,
+    files: {
+      'config.json': 5549,
+      'tokenizer.json': 19439251,
+      'tokenizer_config.json': 18590,
+      'chat_template.jinja': 16317,
+      'onnx/decoder_model_merged_q4f16.onnx': 673231,
+      'onnx/decoder_model_merged_q4f16.onnx_data': 1519700992,
+      'onnx/embed_tokens_q4f16.onnx': 5621,
+      'onnx/embed_tokens_q4f16.onnx_data': 1590689792,
+    },
+  },
+  qwen: {
+    name: 'Qwen 3.5 4B',
+    label: 'most complete',
+    hint: 'Finds the most action items, but also lists things that are no task and sometimes makes up a deadline. Slower than Gemma 4 E2B, and it writes more. A download of about 2.8 GB.',
+    repo: 'onnx-community/Qwen3.5-4B-ONNX-OPT',
+    revision: 'bb072268d0912bdc5cf4f41c8c6f53a03fd68624',
+    size: '2.8 GB',
+    memory: 16,
+    buffer: 317849600,
+    kind: 'Qwen3_5ForCausalLM',
+    ends: [248046, 248044],
+    memories: ({ layer_types }) =>
+      layer_types.flatMap((type, i) => (type === 'full_attention' ? keyAndValue(i) : [`present_conv.${i}`, `present_recurrent.${i}`])),
+    files: {
+      'config.json': 3198,
+      'tokenizer.json': 19226111,
+      'tokenizer_config.json': 10070,
+      'chat_template.jinja': 7756,
+      'onnx/decoder_model_merged_q4f16.onnx': 933554,
+      'onnx/decoder_model_merged_q4f16.onnx_data': 2065635328,
+      'onnx/decoder_model_merged_q4f16.onnx_data_1': 367513600,
+      'onnx/embed_tokens_q4f16.onnx': 1064,
+      'onnx/embed_tokens_q4f16.onnx_data': 367513600,
+    },
+  },
+  gemma: {
+    name: 'Gemma 4 E4B',
+    label: 'careful, slowest',
+    hint: 'Keeps to what was clearly agreed and can miss small tasks. A download of about 4.9 GB, and it takes the most memory.',
+    repo: 'onnx-community/gemma-4-E4B-it-ONNX',
+    revision: '2b6d2e26a962f70a33da8f7cd81e1afdd8d9cfb2',
+    size: '4.9 GB',
+    memory: 16,
+    buffer: 1409286144,
+    ...gemma,
+    files: {
+      'config.json': 5741,
+      'tokenizer.json': 19439251,
+      'tokenizer_config.json': 18590,
+      'chat_template.jinja': 16317,
+      'onnx/decoder_model_merged_q4f16.onnx': 850610,
+      'onnx/decoder_model_merged_q4f16.onnx_data': 2074847232,
+      'onnx/decoder_model_merged_q4f16.onnx_data_1': 812318720,
+      'onnx/embed_tokens_q4f16.onnx': 5619,
+      'onnx/embed_tokens_q4f16.onnx_data': 2017460224,
+    },
+  },
+};
+export const LONGEST = 32000; // Tokens of a transcript with instructions that fit in memory
+export const MODELS = { ...SPEECH, speakers: SPEAKERS, ...SUMMARIES };
 
 const PART = 2 ** 26; // 64 MB
 
-// The parts in which a file of the summary model is downloaded and stored. `url` is the name in storage.
-export function partsOf({ name, size }) {
-  const address = `https://huggingface.co/${SUMMARY.repo}/resolve/${SUMMARY.revision}/${name}`;
-  return Array.from({ length: Math.ceil(size / PART) }, (_, i) => ({
-    address,
-    url: `${address}?part=${i}`,
-    start: i * PART,
-    end: Math.min(size, (i + 1) * PART),
-  }));
+// The parts in which the files of a summary model are downloaded and stored. `url` is the name in storage.
+export function partsOf({ repo, revision, files }) {
+  return Object.entries(files).flatMap(([file, size]) => {
+    const address = `https://huggingface.co/${repo}/resolve/${revision}/${file}`;
+    return Array.from({ length: Math.ceil(size / PART) }, (_, i) => ({
+      file,
+      address,
+      url: `${address}?part=${i}`,
+      start: i * PART,
+      end: Math.min(size, (i + 1) * PART),
+    }));
+  });
 }
 
-// Whether this device can write summaries: 'yes', 'maybe' if it may have too little memory, or 'no'.
+// Whether this device can write summaries with a model: 'yes', 'maybe' if it may have too little memory, or 'no'.
 // Only Edge and Chrome tell how much memory there is, and they round it.
-export function summaryFits({ mobile, adapter, memory }) {
+export function summaryFits(model, { mobile, adapter, memory }) {
   if (mobile || !adapter?.features.has('shader-f16')) return 'no';
   const { maxBufferSize, maxStorageBufferBindingSize } = adapter.limits;
-  if (Math.min(maxBufferSize, maxStorageBufferBindingSize) < SUMMARY.buffer) return 'no';
-  return memory === undefined || memory >= SUMMARY.memory ? 'yes' : 'maybe';
+  if (Math.min(maxBufferSize, maxStorageBufferBindingSize) < model.buffer) return 'no';
+  return memory === undefined || memory >= model.memory ? 'yes' : 'maybe';
 }
 
 // Given the addresses of stored files with their sizes, says per model how much is stored and whether it is complete.
@@ -80,8 +138,8 @@ export function storedModels(files) {
       const own = files.filter(({ url }) => url.includes(`/${model.repo}/`));
       return [key, {
         bytes: own.reduce((sum, { bytes }) => sum + bytes, 0),
-        complete: model === SUMMARY
-          ? SUMMARY.files.flatMap(partsOf).every((part) => own.some(({ url }) => url === part.url))
+        complete: model.revision
+          ? partsOf(model).every((part) => own.some(({ url }) => url === part.url))
           : model.files.every((name) => own.some(({ url }) => name.test(url))),
       }];
     }),

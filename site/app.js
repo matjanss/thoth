@@ -6,7 +6,7 @@ import {
 import { assignSpeaker, cleanName, speakerFor, speakersIn } from './speakers.js';
 import { liveFeed } from './live.js';
 import { markdownElements } from './markdown.js';
-import { MODELS, SPEAKERS, SPEECH, SUMMARY, summaryFits } from './models.js';
+import { MODELS, SPEAKERS, SPEECH, SUMMARIES, summaryFits } from './models.js';
 import * as store from './store.js';
 import { DEV } from './edition.js';
 import { DETAILS, STYLES, summaryRequest, WRITERS } from './summary.js';
@@ -63,7 +63,7 @@ let job; // Timing of the running transcription
 let partial; // The paragraph being written
 let atEnd = true; // Whether the transcript is scrolled to its end
 let wakeLock;
-let fits = 'no'; // Whether this computer can write summaries; see summaryFits()
+let device; // What this computer has for writing summaries; see summaryFits()
 let writer; // The worker that does it
 let writing; // The summary being written: { id, text, waiting }, where id is that of the transcript, and
 // `waiting` lasts until the model is on this computer
@@ -98,7 +98,7 @@ function refreshControls() {
   $('clear').disabled = !hasText;
   document.querySelectorAll('[data-export], #summarize, #saveRequest').forEach((button) => (button.disabled = !hasText));
   if ($('writer').value === 'device' && (writing || recording || starting)) $('summarize').disabled = true;
-  $('loadModel').disabled = Boolean(writing);
+  $('loadModel').disabled = $('summarizer').disabled = Boolean(writing);
   document.querySelectorAll('#history button, #clearHistory').forEach((button) => (button.disabled = busy || Boolean(live)));
   document.querySelectorAll('#transcript .who').forEach((button) => (button.disabled = busy || Boolean(live)));
   document.querySelectorAll('.listen').forEach((button) => (button.disabled = busy || Boolean(live) || !audio));
@@ -194,7 +194,7 @@ function showModels() {
   };
   const rows = [[chosenSpeech().name, $('speech').value], [`${SPEAKERS.name}, for the speakers`, 'speakers']];
   $('summaryModel').textContent = canWrite()
-    ? `Summary model: ${SUMMARY.name}. ${writer && !writing?.waiting ? 'Loaded' : stored.summary?.complete ? 'Stored, and loads when you ask for a summary' : `Not downloaded, about ${SUMMARY.size}`}.`
+    ? { true: 'Loaded.', false: stored[$('summarizer').value]?.complete ? 'Stored, and loads when you ask for a summary.' : `Not downloaded yet. The one-time download is about ${summarizer().size}.` }[Boolean(writer) && !writing?.waiting]
     : '';
   $('models').hidden = ['unknown', 'unsupported'].includes(modelState);
   $('models').replaceChildren(...rows.flatMap(([name, key]) => [element('dt', name), element('dd', status(key))]));
@@ -217,7 +217,7 @@ async function refreshStorage() {
 }
 
 async function removeModel(key) {
-  if (key === 'summary') dropWriter();
+  if (key === $('summarizer').value) dropWriter();
   if (key === 'speakers' || key === $('speech').value) {
     dropWorker();
     setModel('unknown');
@@ -377,7 +377,8 @@ const handlers = {
 async function checkModel() {
   const adapter = await navigator.gpu?.requestAdapter().catch(() => null);
   const mobile = /iPhone|iPad|Android/.test(navigator.userAgent) || (/Mac/.test(navigator.platform) && navigator.maxTouchPoints > 1);
-  fits = summaryFits({ mobile, adapter, memory: navigator.deviceMemory });
+  device = { mobile, adapter, memory: navigator.deviceMemory };
+  showSummarizers();
   showWriters();
   if (!adapter) {
     $('unsupported').hidden = false;
@@ -1092,6 +1093,7 @@ const buildRequest = () =>
     language: $('notes').value,
     times: $('times').checked,
     hideNames: $('hideNames').checked && $('writer').value !== 'device',
+    brief: $('writer').value === 'device',
     own: $('own').value,
   });
 
@@ -1106,6 +1108,7 @@ function showSummaryOptions() {
   const onDevice = $('writer').value === 'device';
   $('summaryOptions').hidden = $('writer').value === 'none';
   $('timesLabel').hidden = $('style').value === 'email';
+  $('summarizerOpen').hidden = !onDevice;
   $('hideNamesLabel').hidden = onDevice; // Nothing leaves this computer.
   $('hideNamesHint').hidden = onDevice || !$('hideNames').checked;
   $('saveRequest').hidden = !site;
@@ -1115,14 +1118,35 @@ function showSummaryOptions() {
     : `The file holds the instructions and the transcript. Upload it to Mistral and type: ${TYPE_THIS}`;
   if (onDevice) {
     $('summarize').textContent = 'Write the summary';
-    $('summaryHint').textContent = `${SUMMARY.name} writes it on this computer, and the transcript stays here. It is a small model: check decisions, names and dates.`;
+    $('summaryHint').textContent = `${summarizer().name} writes it on this computer, and the transcript stays here. It is a small model: check decisions, names and dates.`;
   }
   $('summaryStatus').hidden = true;
   refreshControls();
 }
 
+const summarizer = () => SUMMARIES[$('summarizer').value];
+const fits = (model = summarizer()) => (device ? summaryFits(model, device) : 'no');
+
+// Without a choice by the user, this is the first model that fits.
+function showSummarizers() {
+  const keys = Object.keys(SUMMARIES);
+  for (const option of $('summarizer').options) option.disabled = fits(SUMMARIES[option.value]) === 'no';
+  if (fits() === 'no' || !settings.summarizer) {
+    $('summarizer').value = keys.find((key) => fits(SUMMARIES[key]) === 'yes') ?? keys.find((key) => fits(SUMMARIES[key]) === 'maybe') ?? keys[0];
+  }
+  $('summarizerHint').textContent = summarizer().hint;
+}
+
+// Another model needs another worker, which frees the memory of the one before.
+function changeSummarizer() {
+  settings.summarizer = $('summarizer').value;
+  dropWriter();
+  showSummarizers();
+  showWriters();
+}
+
 // Offers this computer as a writer if it can do it, and starts with it.
-const canWrite = () => fits !== 'no' && ($('deviceSummary').value === 'on' || ($('deviceSummary').value === 'auto' && fits === 'yes'));
+const canWrite = () => fits() !== 'no' && ($('deviceSummary').value === 'on' || ($('deviceSummary').value === 'auto' && fits() === 'yes'));
 function showWriters() {
   const offered = $('writer').options[0].value === 'device';
   if (canWrite() && !offered) {
@@ -1134,12 +1158,12 @@ function showWriters() {
     $('writer').value = chosen === 'device' ? 'mistral' : chosen;
     dropWriter();
   }
-  $('deviceSummary').disabled = fits === 'no';
+  $('deviceSummary').disabled = fits() === 'no';
   $('deviceState').textContent = {
     no: 'This computer or browser can\u2019t run the summary model, so summaries go through Mistral, Claude or ChatGPT.',
-    maybe: `This computer reports less than ${SUMMARY.memory} GB of memory, so “Automatic” leaves it off. You can try it with “On”, with other apps closed.`,
-    yes: canWrite() ? `This computer can do it. ${SUMMARY.name} writes the summaries.` : 'This computer can do it.',
-  }[fits];
+    maybe: `This computer reports less than ${summarizer().memory} GB of memory, so “Automatic” leaves it off. You can try it with “On”, with other apps closed.`,
+    yes: canWrite() ? `This computer can do it. ${summarizer().name} writes the summaries. You can choose another model under Models.` : 'This computer can do it.',
+  }[fits()];
   showSummaryOptions();
   showModels();
 }
@@ -1168,17 +1192,17 @@ function showSummary() {
   $('summaryWork').hidden = !own;
   $('summaryResult').hidden = !text;
   $('summaryCopy').disabled = $('summarySave').disabled = own;
-  const { by, date, cut } = current?.summary ?? {};
-  $('summaryBy').textContent = own ? '' : `Written on this computer by ${by}, ${date}.${cut ? ' It stopped early.' : ''}`;
+  const { by, date, cut, seconds } = current?.summary ?? {};
+  $('summaryBy').textContent = own ? '' : `Written on this computer by ${by}${seconds ? ` in ${shortTime(seconds)} min` : ''}, ${date}.${cut ? ' It stopped early.' : ''}`;
   $('summaryText').replaceChildren(...markdownElements(text ?? ''));
 }
 
-function keepSummary({ id, text }, cut) {
+function keepSummary({ id, text, started }, cut) {
   if (!text.trim()) return;
   // The user can have opened another transcript in the meantime.
   const item = current?.id === id ? current : store.loadHistory().find((other) => other.id === id);
   if (!item) return;
-  item.summary = { text: text.trim(), by: SUMMARY.name, date: new Date().toLocaleString(), cut };
+  item.summary = { text: text.trim(), by: summarizer().name, date: new Date().toLocaleString(), cut, seconds: started && (performance.now() - started) / 1000 };
   if (!store.updateTranscript(item)) showError('This browser could not save the summary. Download it before you close the page.');
   showHistory(); // Its buttons hold the transcripts.
 }
@@ -1201,6 +1225,7 @@ const writerHandlers = {
   },
   reading({ done }) {
     writing.waiting = false;
+    writing.started ??= performance.now();
     store.setWriting(true);
     step(done < 1 ? 'Reading the transcript…' : 'Writing the summary…', done < 1 ? done : undefined);
   },
@@ -1242,16 +1267,17 @@ const writerHandlers = {
 async function writeSummary() {
   showError();
   if (writing) return;
-  const mayDownload = !stored.summary?.complete;
+  const model = $('summarizer').value;
+  const mayDownload = !stored[model]?.complete;
   if (mayDownload) {
     const { quota, usage } = (await navigator.storage?.estimate?.().catch(() => undefined)) ?? {};
-    const needed = SUMMARY.files.reduce((sum, { size }) => sum + size, 0) - (stored.summary?.bytes ?? 0);
+    const needed = Object.values(summarizer().files).reduce((sum, size) => sum + size, 0) - (stored[model]?.bytes ?? 0);
     if (quota - usage < needed) {
       showError(`There is not enough free space in this browser for the summary model: it needs ${megabytes(needed)}.`);
       return;
     }
     if (!(await askToDownload(
-      `Download ${SUMMARY.name}?`,
+      `Download ${summarizer().name}?`,
       `Thoth needs this model to write summaries on this computer. It comes from huggingface.co and its download servers, about ${megabytes(needed)}, and stays in this browser.`,
     ))) return;
     navigator.storage?.persist?.().catch(() => {});
@@ -1267,7 +1293,7 @@ async function writeSummary() {
   }
   writing = { id: current.id, text: '', waiting: true };
   step('Starting the summary model…');
-  writer.postMessage({ type: 'write', request: buildRequest(), mayDownload });
+  writer.postMessage({ type: 'write', model, request: buildRequest(), mayDownload });
   showSummary();
   refreshControls();
   updateWakeLock();
@@ -1382,6 +1408,10 @@ $('clearHistory').addEventListener('click', () => {
 $('language').append(...Object.entries(LANGUAGES).map(([code, name]) => new Option(name, code)));
 const settings = store.loadSettings();
 $('speech').append(...Object.entries(SPEECH).map(([key, { label }]) => new Option(label, key)));
+$('summarizer').append(...Object.entries(SUMMARIES).map(([key, { name, label }]) => new Option(`${name}: ${label}`, key)));
+if (Object.hasOwn(SUMMARIES, settings.summarizer ?? '')) $('summarizer').value = settings.summarizer;
+else delete settings.summarizer;
+$('summarizer').addEventListener('change', changeSummarizer);
 $('speech').value = Object.hasOwn(SPEECH, settings.speech ?? '') ? settings.speech : 'nano';
 $('speechHint').textContent = chosenSpeech().hint;
 $('speech').addEventListener('change', changeSpeech);
@@ -1417,7 +1447,7 @@ showOpenFile();
 for (const id of ['limit', 'limitMinutes']) $(id).addEventListener('change', setLimit);
 setLimit();
 
-const SETTINGS = ['speech', 'language', 'mode', 'source', 'limit', 'limitMinutes', 'live', 'openFile', 'deviceSummary', 'writer', 'style', 'detail', 'notes', 'times', 'hideNames', 'own'];
+const SETTINGS = ['speech', 'language', 'mode', 'source', 'limit', 'limitMinutes', 'live', 'openFile', 'deviceSummary', 'summarizer', 'writer', 'style', 'detail', 'notes', 'times', 'hideNames', 'own'];
 for (const id of SETTINGS) {
   $(id).addEventListener('change', () =>
     store.saveSettings(Object.fromEntries(SETTINGS.map((name) => [name, $(name).type === 'checkbox' ? $(name).checked : $(name).value]))),
@@ -1476,7 +1506,7 @@ function openSettings(pane) {
   $('settingsDialog').showModal();
 }
 $('settingsOpen').addEventListener('click', () => openSettings('general'));
-$('modelsOpen').addEventListener('click', () => openSettings('models'));
+for (const id of ['modelsOpen', 'summarizerOpen']) $(id).addEventListener('click', () => openSettings('models'));
 
 window.addEventListener('beforeunload', (event) => {
   if (recording || busy || writing) event.preventDefault();

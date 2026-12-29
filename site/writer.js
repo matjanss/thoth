@@ -4,26 +4,30 @@ import { freeWeights, keepTrack, openModels, useStorage } from './engine.js';
 import {
   AutoConfig,
   AutoTokenizer,
-  Gemma4ForCausalLM as SummaryModel,
+  Gemma4ForCausalLM,
   InterruptableStoppingCriteria,
   ones,
   PreTrainedModel,
+  Qwen3_5ForCausalLM,
   TextStreamer,
 } from './lib/transformers-4.4.0/transformers.min.js';
-import { partsOf, SUMMARY } from './models.js';
+import { LONGEST, partsOf, SUMMARIES } from './models.js';
 
 const DOWNLOADS = 3; // Parts at the same time
 const TRIES = 4;
 const PASS = 512; // Tokens read at once. Memory for the whole transcript in one go would be many GB.
 const MAX_ANSWER = 3000; // Tokens
+// Without this, some models get a long standard text about themselves, which has to be read too.
+const SYSTEM = { role: 'system', content: 'You are a careful secretary.' };
 
-const fileNamed = (address) => SUMMARY.files.find(({ name }) => address.endsWith(`/${name}`));
+const KINDS = { Gemma4ForCausalLM, Qwen3_5ForCausalLM };
+let chosen; // The model of this worker. Another model gets another worker.
 
 // Large files are stored in parts: a download can go on where it stopped, and never has to be in memory as a whole.
 async function readFile(file) {
   const cache = await openModels();
-  const bytes = new Uint8Array(file.size);
-  for (const { url, start } of partsOf(file)) {
+  const bytes = new Uint8Array(chosen.files[file]);
+  for (const { url, start } of partsOf(chosen).filter((part) => part.file === file)) {
     const part = await cache.match(url);
     if (!part) return undefined;
     bytes.set(new Uint8Array(await part.arrayBuffer()), start);
@@ -33,12 +37,12 @@ async function readFile(file) {
 
 useStorage(
   async (address) => {
-    const file = fileNamed(address);
+    const file = Object.keys(chosen.files).find((name) => address.endsWith(`/${name}`));
     if (!file) return undefined;
     const buffer = await readFile(file);
     if (!buffer) return undefined;
     if (address.includes('.onnx_data')) keepTrack(buffer);
-    const response = new Response(null, { headers: { 'content-length': String(file.size) } });
+    const response = new Response(null, { headers: { 'content-length': String(buffer.byteLength) } });
     response.arrayBuffer = async () => buffer;
     response.text = async () => new TextDecoder().decode(buffer);
     response.json = async () => JSON.parse(new TextDecoder().decode(buffer));
@@ -65,7 +69,7 @@ async function getPart({ url, address, start, end }) {
 
 async function download() {
   const cache = await openModels();
-  const all = SUMMARY.files.flatMap(partsOf);
+  const all = partsOf(chosen);
   const have = new Set((await cache.keys()).map(({ url }) => url));
   const missing = all.filter(({ url }) => !have.has(url));
   const size = (parts) => parts.reduce((sum, { start, end }) => sum + end - start, 0);
@@ -87,17 +91,17 @@ let loading;
 async function load() {
   postMessage({ type: 'loading' });
   try {
-    const tokenizer = await AutoTokenizer.from_pretrained(SUMMARY.repo);
-    tokenizer.chat_template = new TextDecoder().decode(await readFile(fileNamed('/chat_template.jinja')));
-    const config = await AutoConfig.from_pretrained(SUMMARY.repo);
+    const tokenizer = await AutoTokenizer.from_pretrained(chosen.repo);
+    tokenizer.chat_template = new TextDecoder().decode(await readFile('chat_template.jinja'));
+    const config = await AutoConfig.from_pretrained(chosen.repo);
     // Transformers.js reads all weights into memory at once. Loading the two halves one after the other, each described
     // as a custom model, needs GBs less.
     const half = async (model_file_name, session_options = {}) => {
-      const { sessions } = await PreTrainedModel.from_pretrained(SUMMARY.repo, {
+      const { sessions } = await PreTrainedModel.from_pretrained(chosen.repo, {
         config: { model_type: 'custom', 'transformers.js_config': config['transformers.js_config'] },
         model_file_name,
         device: 'webgpu',
-        dtype: SUMMARY.dtype,
+        dtype: 'q4f16',
         session_options,
       });
       freeWeights();
@@ -105,9 +109,9 @@ async function load() {
     };
     const embed_tokens = await half('embed_tokens');
     // What the model remembers of the text stays on the graphics chip between two tokens.
-    const remembered = SUMMARY.memories(config.text_config).map((name) => [name, 'gpu-buffer']);
+    const remembered = chosen.memories(config.text_config).map((name) => [name, 'gpu-buffer']);
     const decoder_model_merged = await half('decoder_model_merged', { preferredOutputLocation: Object.fromEntries(remembered) });
-    return { tokenizer, model: new SummaryModel(config, { embed_tokens, decoder_model_merged }, {}) };
+    return { tokenizer, model: new KINDS[chosen.kind](config, { embed_tokens, decoder_model_merged }, {}) };
   } finally {
     freeWeights();
   }
@@ -115,7 +119,8 @@ async function load() {
 
 const stopping = new InterruptableStoppingCriteria();
 
-async function write({ request, mayDownload }) {
+async function write({ model: key, request, mayDownload }) {
+  chosen = SUMMARIES[key];
   stopping.reset();
   if (!loading) {
     if (mayDownload) {
@@ -126,13 +131,13 @@ async function write({ request, mayDownload }) {
     loading.catch(() => (loading = undefined));
   }
   const { tokenizer, model } = await loading;
-  const { input_ids } = tokenizer.apply_chat_template([{ role: 'user', content: request }], {
+  const { input_ids } = tokenizer.apply_chat_template([SYSTEM, { role: 'user', content: request }], {
     add_generation_prompt: true,
     enable_thinking: false,
     return_dict: true,
   });
   const length = input_ids.dims[1];
-  if (length > SUMMARY.longest) {
+  if (length > LONGEST) {
     postMessage({ type: 'tooLong' });
     return;
   }
@@ -147,7 +152,7 @@ async function write({ request, mayDownload }) {
       past_key_values,
       max_new_tokens: 1,
       do_sample: false,
-      eos_token_id: SUMMARY.ends,
+      eos_token_id: chosen.ends,
       return_dict_in_generate: true,
     }));
   }
@@ -160,7 +165,7 @@ async function write({ request, mayDownload }) {
       past_key_values,
       max_new_tokens: MAX_ANSWER,
       do_sample: false,
-      eos_token_id: SUMMARY.ends,
+      eos_token_id: chosen.ends,
       return_dict_in_generate: true,
       stopping_criteria: stopping,
       streamer: new TextStreamer(tokenizer, {

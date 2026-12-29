@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { partsOf, SPEAKERS, SPEECH, storedModels, SUMMARY, summaryFits } from '../site/models.js';
+import { partsOf, SPEAKERS, SPEECH, storedModels, SUMMARIES, summaryFits } from '../site/models.js';
 
 const file = (repo, name, bytes) => ({ url: `https://huggingface.co/${repo}/resolve/main/onnx/${name}`, bytes });
 
@@ -25,21 +25,21 @@ test('the full model is only complete with both parts of its encoder', () => {
 });
 
 test('the summary model is only complete with every part', () => {
-  const parts = SUMMARY.files.flatMap(partsOf).map(({ url, start, end }) => ({ url, bytes: end - start }));
-  const total = SUMMARY.files.reduce((sum, { size }) => sum + size, 0);
-  assert.deepEqual(storedModels(parts).summary, { bytes: total, complete: true });
-  assert.equal(storedModels(parts.slice(1)).summary.complete, false);
+  const parts = partsOf(SUMMARIES.gemma).map(({ url, start, end }) => ({ url, bytes: end - start }));
+  const total = Object.values(SUMMARIES.gemma.files).reduce((sum, size) => sum + size, 0);
+  assert.deepEqual(storedModels(parts).gemma, { bytes: total, complete: true });
+  assert.equal(storedModels(parts.slice(1)).gemma.complete, false);
   assert.equal(new Set(parts.map(({ url }) => url)).size, parts.length);
 });
 
 test('which devices write summaries', () => {
   const adapter = (size, ...features) => ({ features: new Set(features), limits: { maxBufferSize: size, maxStorageBufferBindingSize: size } });
   const good = adapter(4e9, 'shader-f16');
-  assert.equal(summaryFits({ adapter: good, memory: 16 }), 'yes');
-  assert.equal(summaryFits({ adapter: good }), 'yes'); // Firefox and Safari don't say.
-  assert.equal(summaryFits({ adapter: good, memory: 8 }), 'maybe');
-  assert.equal(summaryFits({ adapter: good, memory: 16, mobile: true }), 'no');
-  assert.equal(summaryFits({ adapter: adapter(4e9), memory: 16 }), 'no');
-  assert.equal(summaryFits({ adapter: adapter(1e8, 'shader-f16'), memory: 16 }), 'no');
-  assert.equal(summaryFits({ adapter: null }), 'no');
+  assert.equal(summaryFits(SUMMARIES.gemma, { adapter: good, memory: 16 }), 'yes');
+  assert.equal(summaryFits(SUMMARIES.gemma, { adapter: good }), 'yes'); // Firefox and Safari don't say.
+  assert.equal(summaryFits(SUMMARIES.gemma, { adapter: good, memory: 8 }), 'maybe');
+  assert.equal(summaryFits(SUMMARIES.gemma, { adapter: good, memory: 16, mobile: true }), 'no');
+  assert.equal(summaryFits(SUMMARIES.gemma, { adapter: adapter(4e9), memory: 16 }), 'no');
+  assert.equal(summaryFits(SUMMARIES.gemma, { adapter: adapter(1e8, 'shader-f16'), memory: 16 }), 'no');
+  assert.equal(summaryFits(SUMMARIES.gemma, { adapter: null }), 'no');
 });

@@ -16,7 +16,7 @@ It needs a browser with WebGPU: Edge or Chrome, or Firefox or Safari on a Mac.
 - Name the speakers and correct who said what, per paragraph or for selected words. While a clip plays, a Stop button stays in view
 - Text appears while it is written, with a player, a waveform and timed subtitles
 - Export as Markdown, text, SRT or VTT
-- Optional summary by a language model: pick the style, detail, language and your own instructions. On a computer that can run it, Gemma 4 E4B writes the summary there: Edge and Chrome must report 16 GB of memory, and the download is about 4.9 GB. For other models, Thoth makes one file to upload to your own Mistral, or copies the text and opens Claude or ChatGPT for you to paste it. It holds no account or API key
+- Optional summary by a language model: pick the style, detail, language and your own instructions. On a computer that can run it, a model writes the summary there: Gemma 4 E2B, Qwen 3.5 4B or Gemma 4 E4B, a download of 2.8 to 4.9 GB. Edge and Chrome must report 16 GB of memory. For other models, Thoth makes one file to upload to your own Mistral, or copies the text and opens Claude or ChatGPT for you to paste it. It holds no account or API key
 - The last 20 transcripts are kept in the browser, without audio
 - Asks before it contacts any other site: Hugging Face, for the models and the sample. The page serves its own libraries
 - Works offline after the first use
@@ -47,7 +47,8 @@ In the repository,
 - [Transformers.js](https://github.com/huggingface/transformers.js) (Apache 2.0)
 - [Cohere Transcribe 2 Nano, ONNX](https://huggingface.co/onnx-community/cohere-transcribe-2.0-nano-ONNX) (Apache 2.0)
 - [Cohere Transcribe 2, ONNX](https://huggingface.co/onnx-community/cohere-transcribe-2.0-ONNX) (Apache 2.0)
-- [Gemma 4 E4B, ONNX](https://huggingface.co/onnx-community/gemma-4-E4B-it-ONNX) (Apache 2.0)
+- [Gemma 4 E2B](https://huggingface.co/onnx-community/gemma-4-E2B-it-ONNX) and [E4B](https://huggingface.co/onnx-community/gemma-4-E4B-it-ONNX), ONNX (Apache 2.0)
+- [Qwen 3.5 4B, ONNX](https://huggingface.co/onnx-community/Qwen3.5-4B-ONNX-OPT) (Apache 2.0)
 - [Nemotron 3 Diarization, ONNX](https://huggingface.co/onnx-community/Nemotron-3-Diarization-ONNX) (OpenMDW 1.1).
   `site/diarize.js` follows the Apache 2.0 reference code in Hugging Face Transformers.
 - [Schibsted Grotesk](https://github.com/schibsted/schibsted-grotesk), the typeface, in `site/fonts` (SIL Open Font License 1.1)
