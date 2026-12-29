@@ -12,7 +12,7 @@ export const SPEECH = {
   full: {
     name: 'Cohere Transcribe 2',
     label: 'Full: more accurate, slower',
-    hint: 'Makes fewer mistakes, above all when Dutch and English are mixed or people sit far from the microphone. It is a download of about 1.7 to 2.4 GB, needs a laptop with plenty of memory, and takes several times longer than Nano.',
+    hint: 'Makes fewer mistakes, above all when Dutch and English are mixed or people sit far from the microphone. It is a download of about 1.7 to 2.4 GB, needs a laptop with plenty of memory, and takes about two to three times as long as Nano.',
     repo: 'onnx-community/cohere-transcribe-2.0-ONNX',
     size: '1.7 to 2.4 GB',
     files: [/\/encoder_model_\w+\.onnx_data$/, /\/encoder_model_\w+\.onnx_data_1$/, /\/decoder_model_\w+\.onnx_data$/],
