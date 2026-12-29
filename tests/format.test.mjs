@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   fileBase,
-  buildCues, countWords, cueIndexAt, shortTime, splitTurns, timestamp, toMarkdown, toSrt, toText, toVtt,
+  buildCues, countWords, cueIndexAt, shortTime, splitTurns, timestamp, readDate, toMarkdown, toSrt, toText, toVtt,
 } from '../site/format.js';
 import { peaks, toWav } from '../site/audio.js';
 
@@ -68,4 +68,16 @@ test('names files after the date and the title, with nothing Windows refuses', (
   const at = new Date(2026, 0, 5, 9, 7).getTime();
   assert.equal(fileBase('Overleg: team A/B', at), '2026-01-05 09.07 Overleg- team A-B');
   assert.equal(fileBase('...', at), '2026-01-05 09.07 Meeting');
+});
+
+test('reads back a date in the form of the browser, or nothing', () => {
+  for (const locale of ['en-GB', 'en-US', 'nl-NL', 'de-DE', 'sv-SE']) {
+    for (const hour of [0, 5, 12, 21]) {
+      const at = new Date(2026, 11, 3, hour, 4, 5);
+      assert.equal(readDate(at.toLocaleString(locale), locale), at.getTime(), `${locale} ${hour}`);
+    }
+  }
+  assert.equal(readDate('today', 'en-GB'), undefined);
+  assert.equal(readDate('', 'en-GB'), undefined);
+  assert.equal(readDate(new Date(2026, 11, 28).toLocaleString('en-US'), 'en-GB'), undefined);
 });

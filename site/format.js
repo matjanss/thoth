@@ -140,3 +140,18 @@ export function toMarkdown({ title, source, date, segments, names }) {
     ...segments.map((s) => `[${timestamp(s.start)}] ${s.speaker === undefined ? '' : `**${speakerName(s.speaker, names)}:** `}${s.text}\n`),
   ].join('\n');
 }
+
+// Reads back what toLocaleString() wrote in this browser. Undefined if that isn't certain.
+export function readDate(text, locale) {
+  const order = new Intl.DateTimeFormat(locale, { dateStyle: 'short' }).formatToParts().map(({ type }) => type).filter((type) => type !== 'literal');
+  const [a, b, c, hour, minute, second = 0] = (String(text).match(/\d+/g) ?? []).map(Number);
+  if (minute === undefined) return undefined;
+  const { day, month, year } = Object.fromEntries(order.map((type, i) => [type, [a, b, c][i]]));
+  for (const later of [0, 12]) {
+    const time = new Date(year, month - 1, day, (hour % (later ? 12 : 24)) + later, minute, second);
+    if (!Number.isNaN(time.getTime()) && time.toLocaleString(locale) === text) return time.getTime();
+  }
+  // At midnight, a clock of 12 hours says 12.
+  const midnight = new Date(year, month - 1, day, hour % 12, minute, second);
+  return !Number.isNaN(midnight.getTime()) && midnight.toLocaleString(locale) === text ? midnight.getTime() : undefined;
+}

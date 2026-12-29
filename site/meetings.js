@@ -3,7 +3,7 @@
 // recording without a transcript, or a transcript, with or without its recording.
 import { MEETINGS } from './edition.js';
 import { MOBILE } from './device.js';
-import { countWords, listSpeakers, mainLanguage } from './format.js';
+import { countWords, listSpeakers, mainLanguage, readDate } from './format.js';
 import { plain } from './labels.js';
 import { deleteRecordings, loadChoice, run, saveChoice, tidyRecordings } from './recordings.js';
 import { dropOldHistory, oldHistory } from './store.js';
@@ -37,8 +37,7 @@ export async function openMeetings(listener) {
   try {
     for (const meeting of await run('readonly', (store) => store.getAll(), 'meetings')) cache.set(meeting.id, meeting);
     const old = oldHistory().filter((item) => item?.id && Array.isArray(item.segments));
-    // Without a moment of recording, the text of the date is all there is, and it can't be read back reliably.
-    for (const [i, item] of old.entries()) if (!cache.has(item.id)) await save(item, { created: Date.now() - i });
+    for (const [i, item] of old.entries()) if (!cache.has(item.id)) await save(item, { created: Date.now() - i, when: readDate(item.date) });
     dropOldHistory();
   } catch (error) {
     failed = error;
