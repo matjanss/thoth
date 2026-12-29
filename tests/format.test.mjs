@@ -64,11 +64,8 @@ test('waveform and WAV', () => {
   assert.equal(toWav(new Float32Array(100)).size, 244);
 });
 
-test('names files after the start of a recording, or after the opened file', () => {
+test('names files after the date and the title, with nothing Windows refuses', () => {
   const at = new Date(2026, 0, 5, 9, 7).getTime();
-  assert.equal(fileBase({ source: 'Call 1/5/2026, 10:02:11', at }), '2026-01-05 09.07 Call');
-  assert.equal(fileBase({ source: 'Recording 1/5/2026, 10:02:11', at }), '2026-01-05 09.07 Recording');
-  assert.equal(fileBase({ source: 'Overleg: team A/B.m4a' }), 'Overleg- team A-B');
-  assert.equal(fileBase({ source: 'Call 1/5/2026, 10:02:11' }), 'Call 1-5-2026, 10-02-11');
-  assert.equal(fileBase({ source: 'con.mp3' }), 'Transcript con');
+  assert.equal(fileBase('Overleg: team A/B', at), '2026-01-05 09.07 Overleg- team A-B');
+  assert.equal(fileBase('...', at), '2026-01-05 09.07 Meeting');
 });

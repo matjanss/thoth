@@ -15,7 +15,7 @@ const ACCESS = { mode: 'readwrite' };
 export const isAllowed = async (folder) => (await folder.queryPermission(ACCESS)) === 'granted';
 export const askAccess = async (folder) => (await folder.requestPermission(ACCESS)) === 'granted'; // Only right after a click
 
-async function exists(folder, name) {
+export async function fileExists(folder, name) {
   try {
     await folder.getFileHandle(name);
     return true;
@@ -30,14 +30,14 @@ async function exists(folder, name) {
 export async function freeName(folder, base, endings) {
   for (let i = 1; ; i++) {
     const name = i === 1 ? base : `${base} (${i})`;
-    const taken = await Promise.all(endings.map((ending) => exists(folder, name + ending)));
+    const taken = await Promise.all(endings.map((ending) => fileExists(folder, name + ending)));
     if (!taken.includes(true)) return name;
   }
 }
 
 // Resolves once the file is complete. Until then, the browser keeps what was there before.
 export async function writeFile(folder, name, content) {
-  const isNew = !(await exists(folder, name));
+  const isNew = !(await fileExists(folder, name));
   const file = await folder.getFileHandle(name, { create: true });
   const blob = new Blob([content]);
   try {
@@ -50,3 +50,7 @@ export async function writeFile(folder, name, content) {
     throw error;
   }
 }
+
+export const deleteFile = async (folder, name) => {
+  if (await fileExists(folder, name)) await folder.removeEntry(name);
+};

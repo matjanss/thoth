@@ -1,0 +1,170 @@
+// A meeting as one ZIP file, that opens without Thoth and can be added to another Thoth, such as from a phone to a
+// computer. With several meetings in one ZIP, each has its own folder. In it are:
+// - transcript.md, summary.md, recording.mp3 and documents/, for people
+// - meeting.json: everything Thoth knows about the meeting
+// - signature/: the seals; see seal.js
+import { toMarkdown } from './format.js';
+import { checksums } from './hash.js';
+import { codeOf, isGenuine, makeSeal, readSeal, signatureFile, signatureText } from './seal.js';
+import { makeZip, readZip } from './zip.js';
+
+const FORMAT = 'thoth-meeting';
+const SIGNATURE = 'signature/';
+const HOW = `How to check these signatures
+
+In Thoth: open Recordings, choose "Check a file" and pick the ZIP file.
+
+Without Thoth, on a computer with sha256sum and OpenSSL, in the folder that holds "signature":
+
+  openssl dgst -sha256 -verify signature/contents-key.pem -signature signature/contents.sig signature/contents.txt
+  sha256sum -c signature/contents.txt
+
+The first says whether the list is as it was signed, and the second whether the files are as in the list.
+"recording" instead of "contents" checks the signature that Thoth made as soon as the recording ended.
+
+What it proves: the files have not changed since they were signed, by the browser that holds the key.
+What it doesn't prove: the name of the signer and the time come from that computer, and nobody else confirmed them.
+Compare the code of the key with the signer. To be able to prove the date, send the code of the recording to the
+people in the meeting on the same day.
+`;
+
+const json = (value) => new Blob([JSON.stringify(value)], { type: 'application/json' });
+
+// The files of one meeting. `sound` is its recording as { blob, peaks, seconds, sha256 }, if it goes along.
+export async function meetingFiles(meeting, { sound, documents = [], signer }) {
+  const { id, title, source, date, segments, names, summary, seal } = meeting;
+  const files = [];
+  const used = new Set();
+  const free = (name) => {
+    const safe = name.replace(/[\p{Cc}<>:"/\\|?*]+/gu, '-').replace(/^\.+/, '') || 'document';
+    let result = safe;
+    for (let i = 2; used.has(result.toLowerCase()); i++) result = safe.replace(/(\.[^.]*)?$/, ` (${i})$1`);
+    used.add(result.toLowerCase());
+    return `documents/${result}`;
+  };
+  if (segments.length) files.push({ name: 'transcript.md', blob: new Blob([toMarkdown({ title, source, date, segments, names })]) });
+  if (summary) files.push({ name: 'summary.md', blob: new Blob([`${summary.text}\n`]) });
+  if (sound) files.push({ name: 'recording.mp3', blob: sound.blob });
+  const about = [];
+  for (const { id: _, meeting: __, blob, text: ___, ...facts } of documents) {
+    const name = free(facts.name);
+    files.push({ name, blob });
+    about.push({ ...facts, file: name });
+  }
+  const { recording, terms, unsaved, saved, origin, bytes, soundRemoved, words, people, language, ...facts } = meeting;
+  files.push({ name: 'meeting.json', blob: json({ format: FORMAT, version: 1, ...facts, documents: about, ...(sound && { sound: { peaks: [...sound.peaks], seconds: sound.seconds } }) }) });
+  for (const file of files) Object.assign(file, await checksums(file.blob));
+  if (seal && sound) files.push(...sealFiles('recording', seal));
+  try {
+    const contents = await makeSeal({ What: 'the contents of a meeting', Meeting: id, 'Signed by': signer }, files);
+    files.push(...sealFiles('contents', contents), { name: `${SIGNATURE}how-to-check.txt`, blob: new Blob([HOW]) });
+  } catch {
+    // This browser can't keep a key, for example in a private window. The files go without a signature.
+  }
+  return files;
+}
+
+const sealFiles = (name, seal) => [
+  { name: `${SIGNATURE}${name}.txt`, blob: new Blob([seal.list]) },
+  { name: `${SIGNATURE}${name}.sig`, blob: signatureFile(seal) },
+  { name: `${SIGNATURE}${name}-key.pem`, blob: new Blob([seal.key]) },
+];
+
+export { makeZip };
+
+// Reads all meetings in a ZIP. Each is { meeting, sound, documents, check, recordingCheck, seal }.
+export async function readPackage(blob) {
+  const files = await readZip(blob);
+  const found = [];
+  for (const name of files.keys()) {
+    if (!/(^|\/)meeting\.json$/.test(name) || name.includes('/documents/') || name.startsWith('documents/')) continue;
+    const base = name.slice(0, -'meeting.json'.length);
+    const get = async (file) => (files.has(base + file) ? files.get(base + file)() : undefined);
+    const own = [...files.keys()].filter((file) => file.startsWith(base)).map((file) => file.slice(base.length));
+    found.push(await readMeeting(get, own));
+  }
+  if (!found.length) throw new Error('This ZIP file holds no meetings from Thoth.');
+  return found;
+}
+
+async function readMeeting(get, own) {
+  let raw;
+  try {
+    raw = JSON.parse(await (await get('meeting.json')).text());
+  } catch {
+    throw new Error('A meeting in this file is damaged.');
+  }
+  const { documents, sound, ...meeting } = cleanMeeting(raw);
+  const mp3 = await get('recording.mp3');
+  const files = [];
+  for (const { file, ...facts } of documents) {
+    const content = await get(file);
+    if (content) files.push({ ...facts, blob: content });
+  }
+  const seal = await readSealFiles(get, 'recording');
+  const contents = await readSealFiles(get, 'contents');
+  return {
+    meeting,
+    sound: mp3 && { blob: new Blob([mp3], { type: 'audio/mpeg' }), peaks: sound.peaks, seconds: sound.seconds || meeting.duration },
+    documents: files,
+    seal,
+    check: contents ? await checkFiles(contents, get, own) : { state: 'unsigned' },
+  };
+}
+
+async function readSealFiles(get, name) {
+  const [list, signature, key] = await Promise.all([`${name}.txt`, `${name}.sig`, `${name}-key.pem`].map((file) => get(SIGNATURE + file)));
+  return list && signature && key ? { list: await list.text(), signature: await signatureText(signature), key: await key.text() } : undefined;
+}
+
+// Whether the files are as they were signed: { state: 'same' | 'changed', files, by, at, code, key }
+export async function checkFiles(seal, get, own) {
+  const { facts, files } = readSeal(seal);
+  const about = { by: facts['Signed by'], at: Date.parse(facts.Signed), key: seal.key };
+  if (!(await isGenuine(seal))) return { ...about, state: 'changed', files: ['the list of files'] };
+  const wrong = [];
+  for (const [name, sum] of files) {
+    const file = await get(name);
+    if (!file || (await checksums(file)).sha256 !== sum) wrong.push(name);
+  }
+  // Something that was added is a change too.
+  for (const name of own) if (!files.has(name) && !name.startsWith(SIGNATURE)) wrong.push(name);
+  return { ...about, code: await codeOf(seal.key), state: wrong.length ? 'changed' : 'same', files: wrong };
+}
+
+export const checkSound = (seal, blob) => checkFiles(seal, async (name) => (name === 'recording.mp3' ? blob : undefined), []);
+
+// A file can come from anywhere, so only what has the right form is taken over.
+export function cleanMeeting(raw) {
+  if (raw?.format !== FORMAT || typeof raw.id !== 'string' || !raw.id || !Array.isArray(raw.segments)) throw new Error('A meeting in this file is damaged.');
+  if (raw.version > 1) throw new Error('This file was made by a newer version of Thoth. Reload this page to update it.');
+  const text = (value, length = 200) => (typeof value === 'string' && value ? value.slice(0, length) : undefined);
+  const number = (value) => (Number.isFinite(value) ? value : undefined);
+  const flag = (value) => (value === true ? true : undefined);
+  const speaker = (value) => (Number.isInteger(value) && value >= 0 && value < 100 ? value : undefined);
+  const moment = (value) => (Number.isFinite(value) && Math.abs(value) < 8.64e15 ? value : undefined);
+  const tidy = (object) => Object.fromEntries(Object.entries(object).filter(([, value]) => value !== undefined));
+  const timed = (item) => ({ start: number(item?.start) ?? 0, end: number(item?.end) ?? 0, text: String(item?.text ?? ''), speaker: speaker(item?.speaker) });
+  const segmentsOf = (list) => list.map((item) => tidy({
+    ...timed(item),
+    ...(Array.isArray(item?.words) && { words: item.words.map((word) => tidy(timed(word))) }),
+    language: /^[a-z]{2}$/.test(item?.language) ? item.language : undefined,
+    track: ['mic', 'call', 'all'].includes(item?.track) ? item.track : undefined,
+  }));
+  const namesOf = (names) => Object.fromEntries(Object.entries(names ?? {}).filter(([key, name]) => /^\d{1,2}$/.test(key) && typeof name === 'string').map(([key, name]) => [key, name.slice(0, 60)]));
+  const summaryOf = (summary) => (typeof summary?.text === 'string' ? tidy({ text: summary.text, by: text(summary.by) ?? 'a language model', date: text(summary.date) ?? '', cut: flag(summary.cut), seconds: number(summary.seconds) }) : undefined);
+  return tidy({
+    id: raw.id.slice(0, 100),
+    title: text(raw.title), titleBy: raw.titleBy === 'model' ? 'model' : undefined, source: text(raw.source, 300) ?? 'Meeting', date: text(raw.date) ?? '',
+    duration: number(raw.duration) ?? 0, elapsed: number(raw.elapsed), model: text(raw.model, 20), live: flag(raw.live),
+    at: moment(raw.at), when: moment(raw.when), created: moment(raw.created) ?? Date.now(), changed: moment(raw.changed) ?? 0,
+    names: namesOf(raw.names), segments: segmentsOf(raw.segments), summary: summaryOf(raw.summary),
+    previous: Array.isArray(raw.previous?.segments) ? tidy({ segments: segmentsOf(raw.previous.segments), names: namesOf(raw.previous.names), model: text(raw.previous.model, 20) }) : undefined,
+    category: text(raw.category, 60), categoryBy: ['user', 'model'].includes(raw.categoryBy) ? raw.categoryBy : undefined,
+    tags: Array.isArray(raw.tags) ? raw.tags.slice(0, 30).map(({ name, auto } = {}) => tidy({ name: text(name, 40), auto: flag(auto) })).filter(({ name }) => name) : undefined,
+    notes: text(raw.notes, 20000), keep: flag(raw.keep), anonymised: moment(raw.anonymised),
+    documents: (Array.isArray(raw.documents) ? raw.documents : []).slice(0, 500).filter((file) => typeof file?.name === 'string' && typeof file.file === 'string')
+      .map(({ name, kind, use, file, added }) => ({ name: name.slice(0, 200), kind: ['agenda', 'template'].includes(kind) ? kind : 'document', use: use === true, file, added: moment(added) ?? Date.now() })),
+    sound: { peaks: Array.isArray(raw.sound?.peaks) ? raw.sound.peaks.slice(0, 5000).map((peak) => number(peak) ?? 0) : [], seconds: number(raw.sound?.seconds) },
+  });
+}

@@ -1,13 +1,20 @@
 import { decode, peaks, recordingSources, SAMPLE_RATE, startRecording, toWav } from './audio.js';
 import { joinTurns, mix, placeOf } from './calls.js';
 import {
-  buildCues, countWords, cueIndexAt, fileBase, listSpeakers, shortTime, speakerName, timestamp, toMarkdown, toSrt, toText, toVtt,
+  buildCues, countWords, cueIndexAt, listSpeakers, shortTime, speakerName, timestamp, toMarkdown, toSrt, toText, toVtt,
 } from './format.js';
 import { assignSpeaker, cleanName, speakerFor, speakersIn } from './speakers.js';
 import { liveFeed } from './live.js';
 import { mp3Writer, toMp3 } from './mp3.js';
-import { askAccess, canPick, freeName, isAllowed, pickFolder, writeFile } from './folder.js';
+import { askAccess, canPick, deleteFile, fileExists, freeName, isAllowed, pickFolder, writeFile } from './folder.js';
 import { getRecording, loadFolder, putRecording, saveFolder } from './recordings.js';
+import * as archive from './archive.js';
+import { MOBILE, SAFARI } from './device.js';
+import { KINDS, opensAs } from './documents.js';
+import { $, download, element, icon, megabytes } from './dom.js';
+import { labelRequest, readLabels } from './labels.js';
+import { attach, chosenMeeting, exportMeetings, importFiles, openLibrary, refreshLibrary, setUpLibrary, showOptions } from './library.js';
+import * as meetings from './meetings.js';
 import { markdownElements } from './markdown.js';
 import { MODELS, SPEAKERS, SPEECH, SUMMARIES, summaryFits } from './models.js';
 import * as store from './store.js';
@@ -43,22 +50,21 @@ const COLOURS = 8; // Speaker colours in style.css
 const PEAKS = 2000; // Kept with a recording for the waveform, which never has more bars
 const BAR = 4; // Pixels per waveform bar, gap included.
 
-const $ = (id) => document.getElementById(id);
 const player = $('audio');
-// An iPad says that it is a Mac, but no Mac has a touch screen.
-const MOBILE = /iPhone|iPad|Android/.test(navigator.userAgent) || (/Mac/.test(navigator.platform) && navigator.maxTouchPoints > 1);
 
 let worker;
 let modelState = 'unknown'; // unknown, absent, stored, loading, ready
 let loaded; // What the worker has loaded: { dtype, speakers }
 let stored = {}; // Per model { bytes, complete }
-let current; // The transcript on screen: { id, source, date, duration, segments, names, elapsed, model }
+let current; // The transcript on screen: { id, source, date, duration, segments, names, elapsed, model }. With `again`, it
+// is a second try, which is not saved until it is complete.
+let files = []; // The documents of the meeting on screen
 let earlier = []; // The segments before each correction, for undoing
 let cues = [];
 let activeCue = -1;
-let audio; // What the player has: { name, duration, peaks, tracks, at, recording, mp3, making }. An older recording
+let audio; // What the player has: { name, duration, peaks, tracks, at, meeting, recording, mp3, making }. An older recording
 // has no `tracks`, the samples, until it is transcribed again. `mp3` is there once `making` resolves. `at` is when a
-// recording started.
+// recording started, and `meeting` the id of the meeting it belongs to.
 let listeningTo; // The speaker whose Listen button started the player
 let bars = [];
 let recording;
@@ -74,24 +80,12 @@ let wakeLock;
 let folder; // Where to save by itself, if the user picked a folder
 let saving = Promise.resolve(); // Files are written one after the other.
 let unwritten = 0; // How many of those jobs are not finished
-const places = new Map(); // Per id of a transcript that was saved in a folder: { folder, name }
-const savedRecordings = new Set(); // Transcribing again must not save the same recording twice.
+let libraryOpen = false;
+const RECENT = 6; // Meetings in the side panel of a computer
 let device; // What this computer has for writing summaries; see summaryFits()
 let writer; // The worker that does it
 let writing; // The summary being written: { id, text, waiting, about }, about the transcript with that id, and
 // `waiting` lasts until the model is on this computer
-
-const element = (tag, text, props = {}) => Object.assign(document.createElement(tag), { textContent: text, ...props });
-function icon(name) {
-  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  const use = document.createElementNS('http://www.w3.org/2000/svg', 'use');
-  use.setAttribute('href', `#i-${name}`);
-  svg.setAttribute('class', 'icon');
-  svg.setAttribute('aria-hidden', 'true');
-  svg.append(use);
-  return svg;
-}
-const megabytes = (bytes) => (bytes < 1e9 ? `${Math.round(bytes / 1e6)} MB` : `${(bytes / 1e9).toFixed(1)} GB`);
 
 function showError(text = '') {
   $('error').textContent = text;
@@ -113,7 +107,7 @@ function refreshControls() {
   document.querySelectorAll('[data-export], #summarise, #saveRequest').forEach((button) => (button.disabled = !hasText));
   if ($('writer').value === 'device' && (writing || recording || starting)) $('summarise').disabled = true;
   $('loadModel').disabled = $('summariser').disabled = Boolean(writing);
-  document.querySelectorAll('#history button, #clearHistory').forEach((button) => (button.disabled = busy || Boolean(live)));
+  document.querySelectorAll('#history button, #clearHistory, #sendAll').forEach((button) => (button.disabled = busy || Boolean(live)));
   document.querySelectorAll('#transcript .who').forEach((button) => (button.disabled = busy || Boolean(live)));
   document.querySelectorAll('.listen').forEach((button) => (button.disabled = busy || Boolean(live) || !audio));
   $('saveRecording').hidden = !audio?.mp3 || audio.recording !== current?.recording;
@@ -124,9 +118,20 @@ function refreshControls() {
   });
   $('working').hidden = !busy;
   $('chooseHere').disabled = $('choose').disabled;
-  $('empty').hidden = Boolean(current) || busy || Boolean(recording);
-  $('listening').hidden = Boolean(current) || !recording;
-  $('document').hidden = !current;
+  $('library').hidden = !libraryOpen;
+  $('libraryOpen').setAttribute('aria-pressed', String(libraryOpen));
+  $('empty').hidden = libraryOpen || Boolean(current) || busy || Boolean(recording);
+  $('listening').hidden = libraryOpen || Boolean(current) || !recording;
+  $('document').hidden = libraryOpen || !current;
+  const kind = current && !busy && !live && !recording && !current.segments.length && meetings.get(current.id) && meetings.kindOf(meetings.get(current.id));
+  $('noText').hidden = !kind;
+  $('noTextGo').hidden = kind !== 'recording';
+  $('noTextNote').textContent = kind === 'recording'
+    ? 'This recording has no transcript yet.'
+    : 'Nothing is recorded yet. Press Record, or drop an audio file here, and it becomes part of this meeting.';
+  $('noTextGo').disabled = $('again').disabled || !audio;
+  $('again').lastChild.textContent = current && !current.segments.length && !busy ? 'Transcribe' : 'Transcribe again';
+  $('savePackage').hidden = !current || !meetings.get(current.id);
   $('recordBar').hidden = !recording;
   $('audioInfo').hidden = Boolean(recording);
   $('playerMore').hidden = $('player').hidden;
@@ -154,6 +159,7 @@ function askFirst({ title, text, small, yes }) {
   $('askTitle').textContent = title;
   $('askText').textContent = text;
   $('askSmall').textContent = small;
+  $('askSmall').hidden = !small;
   $('askYes').textContent = yes;
   dialog.returnValue = 'no'; // Also the answer when the dialog is closed with Escape.
   dialog.showModal();
@@ -357,13 +363,15 @@ const handlers = {
       $('transcript').replaceChildren(...current.segments.map(paragraph));
       showCues();
     }
+    if (current.again && !stopped && current.segments.length) keepPrevious();
     if (current.segments.length) saveCurrent();
     // One side without speech can mean that the wrong microphone or tab was recorded.
     const silent = audio.tracks.call && ['mic', 'call'].find((side) => !current.segments.some((s) => s.track === side));
     const note = silent && `No speech was found ${silent === 'mic' ? 'from the microphone' : 'in the call'}.`;
     const item = current;
+    const sound = audio;
     finish(stopped ? 'Stopped.' : current.segments.length ? note : 'No speech was found.');
-    if (!stopped && item.segments.length) autoSave(item, audio); // One that was stopped is not complete.
+    if (!stopped && item.segments.length) complete(item, sound); // One that was stopped is not complete.
   },
   // Part of the stored models is gone, for example because the browser made room. Starting again asks the user.
   missing() {
@@ -446,6 +454,13 @@ function showMain() {
   if (matchMedia('(max-width: 820px)').matches) $('main').scrollIntoView();
 }
 
+function showTitle() {
+  const meeting = meetings.get(current?.id);
+  $('title').textContent = current ? meetings.titleOf(meeting ?? current) : '';
+  $('detailsOpen').hidden = MOBILE || !meeting;
+  $('labels').replaceChildren(...[meeting?.category, ...(meeting?.tags ?? []).map(({ name }) => name)].filter(Boolean).map((name) => element('span', name, { className: 'tag' })));
+}
+
 function showFacts(note = '') {
   const facts = [note];
   if (current?.segments.length) {
@@ -456,7 +471,7 @@ function showFacts(note = '') {
     if (Object.hasOwn(SPEECH, current.model ?? '')) facts.push(SPEECH[current.model].name);
     if (current.elapsed) facts.push(`${(current.duration / current.elapsed).toFixed(1)} times real time`);
   }
-  $('title').textContent = current?.source ?? '';
+  showTitle();
   $('facts').textContent = facts.filter(Boolean).join(' · ');
   $('emptyNote').textContent = current ? '' : note;
 }
@@ -465,6 +480,8 @@ function showTranscript(item) {
   current = item;
   $('savedNote').hidden = true;
   $('summaryStatus').hidden = true;
+  files = [];
+  readDocuments();
   earlier = [];
   $('transcript').replaceChildren(...(item?.segments.map(paragraph) ?? []));
   showCues();
@@ -475,14 +492,61 @@ function showTranscript(item) {
 }
 
 function saveCurrent() {
-  if (!store.saveTranscript(current)) showError('This browser could not save the transcript. Download it before you close the page.');
-  showHistory();
+  if (current.again) return;
+  meetings.save(current).catch(() => showError('This browser could not save the transcript. Download it before you close the page.'));
 }
 
-function startTranscript(source, duration, names = {}) {
+// The transcript that was there before, in case the new one is worse.
+function keepPrevious() {
+  const { segments, names, model } = current.again;
+  if (segments.length) current.previous = { segments, names, model };
+  delete current.again;
+}
+
+// Shows what the archive has, for a meeting that was changed elsewhere.
+async function showAgain(id) {
+  const item = await meetings.load(id);
+  if (current?.id !== id || busy || live) return;
+  if (item) showTranscript(item);
+  else {
+    closeAudio();
+    showTranscript(undefined);
+  }
+  if (item?.recording !== audio?.recording) closeAudio();
+}
+
+async function openMeeting(id, tab = 'text') {
+  if (busy || live || recording) {
+    showError('Thoth is still working on another meeting. Wait until it is done, or stop it first.');
+    return false;
+  }
+  showError();
+  const item = await meetings.load(id);
+  if (!item) return false;
+  libraryOpen = false;
+  closeAudio();
+  showTranscript(item);
+  showTab(tab);
+  $('document').scrollIntoView({ block: 'start' });
+  await openRecording(item);
+  cleanUp(); // The meeting that was open before may have been waiting for it.
+  return true;
+}
+
+// The documents are read apart, because a summary needs them at the moment of the click.
+async function readDocuments() {
+  const id = current?.id;
+  const found = id && meetings.get(id)?.documents?.length ? await meetings.documentsOf(id).catch(() => []) : [];
+  if (id !== current?.id) return;
+  files = found;
+  showFiles();
+}
+
+function startTranscript(id, source, duration, names = {}) {
   $('savedNote').hidden = true;
   $('summaryStatus').hidden = true;
-  current = { id: crypto.randomUUID(), source, date: new Date().toLocaleString(), duration, segments: [], names, model: $('speech').value };
+  libraryOpen = false;
+  current = { id, source, date: new Date().toLocaleString(), duration, segments: [], names, model: $('speech').value };
   earlier = [];
   atEnd = true;
   $('transcript').replaceChildren();
@@ -490,6 +554,7 @@ function startTranscript(source, duration, names = {}) {
   showFacts();
   showNames();
   showSummary();
+  readDocuments();
 }
 
 async function transcribe(names = {}) {
@@ -500,8 +565,14 @@ async function transcribe(names = {}) {
   }
   busy = true;
   job = {};
-  startTranscript(audio.name, audio.duration, names);
+  const { meeting } = audio;
+  const before = meetings.get(meeting)?.words ? await meetings.load(meeting) : undefined;
+  startTranscript(meeting, before?.source ?? audio.name, audio.duration, names);
   Object.assign(current, { recording: audio.recording, at: audio.at });
+  if (before) {
+    current.again = before;
+    current.summary = undefined;
+  }
   $('workText').textContent = 'Waiting for the speech models…';
   $('workProgress').value = 0;
   refreshControls();
@@ -521,7 +592,17 @@ function finish(note) {
   }
   partial?.remove();
   partial = undefined;
-  if (current && !current.segments.length) showTranscript(undefined);
+  if (current?.again) { // Not completed: what was there before is still in the archive.
+    showTranscript(current.again);
+    note = [note, 'The transcript that was there before is kept.'].filter(Boolean).join(' ');
+  } else if (current && !current.segments.length) {
+    const { id } = current;
+    if (audio && !audio.at && meetings.get(id)?.recording === audio.recording && !meetings.get(id).documents?.length) {
+      audio.dropped = true; // An opened file still exists outside Thoth. A recording doesn't, so that one stays.
+      meetings.remove([id]);
+    } else if (audio?.at) note = [note, 'The recording is kept, so you can try again.'].filter(Boolean).join(' ');
+    showTranscript(undefined);
+  }
   showFacts(note);
   showNames();
   refreshControls();
@@ -540,15 +621,18 @@ $('stop').addEventListener('click', () => {
   }
 });
 
-$('clear').addEventListener('click', () => showTranscript(undefined));
+$('clear').addEventListener('click', () => {
+  showTranscript(undefined);
+  cleanUp();
+});
 
 // Live transcript
 
-function startLive(name) {
+function startLive(name, id) {
   live = { sent: 0, heard: 0, end: 0 };
   job = {};
   dropAudio(); // The player gets this recording when it ends.
-  startTranscript(name, 0);
+  startTranscript(id, name, 0);
   current.live = true;
   getWorker().postMessage({ type: 'liveStart', language: $('language').value, mode: $('mode').value, isCall: $('source').value !== 'mic' });
   showLive();
@@ -607,11 +691,9 @@ function finishLive(name, tracks) {
 // Speakers
 
 function saveCorrection() {
-  if (!store.updateTranscript(current)) showError('This browser could not save the correction. Download the transcript before you close the page.');
-  saveAgain(current);
+  if (meetings.get(current.id)) meetings.save(current).catch(() => showError('This browser could not save the correction. Download the transcript before you close the page.'));
   showCues();
   showFacts();
-  showHistory();
 }
 
 function playFrom(seconds, speaker) {
@@ -764,7 +846,7 @@ $('assign').addEventListener('click', () => {
 
 // `call` is the other side of a recorded call, `sound` the MP3 that was made of both while
 // recording and `at` the moment that started.
-async function openAudio(blob, name, { call, sound, at } = {}) {
+async function openAudio(blob, name, { call, sound, at, meeting = plannedOnScreen() } = {}) {
   showError();
   busy = true;
   refreshControls();
@@ -780,14 +862,17 @@ async function openAudio(blob, name, { call, sound, at } = {}) {
     showError(`This browser could not read the audio in “${name}”.`);
     return;
   }
-  showAudio(name, tracks, { sound, at });
+  showAudio(name, tracks, { sound, at, meeting });
   transcribe();
 }
 
-function showAudio(name, tracks, { sound, at }) {
+// A planned meeting that is on screen gets what is recorded or opened next.
+const plannedOnScreen = () => (!libraryOpen && meetings.get(current?.id) && meetings.kindOf(meetings.get(current.id)) === 'planned' ? current.id : crypto.randomUUID());
+
+function showAudio(name, tracks, { sound, at, meeting }) {
   const samples = tracks.all ?? mix(tracks.mic, tracks.call);
   dropAudio();
-  audio = { name, duration: samples.length / SAMPLE_RATE, peaks: peaks(samples, PEAKS), tracks, at, recording: crypto.randomUUID() };
+  audio = { name, duration: samples.length / SAMPLE_RATE, peaks: peaks(samples, PEAKS), tracks, at, meeting, recording: crypto.randomUUID() };
   audio.making = makeMp3(audio, samples, sound);
   showPlayer(toWav(samples));
 }
@@ -807,9 +892,21 @@ async function makeMp3(item, samples, sound) {
   await keepRecording(item);
 }
 
-async function keepRecording({ recording: id, mp3, peaks: levels, duration }) {
+// Puts the recording in the archive, with its seal, also when there is no transcript yet.
+async function keepRecording(item) {
+  const { recording: id, mp3, peaks: levels, duration, meeting, name, at } = item;
+  if (item.dropped) return;
   try {
     await putRecording({ id, blob: mp3, peaks: levels, seconds: duration });
+    item.seal ??= await archive.sealRecording(item, meeting).catch(() => undefined);
+    if (item.dropped) {
+      await meetings.dropRecordings([id]);
+      return;
+    }
+    const facts = { recording: id, bytes: mp3.size, seal: item.seal, soundRemoved: undefined };
+    if (!meetings.get(meeting)) await meetings.save({ id: meeting, source: name, date: new Date().toLocaleString(), at, segments: [] });
+    const { words } = meetings.get(meeting);
+    await meetings.update(meeting, words ? facts : { ...facts, source: name, duration, ...(at && { at, when: at }) });
     $('stored').textContent = megabytes(await store.storageUsed());
   } catch (error) {
     const reason = error?.name === 'QuotaExceededError' ? 'There is no room in this browser to keep this recording' : 'This browser could not keep this recording';
@@ -822,13 +919,13 @@ async function openRecording(item) {
   if (!item.recording) return;
   const found = await getRecording(item.recording).catch(() => undefined);
   if (!found || current !== item || audio || recording || busy) return;
-  audio = { name: item.source, duration: found.seconds, peaks: found.peaks, at: item.at, recording: item.recording, mp3: found.blob };
+  audio = { name: item.source, duration: found.seconds, peaks: found.peaks, at: item.at, meeting: item.id, recording: item.recording, mp3: found.blob, seal: item.seal };
   showPlayer(found.blob);
 }
 
 // Lets go of the audio in the player. Its recording stays if it has a transcript.
 function dropAudio() {
-  if (audio) store.dropUnused(audio.recording);
+  if (audio) meetings.dropRecordings([audio.recording]).catch(() => {});
   audio = undefined;
 }
 
@@ -887,7 +984,7 @@ $('speed').addEventListener('change', () => {
 // The same audio gives the same speaker numbers, so the names still fit. Except for a call that was written while
 // recording: its parts were in another order, so its speakers can be numbered differently.
 // Nor for a call from the history, of which the two sides are now one.
-$('again').addEventListener('click', async () => {
+async function transcribeAgain() {
   const wasCall = current?.segments.some((segment) => segment.track);
   if (!audio.tracks) {
     showError();
@@ -904,9 +1001,12 @@ $('again').addEventListener('click', async () => {
       return;
     }
   }
-  if (audio.mp3) keepRecording(audio); // Its transcript, and so the recording, can have been deleted.
+  audio.dropped = false;
+  if (audio.mp3 && !meetings.get(audio.meeting)?.recording) await keepRecording(audio); // The meeting can have been deleted.
   transcribe(wasCall && (current.live || !audio.tracks.call) ? {} : { ...current?.names });
-});
+}
+$('again').addEventListener('click', transcribeAgain);
+$('noTextGo').addEventListener('click', transcribeAgain);
 
 for (const id of ['choose', 'chooseHere']) $(id).addEventListener('click', () => $('file').click());
 $('file').addEventListener('change', () => {
@@ -939,8 +1039,16 @@ window.addEventListener('dragleave', (event) => {
 window.addEventListener('drop', (event) => {
   event.preventDefault();
   document.body.classList.remove('drop');
-  const [file] = event.dataTransfer.files;
-  if (file && !$('choose').disabled && !document.querySelector('dialog[open]')) openAudio(file, file.name);
+  const list = [...event.dataTransfer.files];
+  const [file] = list;
+  if (!file || document.querySelector('dialog[open]')) return;
+  // Documents go to the meeting in view, archives are added, and anything else is audio.
+  const target = libraryOpen ? chosenMeeting() : current?.id;
+  const isSound = /^(audio|video)\//.test(file.type) || /\.(mp3|m4a|wav|ogg|opus|flac|aac|webm|mp4|mov|mkv)$/i.test(file.name);
+  if (/\.(zip|thoth)$/i.test(file.name)) importFiles(list);
+  else if (!isSound && !MOBILE && meetings.get(target)) attach(target, list);
+  else if (!isSound && (opensAs(file.name) || /\.(docx?|pptx?|xlsx?|odt)$/i.test(file.name))) showError('Open a meeting first, or choose one under Recordings, and drop its documents there.');
+  else if (!$('choose').disabled) openAudio(file, file.name);
 });
 
 // Time limit
@@ -980,6 +1088,7 @@ $('record').addEventListener('click', async () => {
   showError();
   player.pause();
   let sound; // The MP3, made while recording
+  const meeting = plannedOnScreen();
   starting = true;
   refreshControls();
   if (!(await loadModel())) { // Asked now, so that the models are ready by the time the recording ends.
@@ -1021,7 +1130,7 @@ $('record').addEventListener('click', async () => {
       feedLive(blocks, rate);
     };
     recording = await startRecording(source, { onLevel, onMicLost, onSound });
-    if (recording.tapped && $('live').checked) startLive(`${source === 'mic' ? 'Recording' : 'Call'} ${new Date().toLocaleString()}`);
+    if (recording.tapped && $('live').checked) startLive(`${source === 'mic' ? 'Recording' : 'Call'} ${new Date().toLocaleString()}`, meeting);
     else if ($('live').checked) showError('This browser could not show the text while recording. The recording is transcribed when it ends.');
   } catch (error) {
     sound?.cancel();
@@ -1031,6 +1140,7 @@ $('record').addEventListener('click', async () => {
     starting = false;
     refreshControls();
   }
+  libraryOpen = false;
   bars = [];
   $('recordLabel').textContent = 'Stop recording';
   $('record').classList.add('on');
@@ -1056,13 +1166,13 @@ $('record').addEventListener('click', async () => {
   const tracks = live?.feed?.end();
   // If sound went missing on its way to the live transcript, the recording itself is transcribed.
   if (tracks && (tracks.all ?? tracks.mic).length / SAMPLE_RATE > seconds - MISSING) {
-    showAudio(name, tracks, { sound, at });
+    showAudio(name, tracks, { sound, at, meeting });
     finishLive(name, tracks);
   } else {
     if (live) dropWorker(); // It may still be writing parts.
     dropLive();
     if (!worker) await checkModel();
-    openAudio(mic, name, { call, sound, at });
+    openAudio(mic, name, { call, sound, at, meeting });
   }
 });
 
@@ -1146,31 +1256,27 @@ $('copy').addEventListener('click', async () => {
 });
 
 const exporters = {
-  md: () => toMarkdown(current),
+  md: () => toMarkdown({ ...current, title: meetings.get(current.id)?.title }),
   txt: () => toText(current.segments, current.names),
   srt: () => toSrt(cues, current.names),
   vtt: () => toVtt(cues, current.names),
 };
-const fileName = (text) => text.replace(/\.[^.]{1,5}$/, '').replace(/[^\p{L}\p{N}]+/gu, '-');
+const fileName = (item) => (meetings.titleOf(meetings.get(item.id) ?? item)).replace(/\.[^. ]{1,5}$/, '').replace(/[^\p{L}\p{N}]+/gu, '-');
 
 $('saveRecording').addEventListener('click', () => {
   $('downloads').open = false;
-  download(audio.mp3, `${fileName(current.source)}.mp3`);
+  download(audio.mp3, `${fileName(current)}.mp3`);
 });
-
-function download(content, name) {
-  const link = document.createElement('a');
-  link.href = URL.createObjectURL(content instanceof Blob ? content : new Blob([content], { type: 'text/plain' }));
-  link.download = name;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(link.href), 10000);
-}
+$('savePackage').addEventListener('click', () => {
+  $('downloads').open = false;
+  exportMeetings([current.id]);
+});
 
 document.querySelectorAll('[data-export]').forEach((button) => {
   button.addEventListener('click', () => {
     const type = button.dataset.export;
     $('downloads').open = false;
-    download(exporters[type](), `${fileName(current.source)}.${type}`);
+    download(exporters[type](), `${fileName(current)}.${type}`);
   });
 });
 
@@ -1186,32 +1292,31 @@ $('downloads').addEventListener('keydown', ({ key }) => {
 
 // Saving by itself
 
-async function autoSave(item, sound) {
-  const where = $('autoSave').value;
-  if (!where) return;
+// What happens once a transcript is complete.
+async function complete(item, sound) {
   unwritten++;
   try {
     await sound.making;
-    if (where === 'folder') await saveToFolder(item, sound);
-    else saveToDownloads(item, sound);
+    if (archive.options.labels && !MOBILE) await archive.label(item.id);
+    const where = $('autoSave').value;
+    if (where === 'folder') await saveToFolder([item.id]);
+    else if (where === 'downloads') await saveToDownloads(item.id);
+  } catch (error) {
+    showError(`The meeting could not be saved as a file: ${error.message} It is still in Thoth.`);
   } finally {
     unwritten--;
   }
 }
 
-// The page can't see whether a download arrived, or was refused. So the transcript stays in the list.
-function saveToDownloads(item, { mp3, recording: id }) {
-  const name = fileBase(item);
-  download(toMarkdown(item), `${name}.md`);
-  if (mp3 && !savedRecordings.has(id)) {
-    savedRecordings.add(id);
-    setTimeout(() => download(mp3, `${name}.mp3`), 1000); // Safari drops a download that comes right after another.
-  }
-  noteSaved(item, `Sent to Downloads as “${name}”. If your browser asks, allow it to download more than one file. Names and corrections you add now are not in that file.`);
+// The page can't see whether a download arrived, or was refused. So the meeting stays in the archive.
+async function saveToDownloads(id) {
+  const { blob, name } = await archive.pack([id]);
+  download(blob, name);
+  noteSaved(id, `Sent to Downloads as “${name}”. Names and corrections you add now are not in that file.`);
 }
 
-function noteSaved(item, text) {
-  if (current?.id !== item.id) return;
+function noteSaved(id, text) {
+  if (current?.id !== id) return;
   $('savedNote').textContent = text;
   $('savedNote').hidden = false;
 }
@@ -1223,73 +1328,81 @@ function queue(job) {
   return saving;
 }
 
-// The transcript leaves the list of this browser only after its files are complete.
-const saveToFolder = (item, sound) =>
-  queue(async () => {
-    try {
-      if (!folder || !(await isAllowed(folder))) throw new DOMException('', 'NotAllowedError');
-      const open = sound ?? (audio?.recording === item.recording && audio);
-      const mp3 = open ? open.mp3 : item.recording && (await getRecording(item.recording))?.blob;
-      const name = await freeName(folder, fileBase(item), ['.md', '.mp3', '-summary.md']);
-      if (mp3 && !savedRecordings.has(item.recording)) {
-        await writeFile(folder, `${name}.mp3`, mp3);
-        savedRecordings.add(item.recording);
+async function saveToFolder(ids) {
+  for (const id of ids) {
+    await queue(async () => {
+      if (!meetings.get(id)) return;
+      try {
+        if (!folder || !(await isAllowed(folder))) throw new DOMException('', 'NotAllowedError');
+        const { changed } = meetings.get(id);
+        const { blob, name } = await archive.pack([id]);
+        const free = `${await freeName(folder, name.replace(/\.zip$/, ''), ['.zip'])}.zip`;
+        await writeFile(folder, free, blob);
+        await meetings.update(id, { saved: { name: free, at: Math.max(changed, 1) }, unsaved: undefined, changed });
+        noteSaved(id, `Saved in the folder “${folder.name}” as “${free}”. Your changes go into that file too.${$('keepSaved').checked ? '' : ' When you open another meeting, this one goes out of Thoth.'}`);
+      } catch (error) {
+        await meetings.update(id, { unsaved: true });
+        if (error.name !== 'NotAllowedError') showError(`The meeting could not be saved in “${folder?.name}”: ${error.message} It is still in Thoth.`);
       }
-      await writeTexts(folder, name, item);
-      if (open && !mp3) return; // The recording is not in the folder, so the list keeps what it has.
-      places.set(item.id, { folder, name });
-      delete item.unsaved;
-      store.deleteTranscript(item.id);
-      noteSaved(item, `Saved in the folder “${folder.name}” as “${name}”, and no longer in the list. Until you open another transcript, your changes go into that file too.`);
-    } catch (error) {
-      item.unsaved = true;
-      store.updateTranscript(item);
-      if (error.name !== 'NotAllowedError') showError(`The transcript could not be saved in “${folder?.name}”: ${error.message} It is still in the list.`);
-    }
-    showHistory();
-    await showFolder();
-  });
-
-async function writeTexts(where, name, item) {
-  await writeFile(where, `${name}.md`, toMarkdown(item));
-  if (item.summary) await writeFile(where, `${name}-summary.md`, `${item.summary.text}\n`);
+    });
+  }
+  await showFolder();
 }
 
-// After a correction or a new summary.
-function saveAgain(item) {
-  const place = places.get(item.id);
-  if (!place) return;
-  queue(async () => {
-    try {
-      await writeTexts(place.folder, place.name, item);
-    } catch {
-      showError(`The change could not be saved in “${place.folder.name}”. Download the transcript before you close the page.`);
-    }
-  });
+// A file in the folder follows the changes in Thoth, if it is still there. Waits until the user pauses.
+const following = new Map();
+function follow(ids) {
+  for (const id of ids) {
+    const { saved, changed } = meetings.get(id) ?? {};
+    if (!saved || saved.at >= changed || following.has(id)) continue;
+    unwritten++;
+    following.set(id, setTimeout(() => {
+      following.delete(id);
+      unwritten--;
+      queue(() => rewrite(id));
+    }, 3000));
+  }
 }
 
-async function saveAll(items) {
-  for (const item of items) await saveToFolder(item.id === current?.id ? current : item);
+async function rewrite(id) {
+  const { saved, changed } = meetings.get(id) ?? {};
+  if (!saved || !folder) return;
+  try {
+    if (!(await isAllowed(folder)) || !(await fileExists(folder, saved.name))) return;
+    const { blob } = await archive.pack([id]);
+    await writeFile(folder, saved.name, blob);
+    await meetings.update(id, { saved: { ...saved, at: changed }, changed: meetings.get(id).changed });
+  } catch (error) {
+    showError(`The change could not be saved in “${folder.name}”: ${error.message} It is saved in Thoth.`);
+  }
 }
-const unsaved = () => store.loadHistory().filter((item) => item.unsaved);
+
+// Only a file that Thoth made, and only if the user asked for it.
+async function removeFile({ saved }) {
+  if (!archive.options.files || !saved || !folder || !(await isAllowed(folder).catch(() => false))) return;
+  await deleteFile(folder, saved.name).catch(() => showError(`“${saved.name}” could not be removed from the folder “${folder.name}”.`));
+}
+
+const unsaved = () => meetings.all().filter((meeting) => meeting.unsaved).map(({ id }) => id);
+const notInFolder = () => meetings.all().filter((meeting) => !meeting.saved && meetings.kindOf(meeting) !== 'planned').map(({ id }) => id);
 
 async function showFolder() {
   const where = $('autoSave').value;
-  const count = store.loadHistory().length;
-  $('folderRow').hidden = where !== 'folder' || !folder;
+  const count = notInFolder().length;
+  $('folderRow').hidden = $('keepSavedRow').hidden = where !== 'folder' || !folder;
   $('folderMove').hidden = count === 0;
-  $('folderMove').textContent = count === 1 ? 'Move the transcript in the list there' : `Move the ${count} transcripts in the list there`;
+  $('folderMove').textContent = count === 1 ? 'Save the meeting that isn’t there yet' : `Save the ${count} meetings that aren’t there yet`;
   $('autoSaveHint').textContent = {
-    '': 'Every new transcript and its recording can be saved as files when they are done.',
-    downloads: 'Every new transcript and its recording are downloaded when they are done. They also stay in the list, because Thoth can’t see whether a download arrived.',
-    folder: `Every new transcript and its recording are saved in “${folder?.name}” when they are done, and then leave the list.`,
+    '': 'Every new meeting can be saved as a file when its transcript is done: one ZIP with the transcript, the summary, the audio and the documents.',
+    downloads: 'Every new meeting is downloaded as one ZIP file when its transcript is done. It also stays in Thoth.',
+    folder: `Every new meeting is saved in “${folder?.name}” as one ZIP file when its transcript is done. That file follows the changes you make in Thoth.`,
   }[where] + (canPick() ? '' : ' Only Edge and Chrome can save to a folder you choose.')
     + (where ? ' If that folder is synchronised, for example with OneDrive or iCloud, the files leave this computer.' : '');
   const waiting = unsaved().length;
   const allowed = folder && (await isAllowed(folder).catch(() => false));
   $('folderNote').hidden = $('autoSave').value !== 'folder' || !folder || (allowed && !waiting);
   $('folderNoteText').textContent = allowed
-    ? `Not saved in “${folder?.name}” yet: ${waiting === 1 ? '1 transcript' : `${waiting} transcripts`}.`
+    ? `Not saved in “${folder?.name}” yet: ${waiting === 1 ? '1 meeting' : `${waiting} meetings`}.`
     : `The browser wants your permission before Thoth can save in “${folder?.name}” again.`;
   $('folderRetry').textContent = allowed ? 'Try again' : 'Allow';
 }
@@ -1303,14 +1416,13 @@ async function changeFolder() {
     showError(`This folder can’t be used: ${error.message}`);
     return;
   }
-  savedRecordings.clear();
   await saveFolder(folder).catch(() => {}); // Then it lasts until the page closes.
+  for (const { id, saved, changed } of meetings.all()) if (saved) await meetings.update(id, { saved: undefined, changed }); // That was in the other folder.
   await showFolder();
-  saveAll(unsaved());
+  saveToFolder(unsaved());
 }
 
 $('autoSave').addEventListener('change', async () => {
-  savedRecordings.clear();
   if ($('autoSave').value === 'folder' && !folder) await changeFolder();
   if ($('autoSave').value === 'folder' && !folder) {
     $('autoSave').value = '';
@@ -1320,12 +1432,13 @@ $('autoSave').addEventListener('change', async () => {
   showFolder();
 });
 $('folderChange').addEventListener('click', changeFolder);
+$('keepSaved').addEventListener('change', () => archive.setOptions({ keepSaved: $('keepSaved').checked }));
 $('folderMove').addEventListener('click', async () => {
-  if (await askAccess(folder)) saveAll(store.loadHistory());
+  if (await askAccess(folder)) saveToFolder(notInFolder());
 });
 $('folderRetry').addEventListener('click', async () => {
   showError();
-  if (await askAccess(folder)) await saveAll(unsaved());
+  if (await askAccess(folder)) await saveToFolder(unsaved());
   showFolder();
 });
 
@@ -1340,12 +1453,31 @@ const buildRequest = () =>
     hideNames: $('hideNames').checked && $('writer').value !== 'device',
     brief: $('writer').value === 'device',
     own: $('own').value,
+    documents: files.filter(({ use, text }) => use && text),
   });
+
+function showFiles() {
+  const readable = files.filter(({ text }) => text);
+  $('summaryDocuments').hidden = readable.length === 0;
+  $('summaryFiles').replaceChildren(...readable.map((file) => {
+    const label = element('label', '', { className: 'check' });
+    const box = element('input', '', { type: 'checkbox', className: 'switch', checked: file.use });
+    box.onchange = () => {
+      file.use = box.checked;
+      meetings.putDocument(file);
+    };
+    label.append(box, `${file.name} (${KINDS[file.kind].toLowerCase()})`);
+    return label;
+  }));
+  $('summaryFilesHint').textContent = $('writer').value === 'external'
+    ? 'Their text goes along with the transcript, also with any names in it.'
+    : 'A template decides the headings, and the summary follows the order of an agenda.';
+}
 
 const TYPE_THIS = '“Follow the instructions in this file.”';
 
 function saveRequest() {
-  download(buildRequest(), `${$('hideNames').checked ? 'Meeting' : fileName(current.source)}-to-summarise.md`);
+  download(buildRequest(), `${$('hideNames').checked ? 'Meeting' : fileName(current)}-to-summarise.md`);
 }
 
 function showSummaryOptions() {
@@ -1363,6 +1495,7 @@ function showSummaryOptions() {
     ? `${summariser().name} writes it on this computer, and the transcript stays here. It is a small model: check decisions, names and dates.`
     : `Paste the copied text into the service of your choice, or upload the file there and type: ${TYPE_THIS} Thoth sends nothing itself.`;
   $('summaryStatus').hidden = true;
+  showFiles();
   refreshControls();
 }
 
@@ -1430,23 +1563,23 @@ function endWriting() {
 // The summary of the transcript on screen, also while it is being written.
 function showSummary() {
   const own = Boolean(writing) && writing.id === current?.id;
-  const text = own && writing.text ? writing.text : current?.summary?.text;
+  const fresh = own && !writing.labels; // While it chooses a title and tags, the summary is there already.
+  const text = fresh && writing.text ? writing.text : current?.summary?.text;
   $('summaryWork').hidden = !own;
   $('summaryResult').hidden = !text;
-  $('summaryCopy').disabled = $('summarySave').disabled = own;
+  $('summaryCopy').disabled = $('summarySave').disabled = fresh;
   const { by, date, cut, seconds } = current?.summary ?? {};
-  $('summaryBy').textContent = own ? '' : `Written on this computer by ${by}${seconds ? ` in ${shortTime(seconds)} min` : ''}, ${date}.${cut ? ' It stopped early.' : ''}`;
+  $('summaryBy').textContent = fresh ? '' : `Written on this computer by ${by}${seconds ? ` in ${shortTime(seconds)} min` : ''}, ${date}.${cut ? ' It stopped early.' : ''}`;
   $('summaryText').replaceChildren(...markdownElements(text ?? ''));
 }
 
-function keepSummary({ id, text, started, about }, cut) {
-  if (!text.trim()) return;
+async function keepSummary({ id, text, started, labels }, cut) {
+  if (labels || !text.trim()) return;
   // The user can have opened another transcript in the meantime.
-  const item = current?.id === id ? current : store.loadHistory().find((other) => other.id === id) ?? about;
+  const item = current?.id === id ? current : await meetings.load(id);
+  if (!item) return;
   item.summary = { text: text.trim(), by: summariser().name, date: new Date().toLocaleString(), cut, seconds: started && (performance.now() - started) / 1000 };
-  if (!store.updateTranscript(item)) showError('This browser could not save the summary. Download it before you close the page.');
-  saveAgain(item);
-  showHistory(); // Its buttons hold the transcripts.
+  if (meetings.get(id)) await meetings.save(item).catch(() => showError('This browser could not save the summary. Download it before you close the page.'));
 }
 
 const step = (text, progress) => {
@@ -1469,11 +1602,11 @@ const writerHandlers = {
     writing.waiting = false;
     writing.started ??= performance.now();
     store.setWriting(true);
-    step(done < 1 ? 'Reading the transcript…' : 'Writing the summary…', done < 1 ? done : undefined);
+    if (!writing.labels) step(done < 1 ? 'Reading the transcript…' : 'Writing the summary…', done < 1 ? done : undefined);
   },
   text({ text }) {
     writing.text += text;
-    if (writing.drawing) return;
+    if (writing.drawing || writing.labels) return;
     writing.drawing = true;
     requestAnimationFrame(() => {
       if (!writing) return;
@@ -1481,9 +1614,26 @@ const writerHandlers = {
       showSummary();
     });
   },
-  done({ stopped, cut }) {
-    keepSummary(writing, stopped || cut);
-    endWriting();
+  async done({ stopped, cut }) {
+    const { id, text, labels } = writing;
+    if (labels) {
+      const found = !stopped && readLabels(text, archive.options.categories);
+      if (found) await archive.applyLabels(id, found, {}, 'model');
+      endWriting();
+      return;
+    }
+    await keepSummary(writing, stopped || cut);
+    if (!writing) return;
+    if (stopped || cut || !archive.options.labels || !meetings.get(id)) {
+      endWriting();
+      return;
+    }
+    // The model is loaded now, and the summary is short, so a title and better tags take little time.
+    const { categories } = archive.options;
+    writing = { id, text: '', labels: true };
+    step('Choosing a title, a category and tags…');
+    showSummary();
+    writer.postMessage({ type: 'write', model: $('summariser').value, request: labelRequest(text, categories, $('notes').value || meetings.get(id).language), mayDownload: false });
   },
   tooLong() {
     endWriting();
@@ -1496,10 +1646,11 @@ const writerHandlers = {
     writeSummary();
   },
   error({ text }) {
-    const { waiting } = writing;
+    const { waiting, labels } = writing;
     keepSummary(writing, true);
     dropWriter();
     refreshStorage();
+    if (labels) return; // The summary is there, and that is what the user asked for.
     showError(waiting
       ? `The summary model could not be downloaded: ${text}. What is already here is kept, so you can try again.`
       : `The summary could not be written on this computer: ${text}. Close other apps and try again, or choose another model under Models in Settings.`);
@@ -1533,7 +1684,7 @@ async function writeSummary() {
     writer.onmessage = ({ data }) => writing && writerHandlers[data.type](data);
     writer.onerror = (event) => writing && writerHandlers.error({ text: event.message || 'it did not start' });
   }
-  writing = { id: current.id, about: current, text: '', waiting: true };
+  writing = { id: current.id, text: '', waiting: true };
   step('Starting the summary model…');
   writer.postMessage({ type: 'write', model, request: buildRequest(), mayDownload });
   showSummary();
@@ -1543,7 +1694,7 @@ async function writeSummary() {
 }
 
 $('summaryStop').addEventListener('click', () => {
-  if (writing.text) {
+  if (writing.text || writing.labels) {
     step('Stopping…');
     writer.postMessage({ type: 'stop' }); // Keeps what is written, and the model.
   } else {
@@ -1560,7 +1711,7 @@ $('summaryCopy').addEventListener('click', async () => {
     showError('The browser did not allow copying.');
   }
 });
-$('summarySave').addEventListener('click', () => download(`${current.summary.text}\n`, `${fileName(current.source)}-summary.md`));
+$('summarySave').addEventListener('click', () => download(`${current.summary.text}\n`, `${fileName(current)}-summary.md`));
 window.addEventListener('pagehide', () => store.setWriting(false)); // Doesn't happen when the browser ends the page.
 
 $('saveRequest').addEventListener('click', saveRequest);
@@ -1583,32 +1734,90 @@ $('summarise').addEventListener('click', async () => {
 // History
 
 function showHistory() {
-  const items = store.loadHistory();
+  const items = meetings.all().filter((meeting) => MOBILE || meetings.kindOf(meeting) !== 'planned');
   $('historyPanel').hidden = items.length === 0;
+  $('libraryOpen').hidden = MOBILE;
+  $('clearHistory').hidden = !MOBILE;
+  $('sendAll').hidden = !MOBILE;
+  $('libraryCount').textContent = meetings.all().length || '';
   $('history').replaceChildren(
-    ...items.map((item) => {
+    ...items.slice(0, MOBILE ? undefined : RECENT).map((item) => {
       const row = element('li', '');
-      const open = element('button', item.source, { type: 'button', className: 'open' });
-      open.append(element('span', `${item.date} · ${shortTime(item.duration)}`, { className: 'muted' }));
+      const title = meetings.titleOf(item);
+      const open = element('button', title, { type: 'button', className: 'open' });
+      const when = new Date(meetings.timeOf(item)).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+      open.append(element('span', [when, shortTime(item.duration ?? 0), !item.words && 'not transcribed'].filter(Boolean).join(' · '), { className: 'muted' }));
       if (item.id === current?.id) open.setAttribute('aria-current', 'true');
-      open.onclick = () => {
-        closeAudio();
-        showTranscript(item);
-        openRecording(item);
-        $('document').scrollIntoView({ block: 'start' });
-      };
-      const remove = element('button', '', { type: 'button', className: 'quiet', title: 'Delete', ariaLabel: `Delete ${item.source}` });
-      remove.append(icon('bin'));
-      remove.onclick = () => {
-        store.deleteTranscript(item.id);
-        showHistory();
-      };
-      row.append(open, remove);
+      open.onclick = () => openMeeting(item.id);
+      row.append(open);
+      if (MOBILE) {
+        const remove = element('button', '', { type: 'button', className: 'quiet', title: 'Delete', ariaLabel: `Delete ${title}` });
+        remove.append(icon('bin'));
+        remove.onclick = () => meetings.remove([item.id]);
+        row.append(remove);
+      }
       return row;
     }),
   );
   refreshControls();
 }
+
+// Something in the archive changed, here or in another tab.
+function onArchive(ids) {
+  showHistory();
+  refreshLibrary(ids);
+  if (current && ids.includes(current.id)) {
+    const meeting = meetings.get(current.id);
+    const gone = !meeting && !busy && !live && !writing && !current.again;
+    if (gone || (meeting && (Boolean(meeting.anonymised) !== Boolean(current.anonymised)))) showAgain(current.id);
+    else {
+      if (meeting && !meeting.recording && audio?.recording === current.recording && meeting.soundRemoved) closeAudio();
+      showTitle();
+      readDocuments();
+    }
+  }
+  follow(ids);
+}
+
+const isBusyWith = (id) => (current?.id === id && (busy || Boolean(live))) || writing?.id === id || (audio?.meeting === id && busy);
+
+async function cleanUp() {
+  if (MOBILE) return;
+  const text = await archive.cleanUp((id) => id === current?.id || isBusyWith(id), removeFile).catch((error) => {
+    showError(`Cleaning up did not work: ${error.message}`);
+  });
+  if (!text) return;
+  $('cleanNoteText').textContent = `Automatic clean-up: ${text}.`;
+  $('cleanNote').hidden = false;
+}
+$('cleanNoteClose').addEventListener('click', () => ($('cleanNote').hidden = true));
+
+function toggleLibrary(open, id) {
+  libraryOpen = open;
+  refreshControls();
+  if (open) openLibrary(id);
+}
+$('libraryOpen').addEventListener('click', () => toggleLibrary(!libraryOpen));
+$('detailsOpen').addEventListener('click', () => toggleLibrary(true, current.id));
+$('sendAll').addEventListener('click', () => exportMeetings(meetings.all().map(({ id }) => id)));
+
+setUpLibrary({
+  mobile: MOBILE,
+  safari: SAFARI,
+  canPick: canPick(),
+  showError,
+  ask: askFirst,
+  open: openMeeting,
+  isBusyWith,
+  cleanUp,
+  documentsChanged: (id) => id === current?.id && readDocuments(),
+  async record(id) {
+    if (await openMeeting(id)) $('record').click();
+  },
+  async transcribe(id) {
+    if (await openMeeting(id)) $('again').click();
+  },
+});
 
 // The player must not show the audio of another transcript than the one on screen.
 function closeAudio() {
@@ -1620,9 +1829,9 @@ function closeAudio() {
   $('player').hidden = true;
 }
 
-$('clearHistory').addEventListener('click', () => {
-  store.clearHistory();
-  showHistory();
+$('clearHistory').addEventListener('click', async () => {
+  const ids = meetings.all().map(({ id }) => id);
+  if (await askFirst({ title: 'Delete everything?', text: 'All transcripts and recordings are removed from this browser. This can’t be undone.', small: '', yes: 'Delete all' })) meetings.remove(ids);
 });
 
 // Settings and start
@@ -1726,6 +1935,7 @@ function showPane(name) {
 settingsTabs.forEach((tab) => tab.addEventListener('click', () => showPane(tab.dataset.pane)));
 function openSettings(pane) {
   showFolder();
+  if (!MOBILE) showOptions();
   showPane(pane);
   $('settingsDialog').showModal();
 }
@@ -1739,7 +1949,6 @@ window.addEventListener('beforeunload', (event) => {
 if (DEV) {
   document.title = `Thoth dev: ${document.title.split(': ')[1]}`;
   $('devLabel').hidden = false;
-  $('historyHint').textContent = 'Dev version: transcripts and recordings are kept until you close this tab.';
 }
 navigator.serviceWorker?.register('./sw.js').catch(() => {});
 $('autoSaveSetting').hidden = MOBILE;
@@ -1751,9 +1960,21 @@ loadFolder().catch(() => undefined).then((found) => {
   if (!folder && $('autoSave').value === 'folder') $('autoSave').value = '';
   showFolder();
 });
-store.tidy();
 showRecap();
 showSources();
-showHistory();
+$('archiveTab').hidden = MOBILE;
+$('historyHint').textContent = MOBILE ? 'The last 20 are kept in this browser, with their recordings.' : '';
+$('historyHint').hidden = !MOBILE;
 refreshControls();
 checkModel();
+
+(async () => {
+  await archive.loadOptions();
+  $('keepSaved').checked = archive.options.keepSaved;
+  await meetings.openMeetings(onArchive);
+  if (meetings.problem()) showError(`Thoth can’t reach its archive in this browser, so nothing is kept: ${meetings.problem().message}`);
+  showHistory();
+  showFolder();
+  await cleanUp();
+  setInterval(cleanUp, 15 * 60 * 1000);
+})();

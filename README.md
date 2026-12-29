@@ -17,8 +17,13 @@ It needs a browser with WebGPU: Edge or Chrome, or Firefox or Safari on a Mac.
 - Text appears while it is written, with a player, a waveform and timed subtitles
 - Export as Markdown, text, SRT or VTT
 - Optional summary by a language model: pick the style, detail, language and your own instructions. On a computer that can run it, a model writes the summary there: Gemma 4 E2B, Qwen 3.5 4B or Gemma 4 E4B, a download of 2.8 to 4.9 GB. Edge and Chrome must report 16 GB of memory. For an external AI service, Thoth warns that information may leak, and copies the text or makes one file for you to take there yourself. It doesn't contact the service, and holds no account or API key
-- The last 20 transcripts are kept in the browser with their recordings, as mono MP3 at 128 kbit/s (about 58 MB per hour). Open one to listen again, or download the MP3 from the Download menu
-- On a computer, not on a phone or tablet: optional automatic saving of every transcript (Markdown) and recording (MP3): to Downloads, or in Edge and Chrome to a folder you choose. What is saved in that folder leaves the list of 20, and corrections and a summary made while it is open go there too. Downloads stay in the list, because a page can't see whether a download arrived
+- Recordings manager, on computers: every meeting stays in this browser, with its recording as mono MP3 at 128 kbit/s (about 58 MB per hour). Search in everything that was said, filter, tag, categorise, open, transcribe again, summarise and delete, one by one or many at once. A phone keeps the last 20 and can send them to a computer
+- Prepare a meeting with its agenda, a template for the notes and other documents. A summary can use the text of Word, PowerPoint, OpenDocument and text files
+- Chooses a category and tags from the words that were said, from your earlier choices and from meetings with the same title, without a language model. If a model on this computer writes the summary, it also suggests a title, a category and tags
+- One ZIP file per meeting: `transcript.md`, `summary.md`, `recording.mp3`, `documents/`, `meeting.json` and `signature/`. Any Thoth can add it to its recordings, so that is also how meetings go from a phone to a computer. With a password, the file is encrypted (AES-256-GCM) and only Thoth opens it
+- Signs every recording when it ends, and every ZIP file (ECDSA P-256, with a key that can't leave the browser). The signatures can be checked in Thoth, or with `openssl` and `sha256sum`. They show that nothing changed since, not that the clock of the computer was right
+- Optional clean-up after a number of days: remove the audio, take out names, or remove everything. It works while Thoth is open. Finding names is partly a guess, so the result is pseudonymous rather than certainly anonymous
+- Optional automatic saving of every meeting as a ZIP file, on computers: to Downloads, or in Edge and Chrome to a folder you choose. A file in that folder follows the changes made in Thoth
 - Asks before it contacts any other site: Hugging Face, for the models and the sample. The page serves its own libraries
 - Works offline after the first use
 

@@ -1,0 +1,248 @@
+// What Thoth does with the meetings in the archive: labels, cleaning up, and files that hold whole meetings.
+import { fileBase, timestamp } from './format.js';
+import { readText } from './documents.js';
+import { checksums } from './hash.js';
+import { CATEGORIES, suggestLabels } from './labels.js';
+import { isLocked, lock, unlock } from './lock.js';
+import * as meetings from './meetings.js';
+import { checkFiles, checkSound, makeZip, meetingFiles, readPackage } from './package.js';
+import { allTexts, guessNames, plannedCleanup, withoutPeople } from './privacy.js';
+import { getRecording, loadChoice, putRecording, saveChoice } from './recordings.js';
+import { codeOf, makeSeal, ownPem, readSeal } from './seal.js';
+
+// Settings of the archive
+export const options = {
+  plan: 'off', sound: '', names: '', all: '', // Days; see PLANS
+  others: '', // Names that are always taken out, separated by commas
+  guess: true, // Also take out what only looks like a name, when nobody is there to check
+  files: false, // Remove the files in the folder together with a meeting
+  labels: true,
+  signer: '',
+  keepSaved: true, // Keep a meeting in the archive after it was saved in the folder
+  categories: CATEGORIES,
+  trusted: {}, // Keys of other Thoths that the user recognised: { code: name }
+};
+export async function loadOptions() {
+  Object.assign(options, await loadChoice('options').catch(() => undefined));
+}
+export async function setOptions(changes) {
+  Object.assign(options, changes);
+  await saveChoice('options', { ...options });
+}
+
+export const splitNames = (text) => text.split(/[,;\n]/).map((name) => name.trim()).filter((name) => name.length > 1);
+
+// Labels
+
+export async function label(id) {
+  const meeting = await meetings.load(id);
+  if (!meeting?.words) return;
+  const files = await meetings.documentsOf(id);
+  const about = files.map(({ name, kind, text }) => `${name}\n${kind === 'agenda' ? text ?? '' : ''}`).join('\n');
+  const { category, tags, terms } = suggestLabels({ ...meeting, about }, meetings.all().filter((other) => other.id !== id), options.categories);
+  await applyLabels(id, { category, tags }, { terms });
+}
+
+// Never changes what the user has filled in.
+export async function applyLabels(id, { title, category, tags = [] }, extra = {}, by = undefined) {
+  const meeting = meetings.get(id);
+  if (!meeting) return;
+  const own = (meeting.tags ?? []).filter(({ auto }) => !auto);
+  const names = new Set(own.map(({ name }) => name.toLowerCase()));
+  await meetings.update(id, {
+    ...extra,
+    ...(title && (!meeting.title || meeting.titleBy) && { title, titleBy: by }),
+    ...(meeting.categoryBy !== 'user' && (category || !by) && { category, categoryBy: by }),
+    ...((tags.length || !by) && { tags: [...own, ...tags.filter((name) => !names.has(name.toLowerCase())).map((name) => ({ name, auto: true }))] }),
+  });
+}
+
+// Seals
+
+// Made as soon as the recording is complete, so that it shows any later change.
+export const sealRecording = ({ name, at, duration, mp3 }, id) =>
+  makeSeal({
+    What: at ? 'a recording, signed by Thoth when it ended' : 'an audio file that was opened in Thoth, which did not record it itself',
+    Meeting: id,
+    ...(at ? { Recorded: new Date(at).toISOString() } : { File: name }),
+    Length: timestamp(duration),
+    'Signed by': options.signer,
+  }, [{ name: 'recording.mp3', blob: mp3 }]);
+
+// Whether the recording is as it was when it ended.
+export async function checkRecording(id) {
+  const { seal, recording } = meetings.get(id) ?? {};
+  const sound = recording && (await getRecording(recording));
+  return seal && sound ? { ...(await checkSound(seal, sound.blob)), who: await whoIs(seal.key) } : undefined;
+}
+
+// 'you', a name that the user recognised, or undefined.
+export async function whoIs(key) {
+  if (key === (await ownPem().catch(() => undefined))) return 'this browser';
+  return options.trusted[await codeOf(key)];
+}
+
+export function proofText(meeting) {
+  const { facts, files } = readSeal(meeting.seal);
+  return [
+    `Recording: ${meetings.titleOf(meeting)}`,
+    ...(facts.Recorded ? [`Recorded: ${facts.Recorded}`] : []),
+    `Length: ${facts.Length}`,
+    `SHA-256 of recording.mp3: ${files.get('recording.mp3')}`,
+  ].join('\n');
+}
+
+// Taking out names
+
+export async function namesIn(id) {
+  const meeting = await meetings.load(id);
+  const given = [...new Set(Object.values(meeting.names ?? {}))].filter(Boolean);
+  const always = splitNames(options.others);
+  return { given, always, guessed: guessNames(allTexts(meeting), [...given, ...always]) };
+}
+
+// Can't be undone. A voice also tells who someone is, and documents can hold names, so both go too.
+export async function removeNames(id, others) {
+  const meeting = await meetings.load(id);
+  const { previous, seal, recording, ...clean } = withoutPeople(meeting, others);
+  for (const file of await meetings.documentsOf(id)) await meetings.removeDocument(file.id);
+  const { terms } = suggestLabels({ ...clean, names: {} });
+  const { title, notes, tags } = clean;
+  // The name of an opened file can hold a person. Its own title stays, without the names.
+  await meetings.save({ ...clean, source: 'Meeting', recording: null }, {
+    title, notes, tags, terms, anonymised: Date.now(), seal: undefined, origin: undefined, documents: [], bytes: undefined,
+  });
+  await meetings.dropRecordings([recording]);
+}
+
+// Cleaning up
+
+const cleanupOf = (meeting) => plannedCleanup(meeting, options, meetings.timeOf(meeting));
+export const nextCleanup = (meeting) => cleanupOf(meeting)[0];
+const due = (now = Date.now()) => meetings.all().flatMap((meeting) => {
+  const steps = cleanupOf(meeting).filter(({ at }) => at <= now).map(({ what }) => what);
+  return steps.length ? [{ meeting, what: steps.includes('all') ? 'all' : steps.includes('names') ? 'names' : 'sound' }] : [];
+});
+
+const several = (count, one, more) => (count === 1 ? `1 ${one}` : `${count} ${more}`);
+export function describeCleanup(list) {
+  const count = (kind) => list.filter(({ what }) => what === kind).length;
+  return [
+    count('all') && `${several(count('all'), 'meeting', 'meetings')} removed entirely`,
+    count('names') && `names and audio removed from ${several(count('names'), 'meeting', 'meetings')}`,
+    count('sound') && `audio removed from ${several(count('sound'), 'meeting', 'meetings')}`,
+  ].filter(Boolean).join(', ');
+}
+export const cleanupNow = () => describeCleanup(due());
+
+// `isOpen` tells whether a meeting is in use. That one waits. `beforeRemoval` gets each meeting that is about to go.
+let cleaning = false;
+export async function cleanUp(isOpen, beforeRemoval = async () => {}) {
+  if (cleaning) return '';
+  cleaning = true;
+  try {
+    const done = [];
+    for (const step of due()) {
+      const { meeting: { id, words }, what } = step;
+      if (isOpen(id) || !meetings.get(id)) continue;
+      if (what === 'all') {
+        await beforeRemoval(meetings.get(id));
+        await meetings.remove([id]);
+      } else if (what === 'names' && words) {
+        const { always, guessed } = await namesIn(id);
+        await removeNames(id, [...always, ...(options.guess ? guessed.map(({ name }) => name) : [])]);
+      } else await meetings.removeSound(id);
+      done.push(step);
+    }
+    // What the user wants to keep only as a file goes once that file is up to date.
+    if (!options.keepSaved) {
+      const gone = meetings.all().filter(({ id, saved, changed }) => saved && saved.at >= changed && !isOpen(id));
+      await meetings.remove(gone.map(({ id }) => id));
+    }
+    const text = describeCleanup(done);
+    if (text) await meetings.log(`Clean-up: ${text}`);
+    return text;
+  } finally {
+    cleaning = false;
+  }
+}
+
+// Files with whole meetings
+
+export const fileTitle = (meeting) => meeting.title || (meeting.at ? (meeting.source?.startsWith('Call') ? 'Call' : 'Recording') : (meeting.source ?? 'Meeting').replace(/\.[^. ]{1,5}$/, ''));
+export const packageName = (meeting) => fileBase(fileTitle(meeting), meetings.timeOf(meeting));
+
+// Puts meetings in one ZIP. With a password, the result can only be opened by Thoth.
+export async function pack(ids, { sound = true, documents = true, password } = {}) {
+  const files = [];
+  const folders = new Set();
+  let name;
+  for (const id of ids) {
+    const meeting = await meetings.load(id);
+    if (!meeting) continue;
+    const recording = sound && meeting.recording ? await getRecording(meeting.recording) : undefined;
+    const own = await meetingFiles(meeting, { sound: recording, documents: documents ? await meetings.documentsOf(id) : [], signer: options.signer });
+    name = packageName(meeting);
+    let folder = name;
+    for (let i = 2; folders.has(folder); i++) folder = `${name} (${i})`;
+    folders.add(folder);
+    files.push(...own.map((file) => (ids.length > 1 ? { ...file, name: `${folder}/${file.name}` } : file)));
+  }
+  const zip = await makeZip(files);
+  if (ids.length > 1) name = fileBase(`${ids.length} meetings`, Date.now());
+  return password ? { blob: await lock(zip, password), name: `${name}.thoth` } : { blob: zip, name: `${name}.zip` };
+}
+
+// `askPassword` gets whether an earlier try was wrong, and gives undefined to stop.
+export async function readFile(blob, askPassword) {
+  let content = blob;
+  if (await isLocked(blob)) {
+    for (let wrong = false; ; wrong = true) {
+      const password = await askPassword(wrong);
+      if (!password) return undefined;
+      content = await unlock(blob, password);
+      if (content) break;
+    }
+  }
+  const found = await readPackage(content);
+  for (const item of found) {
+    const here = meetings.get(item.meeting.id);
+    item.action = !here ? 'new' : item.meeting.changed > here.changed ? 'newer' : 'same';
+    if (item.check.key) item.check.who = await whoIs(item.check.key);
+  }
+  return found;
+}
+
+export async function add({ meeting, sound, documents, seal, check }) {
+  const { id, when, created, changed, title, titleBy, category, categoryBy, tags, notes, keep, anonymised, ...rest } = meeting;
+  const before = meetings.get(id);
+  let recording = null;
+  if (sound) {
+    recording = crypto.randomUUID();
+    await putRecording({ id: recording, blob: sound.blob, peaks: sound.peaks, seconds: sound.seconds });
+  }
+  for (const file of before ? await meetings.documentsOf(id) : []) await meetings.removeDocument(file.id);
+  await meetings.save({ id, ...rest, recording }, {
+    when, created, title, titleBy, category, categoryBy, tags, notes, keep, anonymised, seal,
+    bytes: sound?.blob.size, documents: [], origin: { state: check.state, by: check.by, code: check.code, at: check.at },
+  });
+  for (const file of documents) await meetings.putDocument({ ...file, text: await readText(file.blob, file.name), id: crypto.randomUUID(), meeting: id });
+  if (before?.recording) await meetings.dropRecordings([before.recording]);
+  if (options.labels && !category && !anonymised) await label(id);
+  await meetings.update(id, { changed }); // The time of the change itself, so that merging again sees no difference.
+}
+
+
+
+// Looks for a loose audio file among the recordings that Thoth signed.
+export async function findSound(blob) {
+  const { sha256 } = await checksums(blob);
+  for (const meeting of meetings.all()) {
+    if (meeting.seal && readSeal(meeting.seal).files.get('recording.mp3') === sha256) {
+      const check = await checkFiles(meeting.seal, async () => blob, []);
+      return { meeting, check: { ...check, who: await whoIs(meeting.seal.key) } };
+    }
+  }
+  return undefined;
+}
+

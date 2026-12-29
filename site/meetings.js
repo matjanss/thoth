@@ -4,6 +4,7 @@
 import { MEETINGS } from './edition.js';
 import { MOBILE } from './device.js';
 import { countWords, listSpeakers, mainLanguage } from './format.js';
+import { plain } from './labels.js';
 import { deleteRecordings, loadChoice, run, saveChoice, tidyRecordings } from './recordings.js';
 import { dropOldHistory, oldHistory } from './store.js';
 
@@ -115,7 +116,7 @@ export async function dropRecordings(recordings) {
 export async function removeSound(id) {
   const { recording } = cache.get(id) ?? {};
   if (!recording) return;
-  const { recording: _, ...rest } = cache.get(id);
+  const { recording: _, bytes, ...rest } = cache.get(id);
   await store({ ...rest, soundRemoved: Date.now(), changed: Date.now() });
   await dropRecordings([recording]);
   changed([id]);
@@ -135,8 +136,6 @@ export const countDocuments = async (meeting) => {
 };
 
 // Searching
-
-export const plain = (text) => String(text).normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 
 const factsText = (meeting) =>
   plain([titleOf(meeting), meeting.source, meeting.category, ...(meeting.tags ?? []).map(({ name }) => name), ...(meeting.people ?? []), ...(meeting.documents ?? []), meeting.notes].filter(Boolean).join('\n'));
