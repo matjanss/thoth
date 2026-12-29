@@ -165,6 +165,7 @@ function setModel(state) {
   $('loadModel').hidden = !['absent', 'stored'].includes(state);
   $('loadModel').textContent = state === 'absent' ? 'Download models' : 'Load now';
   $('modelProgress').hidden = state !== 'loading';
+  $('modelProgress').removeAttribute('value'); // Only a download tells how far it is.
   showModels();
   refreshControls();
 }

@@ -20,4 +20,4 @@ get https://registry.npmjs.org/@huggingface/transformers/-/transformers-4.4.0.tg
   transformers-4.4.0 'LICENSE dist/transformers.min.js'
 get https://registry.npmjs.org/onnxruntime-web/-/onnxruntime-web-1.31.1.tgz \
   bdccdb9fbb9ab537247c0c734e9b1d2b1b338b4f2a09faa58f0dc1cfa27c312c \
-  onnxruntime-web-1.31.1 'dist/ort-wasm-simd-threaded.asyncify.mjs dist/ort-wasm-simd-threaded.asyncify.wasm'
+  onnxruntime-web-1.31.1 'dist/ort-wasm-simd-threaded.asyncify.mjs dist/ort-wasm-simd-threaded.asyncify.wasm dist/ort-wasm-simd-threaded.jspi.mjs dist/ort-wasm-simd-threaded.jspi.wasm'
