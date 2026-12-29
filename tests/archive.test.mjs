@@ -55,6 +55,10 @@ test('reads the labels of a language model, also with text around them', () => {
   assert.match(labelRequest('x', CATEGORIES), /Project, Team/);
 });
 
+test('a name does not go on in the next line', () => {
+  assert.deepEqual(guessNames(['## Summary\n\nThe launch stays.', 'I will ask Thomas\nDaan agrees.']).map(({ name }) => name), ['Thomas']);
+});
+
 test('guesses names, but not days, languages or the start of a sentence', () => {
   const names = guessNames(['Morgen belt Jan de Boer met Marieke. Dat gaat in het Engels, op Maandag.', 'Ik sprak Marieke gisteren.']).map(({ name }) => name);
   assert.deepEqual(names.sort(), ['Jan de Boer', 'Marieke']);

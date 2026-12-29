@@ -10,7 +10,8 @@ Nederlands Nederlandse Engels Engelse Duits Duitse Frans Franse Europees Europes
 France Frankrijk England Engeland Europe Europa Kerst Pasen Pinksteren Internet Excel Word PowerPoint Outlook Teams Webex Zoom Windows Microsoft Google Apple Mac
 Maandag Dinsdag Woensdag Donderdag Vrijdag Zaterdag Zondag Januari Februari Maart Mei Juni Juli Augustus Oktober`.split(/\s+/));
 const BETWEEN = '(?:van der|van den|van de|van het|van ’t|van \'t|van|de|den|der|ten|ter|te|von|la|le|el|al)';
-const NAME = new RegExp(`\\p{Lu}[\\p{Ll}\\p{M}]+(?:[-’']\\p{Lu}[\\p{Ll}\\p{M}]+)*(?:\\s+(?:${BETWEEN}\\s+)?\\p{Lu}[\\p{Ll}\\p{M}]+(?:-\\p{Lu}[\\p{Ll}\\p{M}]+)*)*`, 'gu');
+// Within one line: the last word of a heading and the first of the text below it are no name.
+const NAME = new RegExp(`\\p{Lu}[\\p{Ll}\\p{M}]+(?:[-’']\\p{Lu}[\\p{Ll}\\p{M}]+)*(?:[ \\t]+(?:${BETWEEN}[ \\t]+)?\\p{Lu}[\\p{Ll}\\p{M}]+(?:-\\p{Lu}[\\p{Ll}\\p{M}]+)*)*`, 'gu');
 const PATTERNS = [
   { kind: 'e-mail address', shown: '[e-mail address]', find: /[\p{L}\p{N}._%+-]+@[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)+/gu },
   { kind: 'account number', shown: '[account number]', find: /(?<![\p{L}\p{N}])[A-Z]{2}\d{2}(?: ?[A-Z\d]{4}){2,7}(?: ?[A-Z\d]{1,3})?(?![\p{L}\p{N}])/gu },
