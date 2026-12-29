@@ -1,4 +1,6 @@
-// Settings, saved transcripts and the downloaded model. All of it stays in this browser.
+// Settings, saved transcripts and the downloaded models. All of it stays in this browser.
+import { MODELS, storedModels } from './models.js';
+
 const HISTORY = 'thoth-history';
 const SETTINGS = 'thoth-settings';
 const MODEL_CACHE = 'transformers-cache';
@@ -51,15 +53,23 @@ export function deleteTranscript(id) {
 
 export const clearHistory = () => localStorage.removeItem(HISTORY);
 
-export async function modelIsStored() {
-  if (!(await globalThis.caches?.has(MODEL_CACHE))) return false;
-  const keys = await (await caches.open(MODEL_CACHE)).keys();
-  return ['encoder_model_', 'decoder_model_', 'Nemotron-3-Diarization'].every((name) =>
-    keys.some(({ url }) => url.includes(name) && url.endsWith('.onnx_data')),
-  );
+// Per model: how much of it is stored, and whether it can be used.
+export async function modelsInStorage() {
+  if (!(await globalThis.caches?.has(MODEL_CACHE))) return storedModels([]);
+  const cache = await caches.open(MODEL_CACHE);
+  const files = (await cache.keys()).map(async (request) => {
+    const response = await cache.match(request);
+    return { url: request.url, bytes: Number(response?.headers.get('content-length')) || 0 };
+  });
+  return storedModels(await Promise.all(files));
 }
 
-export const removeModel = () => caches.delete(MODEL_CACHE);
+export async function removeModel(key) {
+  const cache = await caches.open(MODEL_CACHE);
+  for (const request of await cache.keys()) {
+    if (request.url.includes(`/${MODELS[key].repo}/`)) await cache.delete(request);
+  }
+}
 
 export async function storageUsed() {
   return (await navigator.storage?.estimate?.())?.usage ?? 0;

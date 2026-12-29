@@ -5,6 +5,7 @@ import {
 } from './format.js';
 import { assignSpeaker, cleanName, speakerFor, speakersIn } from './speakers.js';
 import { liveFeed } from './live.js';
+import { MODELS, SPEAKERS, SPEECH } from './models.js';
 import * as store from './store.js';
 import { DETAILS, STYLES, summaryRequest, WRITERS } from './summary.js';
 
@@ -38,7 +39,9 @@ const player = $('audio');
 
 let worker;
 let modelState = 'unknown'; // unknown, absent, stored, loading, ready
-let current; // The transcript on screen: { id, source, date, duration, segments, names, elapsed }
+let loaded; // What the worker has loaded: { dtype, speakers }
+let stored = {}; // Per model { bytes, complete }
+let current; // The transcript on screen: { id, source, date, duration, segments, names, elapsed, model }
 let earlier = []; // The segments before each correction, for undoing
 let cues = [];
 let activeCue = -1;
@@ -56,7 +59,7 @@ let atEnd = true; // Whether the transcript is scrolled to its end
 let wakeLock;
 
 const element = (tag, text, props = {}) => Object.assign(document.createElement(tag), { textContent: text, ...props });
-const megabytes = (bytes) => `${Math.round(bytes / 1e6)} MB`;
+const megabytes = (bytes) => (bytes < 1e9 ? `${Math.round(bytes / 1e6)} MB` : `${(bytes / 1e9).toFixed(1)} GB`);
 
 function showError(text = '') {
   $('error').textContent = text;
@@ -69,6 +72,7 @@ function refreshControls() {
   const hasText = !busy && !live && Boolean(current?.segments.length);
   $('record').disabled = locked;
   for (const id of ['choose', 'sample', 'again', 'language', 'mode', 'source', 'live']) $(id).disabled = locked || Boolean(recording);
+  $('speech').disabled = locked || Boolean(recording) || Boolean(live); // Free while loading, to go back from a long download.
   $('limit').disabled = $('limitMinutes').disabled = locked; // Not while recording, because a meeting can run late.
   $('copy').disabled = !hasText && !(live && current?.segments.length);
   $('clear').disabled = !hasText;
@@ -78,7 +82,9 @@ function refreshControls() {
   document.querySelectorAll('.listen').forEach((button) => (button.disabled = busy || Boolean(live) || !audio));
   $('speakers').hidden = !hasText;
   $('undo').hidden = !hasText || earlier.length === 0;
-  $('removeModel').disabled = busy || Boolean(live) || modelState === 'loading' || modelState === 'absent' || !supported;
+  document.querySelectorAll('#storedModels button').forEach((button) => {
+    button.disabled = busy || starting || Boolean(recording) || Boolean(live) || modelState === 'loading';
+  });
   $('working').hidden = !busy;
   for (const id of ['cuePrevious', 'cuePlay', 'cueFollowing']) $(id).disabled = !audio || Boolean(live) || cues.length === 0;
 }
@@ -123,11 +129,15 @@ const askToDownload = (title, text) =>
 
 // Model
 
+const chosenSpeech = () => SPEECH[$('speech').value];
+
 function setModel(state) {
   modelState = state;
+  if (state !== 'ready') loaded = undefined;
   $('modelText').textContent = {
+    unknown: 'Checking for the speech models…',
     unsupported: 'Transcription is not available in this browser.',
-    absent: 'The speech models are not on this computer yet. They are a one-time download of about 450 to 620 MB.',
+    absent: `${stored.speakers?.complete ? 'This speech model is' : 'The speech models are'} not on this computer yet. The one-time download is about ${chosenSpeech().size}.`,
     stored: 'The speech models are stored on this computer and load when you need them.',
     loading: 'Starting the speech models…',
     ready: 'The speech models are ready.',
@@ -135,11 +145,56 @@ function setModel(state) {
   $('loadModel').hidden = !['absent', 'stored'].includes(state);
   $('loadModel').textContent = state === 'absent' ? 'Download models' : 'Load now';
   $('modelProgress').hidden = state !== 'loading';
+  showModels();
   refreshControls();
 }
 
+// Which models are in use and whether they are loaded, and below that which ones are stored.
+function showModels() {
+  const status = (key) => {
+    if (modelState === 'ready') {
+      if (key === 'speakers' && !loaded.speakers) return 'Could not be loaded, so speakers are not told apart';
+      return `Loaded (4-bit, ${loaded.dtype === 'q4f16' ? 'half' : 'full'} precision)`;
+    }
+    if (modelState === 'loading') return 'Loading…';
+    return stored[key]?.complete ? 'Stored, not loaded' : 'Not downloaded';
+  };
+  const rows = [[chosenSpeech().name, $('speech').value], [`${SPEAKERS.name}, for the speakers`, 'speakers']];
+  $('models').hidden = ['unknown', 'unsupported'].includes(modelState);
+  $('models').replaceChildren(...rows.flatMap(([name, key]) => [element('dt', name), element('dd', status(key))]));
+  $('storedModels').replaceChildren(
+    ...Object.keys(MODELS).filter((key) => stored[key]?.bytes).map((key) => {
+      const row = element('li', '', { className: 'row' });
+      const { bytes, complete } = stored[key];
+      const label = element('span', `${MODELS[key].name}, ${megabytes(bytes)}${complete ? '' : ', incomplete'}`, { className: 'grow' });
+      row.append(label, element('button', 'Remove', { type: 'button', onclick: () => removeModel(key), ariaLabel: `Remove ${MODELS[key].name}` }));
+      return row;
+    }),
+  );
+}
+
 async function refreshStorage() {
+  stored = await store.modelsInStorage().catch(() => ({}));
+  showModels();
+  refreshControls();
   $('stored').textContent = megabytes(await store.storageUsed());
+}
+
+async function removeModel(key) {
+  if (key === 'speakers' || key === $('speech').value) {
+    dropWorker();
+    setModel('unknown');
+  }
+  await store.removeModel(key);
+  checkModel();
+}
+
+// Another speech model needs a new worker, which frees the memory of the one before.
+function changeSpeech() {
+  $('speechHint').textContent = chosenSpeech().hint;
+  dropWorker();
+  setModel('unknown');
+  checkModel();
 }
 
 function getWorker() {
@@ -165,24 +220,24 @@ async function loadModel() {
   if (modelState === 'unsupported') return false;
   const download = modelState === 'absent';
   if (download && !(await askToDownload(
-    'Download the speech models?',
-    'Thoth needs them to transcribe. They come from huggingface.co and its download servers, about 450 to 620 MB, and stay in this browser.',
+    `Download ${chosenSpeech().name}?`,
+    `Thoth needs this model to transcribe, and a small one to tell speakers apart. What is not here yet comes from huggingface.co and its download servers, about ${chosenSpeech().size}, and stays in this browser.`,
   ))) return false;
   navigator.storage?.persist?.().catch(() => {});
   setModel('loading');
-  getWorker().postMessage({ type: 'load', download });
+  getWorker().postMessage({ type: 'load', speech: $('speech').value, download });
   return true;
 }
 
 const handlers = {
-  loading({ loaded, total }) {
-    $('modelProgress').value = loaded / total;
+  loading({ loaded: done, total }) {
+    $('modelProgress').value = done / total;
     $('modelText').textContent =
-      loaded < total ? `Loading the speech models: ${megabytes(loaded)} of ${megabytes(total)}` : 'Starting the speech models…';
+      done < total ? `Loading the speech models: ${megabytes(done)} of ${megabytes(total)}` : 'Starting the speech models…';
   },
-  ready({ gpu, dtype }) {
+  ready({ gpu, dtype, speakers }) {
+    loaded = { dtype, speakers };
     $('gpu').textContent = gpu || 'Not reported by the browser';
-    $('precision').textContent = dtype === 'q4f16' ? '4-bit, half precision' : '4-bit, full precision';
     setModel('ready');
     refreshStorage();
   },
@@ -268,6 +323,7 @@ const handlers = {
   },
   error({ text }) {
     dropWorker();
+    if ($('speech').value === 'full') text += '. The full model may be too much for this computer: Nano needs far less memory';
     if (recording && live) {
       dropLive();
       showError(`The live text stopped: ${text}. The recording goes on, and is transcribed when it ends.`);
@@ -286,9 +342,8 @@ async function checkModel() {
     setModel('unsupported');
     return;
   }
-  const stored = await store.modelIsStored().catch(() => false);
-  if (!worker) setModel(stored ? 'stored' : 'absent');
-  refreshStorage();
+  await refreshStorage();
+  if (!worker) setModel(stored[$('speech').value]?.complete && stored.speakers?.complete ? 'stored' : 'absent');
 }
 
 // Transcript
@@ -328,6 +383,7 @@ function showFacts(note = '') {
     const speakers = listSpeakers(current.segments, current.names).length;
     if (speakers) facts.push(speakers === 1 ? '1 speaker' : `${speakers} speakers`);
     facts.push(`${countWords(current.segments)} words`, languages.map((code) => LANGUAGES[code] ?? code).join(' and '));
+    if (Object.hasOwn(SPEECH, current.model ?? '')) facts.push(SPEECH[current.model].name);
     if (current.elapsed) facts.push(`${(current.duration / current.elapsed).toFixed(1)} times real time`);
   }
   $('facts').textContent = facts.filter(Boolean).join(' · ');
@@ -352,7 +408,7 @@ function saveCurrent() {
 
 function startTranscript(source, duration, names = {}) {
   $('summaryStatus').hidden = true;
-  current = { id: crypto.randomUUID(), source, date: new Date().toLocaleString(), duration, segments: [], names };
+  current = { id: crypto.randomUUID(), source, date: new Date().toLocaleString(), duration, segments: [], names, model: $('speech').value };
   earlier = [];
   atEnd = true;
   $('transcript').replaceChildren();
@@ -1010,6 +1066,10 @@ $('clearHistory').addEventListener('click', () => {
 
 $('language').append(...Object.entries(LANGUAGES).map(([code, name]) => new Option(name, code)));
 const settings = store.loadSettings();
+$('speech').append(...Object.entries(SPEECH).map(([key, { label }]) => new Option(label, key)));
+$('speech').value = Object.hasOwn(SPEECH, settings.speech ?? '') ? settings.speech : 'nano';
+$('speechHint').textContent = chosenSpeech().hint;
+$('speech').addEventListener('change', changeSpeech);
 $('language').value = settings.language in LANGUAGES ? settings.language : '';
 $('mode').value = settings.mode === 'verbatim' ? 'verbatim' : 'clean';
 $('notes').value = ['nl', 'en'].includes(settings.notes) ? settings.notes : '';
@@ -1039,7 +1099,7 @@ showLiveHint();
 for (const id of ['limit', 'limitMinutes']) $(id).addEventListener('change', setLimit);
 setLimit();
 
-const SETTINGS = ['language', 'mode', 'source', 'limit', 'limitMinutes', 'live', 'writer', 'style', 'detail', 'notes', 'times', 'hideNames', 'own'];
+const SETTINGS = ['speech', 'language', 'mode', 'source', 'limit', 'limitMinutes', 'live', 'writer', 'style', 'detail', 'notes', 'times', 'hideNames', 'own'];
 for (const id of SETTINGS) {
   $(id).addEventListener('change', () =>
     store.saveSettings(Object.fromEntries(SETTINGS.map((name) => [name, $(name).type === 'checkbox' ? $(name).checked : $(name).value]))),
@@ -1062,11 +1122,6 @@ async function showSources() {
 }
 
 $('loadModel').addEventListener('click', loadModel);
-$('removeModel').addEventListener('click', async () => {
-  dropWorker();
-  await store.removeModel();
-  checkModel();
-});
 
 window.addEventListener('beforeunload', (event) => {
   if (recording || busy) event.preventDefault();

@@ -10,9 +10,8 @@ import {
 import { diarize, isQuiet, speakerFinder } from './diarize.js';
 import { dropEcho, joinTurns, planParts, splitPauses } from './calls.js';
 import { splitTurns } from './format.js';
+import { SPEAKERS, SPEECH } from './models.js';
 
-const SPEECH_MODEL = 'onnx-community/cohere-transcribe-2.0-nano-ONNX';
-const SPEAKER_MODEL = 'onnx-community/Nemotron-3-Diarization-ONNX';
 // Without these paths Transformers.js gets the runtime from jsDelivr. The service worker stores it, so no second copy.
 const RUNTIME = new URL('./lib/onnxruntime-web-1.31.1/ort-wasm-simd-threaded.asyncify', import.meta.url).href;
 env.backends.onnx.wasm.wasmPaths = { mjs: `${RUNTIME}.mjs`, wasm: `${RUNTIME}.wasm` };
@@ -21,7 +20,7 @@ env.useWasmCache = false;
 const stopping = new InterruptableStoppingCriteria();
 let loading;
 
-async function create(dtype) {
+async function create(speech, dtype) {
   const files = new Map();
   const progress_callback = (p) => {
     if (p.status !== 'progress') return;
@@ -36,9 +35,9 @@ async function create(dtype) {
   };
   const options = { device: 'webgpu', dtype, progress_callback };
   const [transcriber, speakerModel] = await Promise.all([
-    pipeline('automatic-speech-recognition', SPEECH_MODEL, options),
+    pipeline('automatic-speech-recognition', SPEECH[speech].repo, options),
     // Transformers.js doesn't know this model, but can load and run it when it is described as a custom one.
-    PreTrainedModel.from_pretrained(SPEAKER_MODEL, {
+    PreTrainedModel.from_pretrained(SPEAKERS.repo, {
       ...options,
       config: { model_type: 'custom', 'transformers.js_config': { use_external_data_format: true } },
     }).catch((error) => {
@@ -48,24 +47,29 @@ async function create(dtype) {
   return { transcriber, speakerModel, dtype };
 }
 
-async function load() {
+async function load(speech) {
   const adapter = await navigator.gpu?.requestAdapter();
   if (!adapter) throw new Error('WebGPU is not available in this browser.');
   let result;
   if (adapter.features.has('shader-f16')) {
-    result = await create('q4f16').catch((error) => console.warn('Half precision failed, using q4:', error));
+    result = await create(speech, 'q4f16').catch((error) => {
+      // The other weights of the full model are another 2.4 GB, and more to fit in memory.
+      if (speech === 'full' && !(error instanceof NoPermission)) throw error;
+      console.warn('Half precision failed, using q4:', error);
+    });
   }
-  result ??= await create('q4');
+  result ??= await create(speech, 'q4');
   const { vendor, architecture } = adapter.info ?? {};
-  postMessage({ type: 'ready', gpu: [vendor, architecture].filter(Boolean).join(' '), dtype: result.dtype });
+  postMessage({ type: 'ready', gpu: [vendor, architecture].filter(Boolean).join(' '), dtype: result.dtype, speakers: Boolean(result.speakerModel) });
   return result;
 }
 
 // With `download`, the user has allowed getting the models from Hugging Face, for this load only.
-function ensureLoaded(download = false) {
+// The page loads the models before any other task, and starts a new worker for another speech model.
+function ensureLoaded(speech, download = false) {
   if (!loading) {
     allowDownloads(download);
-    loading = load()
+    loading = load(speech)
       .catch((error) => {
         loading = undefined;
         throw error;
@@ -251,7 +255,7 @@ async function finishLive({ tracks }) {
 }
 
 const tasks = {
-  load: ({ download }) => ensureLoaded(download),
+  load: ({ speech, download }) => ensureLoaded(speech, download),
   transcribe(data) {
     stopping.reset();
     return transcribe(data);

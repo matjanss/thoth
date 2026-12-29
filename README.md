@@ -8,6 +8,8 @@ It needs a browser with WebGPU: Edge or Chrome, or Firefox or Safari on a Mac.
 - Record a call in Edge or Chrome: the microphone plus a browser tab or all computer sound, as separate tracks. Firefox and Safari can't share sound
 - Optional time limit that stops the recording by itself, and can be changed while recording
 - Optional live transcript: the text appears during the recording, some seconds behind, and speakers are labelled after it stops
+- Choose the speech model: Cohere Transcribe 2 Nano, or the full model, which is more accurate, slower and a download of about 1.7 to 2.4 GB
+- Shows which models are loaded and which are stored, and removes them one by one
 - 14 languages, detected per part of up to 35 seconds, clean or verbatim
 - Up to 8 speakers told apart by voice and numbered in order of appearance
 - Name the speakers and correct who said what, per paragraph or for selected words
@@ -32,5 +34,6 @@ A push to `main` deploys `site/` with GitHub Actions, together with the librarie
 
 - [Transformers.js](https://github.com/huggingface/transformers.js) (Apache 2.0)
 - [Cohere Transcribe 2 Nano, ONNX](https://huggingface.co/onnx-community/cohere-transcribe-2.0-nano-ONNX) (Apache 2.0)
+- [Cohere Transcribe 2, ONNX](https://huggingface.co/onnx-community/cohere-transcribe-2.0-ONNX) (Apache 2.0)
 - [Nemotron 3 Diarization, ONNX](https://huggingface.co/onnx-community/Nemotron-3-Diarization-ONNX) (OpenMDW 1.1).
   `site/diarize.js` follows the Apache 2.0 reference code in Hugging Face Transformers.

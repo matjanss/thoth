@@ -35,6 +35,9 @@
         <button id="loadModel" type="button" class="primary" hidden>Download models</button>
       </div>
       <progress id="modelProgress" max="1" value="0" hidden></progress>
+      <label>Speech model <select id="speech"></select></label>
+      <p id="speechHint" class="muted"></p>
+      <dl id="models"></dl>
     </section>
 
     <section id="capture">
@@ -180,21 +183,21 @@
     </details>
 
     <details>
-      <summary>Model and storage</summary>
+      <summary>Models and storage</summary>
       <dl>
         <dt>Graphics</dt><dd id="gpu">Shown once the models are loaded</dd>
-        <dt>Model version</dt><dd id="precision">Shown once the models are loaded</dd>
         <dt>Stored in this browser</dt><dd id="stored">0 MB</dd>
       </dl>
-      <button id="removeModel" type="button">Remove the models</button>
+      <ul id="storedModels"></ul>
     </details>
 
     <details>
       <summary>About</summary>
       <p>
         Thoth transcribes with
-        <a href="https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano">Cohere Transcribe 2 Nano</a>,
-        an open model that runs on this computer's graphics chip. The page downloads its models once, from Hugging Face, after you agree.
+        <a href="https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano">Cohere Transcribe 2 Nano</a> or the full
+        <a href="https://huggingface.co/CohereLabs/cohere-transcribe-2.0">Cohere Transcribe 2</a>, whichever you choose.
+        Both are open models. The chosen one runs on this computer's graphics chip. The page downloads each model once, from Hugging Face, after you agree.
         After that it also works without a connection, as long as the browser keeps the files.
       </p>
       <p>
@@ -222,7 +225,10 @@
         If you show the text while recording, it is written in shorter parts, cut at pauses, and can hold slightly more mistakes.
         “Transcribe again” writes it once more in longer parts.
       </p>
-      <p>The larger Cohere Transcribe 2 makes fewer mistakes but is a much bigger download, so it isn't used here.</p>
+      <p>
+        In Cohere's own tests, the full model gets 3.5 of every 100 Dutch words wrong and Nano 4.8. When a language is mixed
+        with English, that is 7 against 15.
+      </p>
       <p>Built with <a href="https://github.com/huggingface/transformers.js">Transformers.js</a>. It and Cohere Transcribe are Apache 2.0, Nemotron 3 Diarization is OpenMDW 1.1.</p>
     </details>
   </main>
