@@ -28,6 +28,7 @@
     <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 8h9M18 8h2M4 16h2M11 16h9"/><circle cx="15.5" cy="8" r="2.5"/><circle cx="8.5" cy="16" r="2.5"/></symbol>
     <symbol id="i-shelf" viewBox="0 0 24 24"><path d="M4.5 5v14M9 5v14M13 5.5l5 13M4 19.5h16"/></symbol>
     <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m7 10 5 5 5-5"/></symbol>
+    <symbol id="i-out" viewBox="0 0 24 24"><path d="M10 6H6a1 1 0 0 0-1 1v11a1 1 0 0 0 1 1h11a1 1 0 0 0 1-1v-4M13.5 5H19v5.5M19 5l-8.5 8.5"/></symbol>
     <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5.5" y="10.5" width="13" height="9" rx="2"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/></symbol>
   </svg>
 
@@ -103,15 +104,18 @@
       <button id="sendAll" type="button" hidden><svg class="icon" aria-hidden="true"><use href="#i-down"/></svg>Send to a computer</button>
     </section>
 
-    <section id="modelCard" aria-label="Speech models">
-      <div class="row">
-        <strong id="modelName" class="grow"></strong>
-        <button id="modelsOpen" type="button" class="quiet">Change</button>
-      </div>
-      <p id="modelText" role="status">Checking for the speech models…</p>
-      <progress id="modelProgress" max="1" value="0" aria-label="Loading the speech models" hidden></progress>
-      <button id="loadModel" type="button" hidden>Download models</button>
-    </section>
+    <div id="foot">
+      <section id="modelCard" aria-label="Speech models">
+        <div class="row">
+          <strong id="modelName" class="grow"></strong>
+          <button id="modelsOpen" type="button" class="quiet">Change</button>
+        </div>
+        <p id="modelText" role="status">Checking for the speech models…</p>
+        <progress id="modelProgress" max="1" value="0" aria-label="Loading the speech models" hidden></progress>
+        <button id="loadModel" type="button" hidden>Download models</button>
+      </section>
+      <a id="docsLink" href="https://github.com/matjanss/thoth/blob/main/docs/README.md" target="_blank" rel="noreferrer" title="Opens GitHub in a new tab">Documentation<svg class="icon" aria-hidden="true"><use href="#i-out"/></svg></a>
+    </div>
   </aside>
 
   <main id="main">
