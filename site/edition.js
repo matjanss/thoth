@@ -7,6 +7,7 @@ export const HISTORY = DEV ? 'dev-thoth-history' : 'thoth-history';
 export const SETTINGS = DEV ? 'dev-thoth-settings' : 'thoth-settings';
 export const WRITING = DEV ? 'dev-thoth-writing' : 'thoth-writing';
 export const RECORDINGS = DEV ? 'dev-thoth-recordings' : 'thoth-recordings';
+export const MEETINGS = DEV ? 'dev-thoth-meetings' : 'thoth-meetings';
 export const TAB = DEV ? 'dev-thoth-tab' : 'thoth-tab';
 export const MODEL_CACHE = DEV ? 'dev-transformers-cache' : 'transformers-cache';
 export const isOwnCache = (name) => name.startsWith('dev-') === DEV;
