@@ -45,6 +45,8 @@ const BAR = 4; // Pixels per waveform bar, gap included.
 
 const $ = (id) => document.getElementById(id);
 const player = $('audio');
+// An iPad says that it is a Mac, but no Mac has a touch screen.
+const MOBILE = /iPhone|iPad|Android/.test(navigator.userAgent) || (/Mac/.test(navigator.platform) && navigator.maxTouchPoints > 1);
 
 let worker;
 let modelState = 'unknown'; // unknown, absent, stored, loading, ready
@@ -391,8 +393,7 @@ const handlers = {
 
 async function checkModel() {
   const adapter = await navigator.gpu?.requestAdapter().catch(() => null);
-  const mobile = /iPhone|iPad|Android/.test(navigator.userAgent) || (/Mac/.test(navigator.platform) && navigator.maxTouchPoints > 1);
-  device = { mobile, adapter, memory: navigator.deviceMemory };
+  device = { mobile: MOBILE, adapter, memory: navigator.deviceMemory };
   showSummarizers();
   showWriters();
   if (!adapter) {
@@ -1766,8 +1767,9 @@ if (DEV) {
   $('historyHint').textContent = 'Dev version: transcripts and recordings are kept until you close this tab.';
 }
 navigator.serviceWorker?.register('./sw.js').catch(() => {});
+$('autoSaveSetting').hidden = MOBILE;
 if (!canPick()) $('autoSave').querySelector('[value=folder]').remove();
-$('autoSave').value = settings.autoSave ?? '';
+$('autoSave').value = MOBILE ? '' : settings.autoSave ?? '';
 if ($('autoSave').selectedIndex < 0) $('autoSave').value = '';
 loadFolder().catch(() => undefined).then((found) => {
   folder ??= found;
