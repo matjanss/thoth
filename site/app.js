@@ -10,7 +10,7 @@ import * as store from './store.js';
 import { DETAILS, STYLES, summaryRequest, WRITERS } from './summary.js';
 
 const LANGUAGES = {
-  '': 'Detect automatically', en: 'English', nl: 'Dutch', ar: 'Arabic', zh: 'Chinese (Mandarin)', fr: 'French',
+  '': 'Automatic', en: 'English', nl: 'Dutch', ar: 'Arabic', zh: 'Chinese (Mandarin)', fr: 'French',
   de: 'German', el: 'Greek', it: 'Italian', ja: 'Japanese', ko: 'Korean', pl: 'Polish', pt: 'Portuguese',
   es: 'Spanish', vi: 'Vietnamese',
 };
@@ -32,6 +32,7 @@ const MAX_LIMIT = 600; // Minutes
 const BEHIND = 45; // Seconds the live text may lag before Thoth says so
 const QUIET_CALL = 10; // Seconds without sound from the call before Thoth says so
 const SAMPLE = 'https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano/resolve/main/tests/audio/en_us-1671__row_000110.wav';
+const COLOURS = 8; // Speaker colours in style.css
 const BAR = 4; // Pixels per waveform bar, gap included.
 
 const $ = (id) => document.getElementById(id);
@@ -47,7 +48,6 @@ let cues = [];
 let activeCue = -1;
 let audio; // Samples of the loaded audio
 let listeningTo; // The speaker whose Listen button started the player
-let playerInView = true;
 let bars = [];
 let recording;
 let recorded = 0; // Seconds of the running recording
@@ -61,6 +61,15 @@ let atEnd = true; // Whether the transcript is scrolled to its end
 let wakeLock;
 
 const element = (tag, text, props = {}) => Object.assign(document.createElement(tag), { textContent: text, ...props });
+function icon(name) {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  const use = document.createElementNS('http://www.w3.org/2000/svg', 'use');
+  use.setAttribute('href', `#i-${name}`);
+  svg.setAttribute('class', 'icon');
+  svg.setAttribute('aria-hidden', 'true');
+  svg.append(use);
+  return svg;
+}
 const megabytes = (bytes) => (bytes < 1e9 ? `${Math.round(bytes / 1e6)} MB` : `${(bytes / 1e9).toFixed(1)} GB`);
 
 function showError(text = '') {
@@ -88,6 +97,14 @@ function refreshControls() {
     button.disabled = busy || starting || Boolean(recording) || Boolean(live) || modelState === 'loading';
   });
   $('working').hidden = !busy;
+  $('chooseHere').disabled = $('choose').disabled;
+  $('empty').hidden = Boolean(current) || busy || Boolean(recording);
+  $('listening').hidden = Boolean(current) || !recording;
+  $('document').hidden = !current;
+  $('recordBar').hidden = !recording;
+  $('audioInfo').hidden = Boolean(recording);
+  $('playerMore').hidden = $('player').hidden;
+  $('dock').hidden = $('player').hidden && !recording;
   for (const id of ['cuePrevious', 'cuePlay', 'cueFollowing']) $(id).disabled = !audio || Boolean(live) || cues.length === 0;
 }
 
@@ -142,8 +159,9 @@ function setModel(state) {
     absent: `${stored.speakers?.complete ? 'This speech model is' : 'The speech models are'} not on this computer yet. The one-time download is about ${chosenSpeech().size}.`,
     stored: 'The speech models are stored on this computer and load when you need them.',
     loading: 'Starting the speech models…',
-    ready: 'The speech models are ready.',
+    ready: loaded?.speakers ? `Loaded, together with ${SPEAKERS.name} for the speakers.` : 'Loaded, but without the model that tells speakers apart.',
   }[state];
+  $('modelCard').dataset.state = state;
   $('loadModel').hidden = !['absent', 'stored'].includes(state);
   $('loadModel').textContent = state === 'absent' ? 'Download models' : 'Load now';
   $('modelProgress').hidden = state !== 'loading';
@@ -153,6 +171,7 @@ function setModel(state) {
 
 // Which models are in use and whether they are loaded, and below that which ones are stored.
 function showModels() {
+  $('modelName').textContent = chosenSpeech().name;
   const status = (key) => {
     if (modelState === 'ready') {
       if (key === 'speakers' && !loaded.speakers) return 'Could not be loaded, so speakers are not told apart';
@@ -363,8 +382,16 @@ const nameOf = (speaker) => speakerName(speaker, current?.names);
 
 const SIDES = { mic: 'Microphone', call: 'Call' };
 
+// The colour and first letter that stand for a speaker.
+function markSpeaker(node, speaker, fallback = '') {
+  if (speaker !== undefined) node.dataset.colour = speaker % COLOURS;
+  const given = current?.names?.[speaker];
+  node.dataset.mark = given ? [...given][0].toUpperCase() : speaker === undefined ? fallback.slice(0, 1) : speaker + 1;
+}
+
 function paragraph({ start, text, speaker, track }) {
   const p = element('p', '', { dir: 'auto' });
+  markSpeaker(p, speaker, SIDES[track]);
   const heading = element('span', '', { className: 'heading' });
   const who = element('button', nameOf(speaker) || SIDES[track] || 'Unknown speaker', { type: 'button', className: 'who', disabled: busy || Boolean(live) });
   who.hidden = Boolean(live) && speaker === undefined && !track;
@@ -378,6 +405,11 @@ function paragraph({ start, text, speaker, track }) {
   return p;
 }
 
+// In a narrow window, the transcript is below the settings.
+function showMain() {
+  if (matchMedia('(max-width: 820px)').matches) $('main').scrollIntoView();
+}
+
 function showFacts(note = '') {
   const facts = [note];
   if (current?.segments.length) {
@@ -388,19 +420,20 @@ function showFacts(note = '') {
     if (Object.hasOwn(SPEECH, current.model ?? '')) facts.push(SPEECH[current.model].name);
     if (current.elapsed) facts.push(`${(current.duration / current.elapsed).toFixed(1)} times real time`);
   }
+  $('title').textContent = current?.source ?? '';
   $('facts').textContent = facts.filter(Boolean).join(' · ');
+  $('emptyNote').textContent = current ? '' : note;
 }
 
 function showTranscript(item) {
   current = item;
   $('summaryStatus').hidden = true;
   earlier = [];
-  const parts = item?.segments.map(paragraph) ?? [];
-  $('transcript').replaceChildren(...(parts.length ? parts : [element('p', 'Your transcript appears here.', { className: 'muted' })]));
+  $('transcript').replaceChildren(...(item?.segments.map(paragraph) ?? []));
   showCues();
   showFacts();
   showNames();
-  refreshControls();
+  showHistory();
 }
 
 function saveCurrent() {
@@ -432,6 +465,7 @@ async function transcribe(names = {}) {
   $('workProgress').value = 0;
   refreshControls();
   updateWakeLock();
+  showMain();
   getWorker().postMessage({ type: 'transcribe', tracks: audio.tracks, language: $('language').value, mode: $('mode').value });
 }
 
@@ -553,31 +587,32 @@ function showPlaying() {
     button.textContent = playing && button.dataset.speaker === String(listeningTo) ? 'Stop' : 'Listen';
   });
   $('whoStop').hidden = !playing;
-  $('nowPlaying').hidden = !playing || playerInView;
-  showPlayingText();
+  $('dock').classList.toggle('playing', playing);
+  $('playLabel').textContent = playing ? 'Stop' : 'Play';
+  showPosition();
 }
 
-function showPlayingText() {
-  if ($('nowPlaying').hidden) return;
+function showPosition() {
   const time = player.currentTime;
+  const total = audio ? audio.samples.length / SAMPLE_RATE : 0;
   const segment = current?.segments.findLast((s) => s.start <= time && time < s.end);
-  $('nowPlayingText').textContent = ['Playing', shortTime(time), nameOf(segment?.speaker)].filter(Boolean).join(' · ');
+  $('playTime').textContent = [player.paused ? '' : nameOf(segment?.speaker), `${shortTime(time)} / ${shortTime(total)}`].filter(Boolean).join(' · ');
+  $('waveform').ariaValueMax = Math.round(total);
+  $('waveform').ariaValueNow = Math.round(time);
+  $('waveform').ariaValueText = `${shortTime(time)} of ${shortTime(total)}`;
 }
 
 for (const type of ['play', 'pause', 'emptied']) player.addEventListener(type, showPlaying);
-player.addEventListener('timeupdate', showPlayingText);
-for (const id of ['nowPlayingStop', 'whoStop']) $(id).addEventListener('click', () => player.pause());
-// The margin is the strip at the bottom that the Stop bar covers.
-new IntersectionObserver(([entry]) => {
-  playerInView = entry.isIntersecting;
-  showPlaying();
-}, { rootMargin: '0px 0px -80px', threshold: 0.9 }).observe(player);
+for (const type of ['timeupdate', 'seeked', 'loadedmetadata']) player.addEventListener(type, showPosition);
+$('play').addEventListener('click', () => (player.paused ? player.play() : player.pause()));
+$('whoStop').addEventListener('click', () => player.pause());
 
 function showNames() {
   const segments = current?.segments ?? [];
   $('names').replaceChildren(
     ...speakersIn(segments).map((speaker) => {
       const row = element('div', '', { className: 'row' });
+      markSpeaker(row, speaker);
       const sides = new Set(segments.filter((s) => s.speaker === speaker).map((s) => s.track));
       const side = sides.size === 1 && { mic: ' (microphone)', call: ' (call)' }[[...sides][0]];
       const label = element('label', speakerName(speaker) + (side || ''));
@@ -604,9 +639,13 @@ function showNames() {
 function rename(speaker, input) {
   input.value = cleanName(input.value);
   current.names = { ...current.names, [speaker]: input.value };
+  markSpeaker(input.closest('.row'), speaker);
   // Changes the labels in place, so that a click that ends the typing still reaches its button.
   current.segments.forEach((segment, i) => {
-    if (segment.speaker === speaker) $('transcript').children[i].querySelector('.who').textContent = nameOf(speaker);
+    if (segment.speaker !== speaker) return;
+    const p = $('transcript').children[i];
+    p.querySelector('.who').textContent = nameOf(speaker);
+    markSpeaker(p, speaker);
   });
   saveCorrection();
 }
@@ -707,8 +746,10 @@ function showAudio(name, tracks) {
   URL.revokeObjectURL(player.src);
   player.src = URL.createObjectURL(toWav(samples));
   player.playbackRate = player.defaultPlaybackRate = Number($('speed').value);
-  $('audioName').textContent = `${name} (${shortTime(samples.length / SAMPLE_RATE)})`;
-  $('player').hidden = $('waveform').hidden = false;
+  $('audioName').textContent = name;
+  $('player').hidden = false;
+  refreshControls(); // Shows the dock, so that the waveform has a width.
+  showPosition();
   measureWaveform();
 }
 
@@ -740,6 +781,13 @@ new ResizeObserver(measureWaveform).observe($('waveform'));
 $('waveform').addEventListener('click', (event) => {
   if (!recording && player.duration) player.currentTime = (event.offsetX / $('waveform').clientWidth) * player.duration;
 });
+$('waveform').addEventListener('keydown', (event) => {
+  const step = { ArrowLeft: -5, ArrowDown: -5, ArrowRight: 5, ArrowUp: 5, PageDown: -30, PageUp: 30, Home: -Infinity, End: Infinity }[event.key];
+  if (!step || recording || !player.duration) return;
+  event.preventDefault();
+  player.currentTime = Math.min(player.duration, Math.max(0, player.currentTime + step));
+});
+$('volume').addEventListener('input', () => (player.volume = $('volume').value));
 $('back').addEventListener('click', () => (player.currentTime -= 10));
 $('forward').addEventListener('click', () => (player.currentTime += 10));
 $('speed').addEventListener('change', () => {
@@ -749,7 +797,7 @@ $('speed').addEventListener('change', () => {
 // recording: its parts were in another order, so its speakers can be numbered differently.
 $('again').addEventListener('click', () => transcribe(current?.live && audio.tracks.call ? {} : { ...current?.names }));
 
-$('choose').addEventListener('click', () => $('file').click());
+for (const id of ['choose', 'chooseHere']) $(id).addEventListener('click', () => $('file').click());
 $('file').addEventListener('change', () => {
   const [file] = $('file').files;
   if (file) openAudio(file, file.name);
@@ -772,14 +820,14 @@ $('sample').addEventListener('click', async () => {
 // Dropping a file anywhere must not make the browser leave the page.
 window.addEventListener('dragover', (event) => {
   event.preventDefault();
-  $('capture').classList.add('drop');
+  document.body.classList.add('drop');
 });
 window.addEventListener('dragleave', (event) => {
-  if (!event.relatedTarget) $('capture').classList.remove('drop');
+  if (!event.relatedTarget) document.body.classList.remove('drop');
 });
 window.addEventListener('drop', (event) => {
   event.preventDefault();
-  $('capture').classList.remove('drop');
+  document.body.classList.remove('drop');
   const [file] = event.dataTransfer.files;
   if (file && !$('choose').disabled && !document.querySelector('dialog[open]')) openAudio(file, file.name);
 });
@@ -811,6 +859,7 @@ function checkLimit() {
   }
 }
 
+$('recordStop').addEventListener('click', () => recording?.stop());
 $('record').addEventListener('click', async () => {
   if (recording) {
     recording.stop();
@@ -864,9 +913,13 @@ $('record').addEventListener('click', async () => {
     refreshControls();
   }
   bars = [];
-  $('record').textContent = 'Stop recording';
+  $('recordLabel').textContent = 'Stop recording';
+  $('record').classList.add('on');
+  $('recordTime').textContent = shortTime(0);
   $('player').hidden = true;
-  $('waveform').hidden = $('recordTime').hidden = false;
+  refreshControls();
+  measureWaveform();
+  showMain();
   updateWakeLock();
 
   const { mic, call } = await recording.finished;
@@ -875,8 +928,10 @@ $('record').addEventListener('click', async () => {
   if (!limit || recorded < limit) noteLimit('');
   recorded = 0;
   setLimit();
-  $('record').textContent = 'Record';
-  $('recordTime').hidden = $('recordNote').hidden = true;
+  $('recordLabel').textContent = 'Record';
+  $('record').classList.remove('on');
+  $('recordNote').hidden = true;
+  refreshControls();
   const name = `${call ? 'Call' : 'Recording'} ${new Date().toLocaleString()}`;
   const tracks = live?.feed?.end();
   // If sound went missing on its way to the live transcript, the recording itself is transcribed.
@@ -949,21 +1004,22 @@ for (const type of ['timeupdate', 'seeked', 'loadedmetadata']) {
 }
 
 function showTab(name) {
-  for (const tab of ['text', 'cue']) {
+  for (const tab of ['text', 'cue', 'summary']) {
     $(`${tab}View`).hidden = tab !== name;
     $(`${tab}Tab`).setAttribute('aria-pressed', String(tab === name));
   }
 }
 $('textTab').addEventListener('click', () => showTab('text'));
 $('cueTab').addEventListener('click', () => showTab('cue'));
+$('summaryTab').addEventListener('click', () => showTab('summary'));
 
 // Export
 
 $('copy').addEventListener('click', async () => {
   try {
     await navigator.clipboard.writeText(toText(current.segments, current.names));
-    $('copy').textContent = 'Copied';
-    setTimeout(() => ($('copy').textContent = 'Copy'), 1500);
+    $('copyLabel').textContent = 'Copied';
+    setTimeout(() => ($('copyLabel').textContent = 'Copy'), 1500);
   } catch {
     showError('The browser did not allow copying.');
   }
@@ -988,8 +1044,19 @@ function download(text, name) {
 document.querySelectorAll('[data-export]').forEach((button) => {
   button.addEventListener('click', () => {
     const type = button.dataset.export;
+    $('downloads').open = false;
     download(exporters[type](), `${fileName(current.source)}.${type}`);
   });
+});
+
+// The menu closes with Escape and with a click anywhere else.
+document.addEventListener('click', ({ target }) => {
+  if (!$('downloads').contains(target)) $('downloads').open = false;
+});
+$('downloads').addEventListener('keydown', ({ key }) => {
+  if (key !== 'Escape' || !$('downloads').open) return;
+  $('downloads').open = false;
+  $('downloads').firstElementChild.focus();
 });
 
 // Summary
@@ -1064,21 +1131,22 @@ function showHistory() {
   $('historyPanel').hidden = items.length === 0;
   $('history').replaceChildren(
     ...items.map((item) => {
-      const row = element('li', '', { className: 'row' });
-      const label = element('span', item.source, { className: 'grow' });
-      label.append(element('div', `${item.date} · ${shortTime(item.duration)}`, { className: 'muted' }));
-      const open = element('button', 'Open', { type: 'button' });
+      const row = element('li', '');
+      const open = element('button', item.source, { type: 'button', className: 'open' });
+      open.append(element('span', `${item.date} · ${shortTime(item.duration)}`, { className: 'muted' }));
+      if (item.id === current?.id) open.setAttribute('aria-current', 'true');
       open.onclick = () => {
         closeAudio();
         showTranscript(item);
-        $('transcript').scrollIntoView({ block: 'center' });
+        $('document').scrollIntoView({ block: 'start' });
       };
-      const remove = element('button', 'Delete', { type: 'button' });
+      const remove = element('button', '', { type: 'button', className: 'quiet', title: 'Delete', ariaLabel: `Delete ${item.source}` });
+      remove.append(icon('bin'));
       remove.onclick = () => {
         store.deleteTranscript(item.id);
         showHistory();
       };
-      row.append(label, open, remove);
+      row.append(open, remove);
       return row;
     }),
   );
@@ -1092,7 +1160,7 @@ function closeAudio() {
   player.pause();
   player.removeAttribute('src');
   player.load();
-  $('player').hidden = $('waveform').hidden = true;
+  $('player').hidden = true;
 }
 
 $('clearHistory').addEventListener('click', () => {
@@ -1160,6 +1228,8 @@ async function showSources() {
 }
 
 $('loadModel').addEventListener('click', loadModel);
+$('modelsOpen').addEventListener('click', () => $('modelsDialog').showModal());
+$('aboutOpen').addEventListener('click', () => $('about').showModal());
 
 window.addEventListener('beforeunload', (event) => {
   if (recording || busy) event.preventDefault();

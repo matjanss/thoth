@@ -37,3 +37,4 @@ A push to `main` deploys `site/` with GitHub Actions, together with the librarie
 - [Cohere Transcribe 2, ONNX](https://huggingface.co/onnx-community/cohere-transcribe-2.0-ONNX) (Apache 2.0)
 - [Nemotron 3 Diarization, ONNX](https://huggingface.co/onnx-community/Nemotron-3-Diarization-ONNX) (OpenMDW 1.1).
   `site/diarize.js` follows the Apache 2.0 reference code in Hugging Face Transformers.
+- [Schibsted Grotesk](https://github.com/schibsted/schibsted-grotesk), the typeface, in `site/fonts` (SIL Open Font License 1.1)

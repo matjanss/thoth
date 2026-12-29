@@ -7,53 +7,54 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://huggingface.co https://*.hf.co; media-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
   <meta name="referrer" content="no-referrer">
   <meta http-equiv="x-dns-prefetch-control" content="off">
-  <meta name="theme-color" content="#1f5c57">
+  <meta name="theme-color" content="#0d3835">
   <title>Thoth: private meeting transcripts</title>
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="manifest" href="manifest.webmanifest">
+  <link rel="preload" href="fonts/latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <main>
+  <svg hidden>
+    <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></symbol>
+    <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6.5" y="6.5" width="11" height="11" rx="1.5" fill="currentColor"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/></symbol>
+    <symbol id="i-file" viewBox="0 0 24 24"><path d="M4 18.5v-12a1 1 0 0 1 1-1h4.5l2 2.5H19a1 1 0 0 1 1 1v9.5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1z"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M15 9V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h3"/></symbol>
+    <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 4v11M7.5 11l4.5 4.5 4.5-4.5M5 20h14"/></symbol>
+    <symbol id="i-undo" viewBox="0 0 24 24"><path d="M8.5 5 4.5 9l4 4M5 9h9a5 5 0 0 1 0 10h-3"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+    <symbol id="i-bin" viewBox="0 0 24 24"><path d="M5 7h14M10 7V4.5h4V7M7 7l.8 12.5h8.4L17 7M10.5 11v5M13.5 11v5"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5.5" y="10.5" width="13" height="9" rx="2"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/></symbol>
+  </svg>
+
+  <aside>
     <header>
-      <img src="icon.svg" alt="" width="44" height="44">
+      <img src="icon.svg" alt="" width="40" height="40">
       <div>
         <h1>Thoth</h1>
-        <p class="muted">Transcripts made on this computer. Your audio is not uploaded, and Thoth asks before it contacts another site.</p>
+        <p>Meeting transcripts</p>
       </div>
+      <button id="aboutOpen" type="button" class="quiet" aria-label="About Thoth">About</button>
     </header>
 
-    <p id="unsupported" class="alert" hidden>
-      Thoth needs WebGPU, and this browser doesn't offer it. Use a current version of Edge or Chrome,
-      or Firefox or Safari on a Mac, with hardware acceleration switched on.
-    </p>
-    <p id="error" class="alert" role="alert" hidden></p>
-
-    <section id="modelCard">
-      <div class="row">
-        <p id="modelText" class="grow" role="status">Checking for the speech models…</p>
-        <button id="loadModel" type="button" class="primary" hidden>Download models</button>
-      </div>
-      <progress id="modelProgress" max="1" value="0" hidden></progress>
-      <label>Speech model <select id="speech"></select></label>
-      <p id="speechHint" class="muted"></p>
-      <dl id="models"></dl>
-    </section>
-
-    <section id="capture">
-      <div class="row">
-        <label>Language <select id="language"></select></label>
-        <label>Style
+    <section id="capture" aria-label="New transcript">
+      <button id="record" type="button"><svg class="icon" aria-hidden="true"><use href="#i-mic"/></svg><svg class="icon" aria-hidden="true"><use href="#i-stop"/></svg><span id="recordLabel">Record</span></button>
+      <button id="choose" type="button"><svg class="icon" aria-hidden="true"><use href="#i-file"/></svg>Open a file</button>
+      <input id="file" type="file" accept="audio/*,video/*" hidden>
+      <p id="recordNote" class="notice" role="status" hidden></p>
+      <p id="limitNote" class="notice" role="status" hidden></p>
+      <label class="field">Record from <select id="source"></select></label>
+      <p id="sourceHint" class="muted"></p>
+      <div class="pair">
+        <label class="field">Language <select id="language"></select></label>
+        <label class="field" title="Clean leaves out fillers such as “um”. Verbatim keeps them.">Text style
           <select id="mode">
-            <option value="clean">Clean, without fillers</option>
+            <option value="clean">Clean</option>
             <option value="verbatim">Verbatim</option>
           </select>
         </label>
-      </div>
-      <label>Record <select id="source"></select></label>
-      <p id="sourceHint" class="muted"></p>
-      <div class="row">
-        <label>Time limit
+        <label class="field">Time limit
           <select id="limit">
             <option value="">None</option>
             <option value="30">30 minutes</option>
@@ -62,137 +63,194 @@
             <option value="custom">Custom</option>
           </select>
         </label>
-        <label id="limitCustom" hidden><input id="limitMinutes" type="number" min="1" max="600" step="1" aria-label="Time limit in minutes"> minutes</label>
+        <label id="limitCustom" class="field" hidden>Minutes <input id="limitMinutes" type="number" min="1" max="600" step="1" aria-label="Time limit in minutes"></label>
       </div>
-      <label><input id="live" type="checkbox"> Show the text while recording</label>
+      <label class="check"><input id="live" class="switch" type="checkbox"> Show the text while recording</label>
       <p id="liveHint" class="muted">The text follows about 10 to 30 seconds behind. This keeps the graphics chip busy, so plug in your laptop for a long meeting. The speakers are told apart after you stop.</p>
-      <div class="row">
-        <button id="record" type="button" class="primary">Record</button>
-        <button id="choose" type="button">Choose a file</button>
-        <button id="sample" type="button">Try a sample</button>
-        <input id="file" type="file" accept="audio/*,video/*" hidden>
-        <span id="recordTime" class="time" hidden>00:00</span>
-      </div>
-      <p id="recordNote" role="status" hidden></p>
-      <p id="limitNote" role="status" hidden></p>
-      <p class="muted">You can also drop an audio or video file here.</p>
-
-      <canvas id="waveform" height="72" hidden></canvas>
-      <div id="player" hidden>
-        <p id="audioName"></p>
-        <audio id="audio" controls></audio>
-        <div class="row">
-          <button id="back" type="button">Back 10 s</button>
-          <button id="forward" type="button">Forward 10 s</button>
-          <label>Speed
-            <select id="speed">
-              <option>0.75</option><option selected>1</option><option>1.25</option><option>1.5</option><option>2</option>
-            </select>
-          </label>
-          <button id="again" type="button">Transcribe again</button>
-        </div>
-      </div>
     </section>
 
-    <section>
+    <section id="historyPanel" aria-labelledby="historyTitle">
       <div class="row">
-        <h2 class="grow">Transcript</h2>
-        <button id="undo" type="button" hidden>Undo correction</button>
-        <button id="copy" type="button">Copy</button>
-        <button id="clear" type="button">Clear</button>
+        <h2 id="historyTitle" class="grow">Recent transcripts</h2>
+        <button id="clearHistory" type="button" class="quiet">Delete all</button>
       </div>
-      <div id="working" class="row" hidden>
-        <p id="workText" class="grow" role="status"></p>
-        <button id="stop" type="button">Stop</button>
-        <progress id="workProgress" max="1" value="0"></progress>
+      <ul id="history"></ul>
+      <p class="muted">The last 20 are kept in this browser, without their audio.</p>
+    </section>
+
+    <section id="modelCard" aria-label="Speech models">
+      <div class="row">
+        <strong id="modelName" class="grow"></strong>
+        <button id="modelsOpen" type="button" class="quiet">Models</button>
       </div>
-      <p id="liveNote" class="muted" role="status" hidden></p>
-      <p id="facts" class="muted"></p>
-      <div class="row tabs" role="group" aria-label="View">
+      <p id="modelText" role="status">Checking for the speech models…</p>
+      <progress id="modelProgress" max="1" value="0" aria-label="Loading the speech models" hidden></progress>
+      <button id="loadModel" type="button" hidden>Download models</button>
+    </section>
+  </aside>
+
+  <main id="main">
+    <p id="unsupported" class="alert" hidden>
+      Thoth needs WebGPU, and this browser doesn't offer it. Use a current version of Edge or Chrome,
+      or Firefox or Safari on a Mac, with hardware acceleration switched on.
+    </p>
+    <p id="error" class="alert" role="alert" hidden></p>
+
+    <div id="working" hidden>
+      <p id="workText" class="grow" role="status"></p>
+      <button id="stop" type="button"><svg class="icon" aria-hidden="true"><use href="#i-stop"/></svg>Stop</button>
+      <progress id="workProgress" max="1" value="0" aria-label="Progress"></progress>
+    </div>
+
+    <section id="empty">
+      <svg class="art" viewBox="0 0 500 150" aria-hidden="true"><g class="sound"><rect x="8" y="70" width="5.5" height="10" rx="2.75"/><rect x="18" y="41" width="5.5" height="68" rx="2.75"/><rect x="28" y="49" width="5.5" height="52" rx="2.75"/><rect x="38" y="69" width="5.5" height="13" rx="2.75"/><rect x="48" y="63" width="5.5" height="24" rx="2.75"/><rect x="58" y="38" width="5.5" height="74" rx="2.75"/><rect x="68" y="35" width="5.5" height="80" rx="2.75"/><rect x="78" y="69" width="5.5" height="12" rx="2.75"/><rect x="88" y="30" width="5.5" height="91" rx="2.75"/><rect x="98" y="28" width="5.5" height="94" rx="2.75"/><rect x="108" y="58" width="5.5" height="35" rx="2.75"/><rect x="118" y="64" width="5.5" height="21" rx="2.75"/><rect x="128" y="64" width="5.5" height="23" rx="2.75"/><rect x="138" y="51" width="5.5" height="48" rx="2.75"/><rect x="148" y="69" width="5.5" height="13" rx="2.75"/><rect x="158" y="31" width="5.5" height="89" rx="2.75"/><rect x="168" y="20" width="5.5" height="110" rx="2.75"/><rect x="178" y="51" width="5.5" height="48" rx="2.75"/><rect x="188" y="52" width="5.5" height="45" rx="2.75"/><rect x="198" y="49" width="5.5" height="52" rx="2.75"/><rect x="208" y="68" width="5.5" height="14" rx="2.75"/><rect x="218" y="69" width="5.5" height="12" rx="2.75"/><rect x="228" y="43" width="5.5" height="64" rx="2.75"/><rect x="238" y="26" width="5.5" height="97" rx="2.75"/><rect x="248" y="50" width="5.5" height="49" rx="2.75"/><rect x="258" y="45" width="5.5" height="59" rx="2.75"/></g><circle class="a" cx="310" cy="22" r="10"/><rect class="line" x="334" y="18" width="150" height="8" rx="4"/><rect class="line" x="334" y="36" width="96" height="8" rx="4"/><circle class="b" cx="310" cy="76" r="10"/><rect class="line" x="334" y="72" width="120" height="8" rx="4"/><circle class="c" cx="310" cy="112" r="10"/><rect class="line" x="334" y="108" width="158" height="8" rx="4"/><rect class="line" x="334" y="126" width="70" height="8" rx="4"/></svg>
+      <h2>Record a meeting, or drop a recording here</h2>
+      <p>Thoth writes down what was said and who said it, in Dutch, English and 12 other languages.</p>
+      <div class="row">
+        <button id="chooseHere" type="button" class="primary"><svg class="icon" aria-hidden="true"><use href="#i-file"/></svg>Choose a file</button>
+        <button id="sample" type="button">Try a sample</button>
+      </div>
+      <p id="emptyNote" role="status"></p>
+      <p class="promise"><svg class="icon" aria-hidden="true"><use href="#i-lock"/></svg><span>Everything happens on this computer. Your audio is not uploaded, and Thoth asks before it contacts another site.</span></p>
+    </section>
+
+    <section id="listening" hidden>
+      <h2>Recording</h2>
+      <p>The transcript is written when you stop.</p>
+    </section>
+
+    <section id="document" aria-label="Transcript" hidden>
+      <div class="top">
+        <div class="grow">
+          <h2 id="title"></h2>
+          <p id="facts" class="muted"></p>
+        </div>
+        <div class="row">
+          <button id="undo" type="button" hidden><svg class="icon" aria-hidden="true"><use href="#i-undo"/></svg>Undo correction</button>
+          <button id="copy" type="button"><svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg><span id="copyLabel">Copy</span></button>
+          <details id="downloads" class="menu">
+            <summary><svg class="icon" aria-hidden="true"><use href="#i-down"/></svg>Download</summary>
+            <div>
+              <button type="button" data-export="md">Markdown <span>.md</span></button>
+              <button type="button" data-export="txt">Text <span>.txt</span></button>
+              <button type="button" data-export="srt">Subtitles <span>.srt</span></button>
+              <button type="button" data-export="vtt">Web subtitles <span>.vtt</span></button>
+            </div>
+          </details>
+          <button id="clear" type="button"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg>Clear</button>
+        </div>
+      </div>
+      <div class="tabs" role="group" aria-label="View">
         <button id="textTab" type="button" aria-pressed="true">Text</button>
         <button id="cueTab" type="button" aria-pressed="false">Subtitles</button>
+        <button id="summaryTab" type="button" aria-pressed="false">Summary</button>
       </div>
-      <div id="textView">
+      <p id="liveNote" class="notice" role="status" hidden></p>
+
+      <div id="textView" class="view">
+        <div id="transcript"></div>
         <div id="speakers" hidden>
+          <h3>Speakers</h3>
           <div id="names"></div>
           <p class="muted">
             Give two speakers the same name if they are one person. To correct a paragraph, click the name above it.
-            To correct part of one, select the words and
-            <button id="assign" type="button" disabled>choose who said them</button>
+            To correct part of one, select the words first.
           </p>
+          <button id="assign" type="button" disabled>Choose who said the selected words</button>
         </div>
-        <div id="transcript"><p class="muted">Your transcript appears here.</p></div>
       </div>
-      <div id="cueView" hidden>
+
+      <div id="cueView" class="view" hidden>
         <div class="stage">
           <p id="cueNow">Play the audio, or pick a line below.</p>
-          <p id="cueNext" class="muted"></p>
+          <p id="cueNext"></p>
         </div>
         <div class="row">
           <button id="cuePrevious" type="button">Previous</button>
           <button id="cuePlay" type="button">Play</button>
           <button id="cueFollowing" type="button">Next</button>
-          <label><input id="follow" type="checkbox" checked> Scroll along</label>
+          <label class="check"><input id="follow" class="switch" type="checkbox" checked> Scroll along</label>
         </div>
         <ol id="cues"></ol>
       </div>
-      <div class="row">
-        <span class="muted">Download</span>
-        <button type="button" data-export="md">Markdown</button>
-        <button type="button" data-export="txt">Text</button>
-        <button type="button" data-export="srt">SRT</button>
-        <button type="button" data-export="vtt">VTT</button>
-      </div>
-    </section>
 
-    <section>
-      <h2>Summary</h2>
-      <label>Written by <select id="writer"></select></label>
-      <div id="summaryOptions" class="options">
-        <div class="row">
-          <label>Style <select id="style"></select></label>
-          <label>Detail <select id="detail"></select></label>
-          <label>Language
-            <select id="notes">
-              <option value="">That of the meeting</option>
-              <option value="nl">Dutch</option>
-              <option value="en">English</option>
-            </select>
+      <div id="summaryView" class="view" hidden>
+        <label class="field">Written by <select id="writer"></select></label>
+        <div id="summaryOptions">
+          <div class="pair">
+            <label class="field">Kind of summary <select id="style"></select></label>
+            <label class="field">Detail <select id="detail"></select></label>
+            <label class="field">Language
+              <select id="notes">
+                <option value="">That of the meeting</option>
+                <option value="nl">Dutch</option>
+                <option value="en">English</option>
+              </select>
+            </label>
+          </div>
+          <label id="timesLabel" class="check"><input id="times" class="switch" type="checkbox"> Add the time of each passage, to check it against the audio</label>
+          <label class="check"><input id="hideNames" class="switch" type="checkbox"> Replace the names I gave with Speaker 1, Speaker 2 and so on</label>
+          <p id="hideNamesHint" class="muted">Names that people say aloud stay in the transcript.</p>
+          <label class="field">Your own instructions (optional)
+            <textarea id="own" rows="3" maxlength="2000" placeholder="For example: put the budget first, and keep it under one page"></textarea>
           </label>
+          <div class="row">
+            <button id="summarize" type="button" class="primary"></button>
+            <button id="saveRequest" type="button">Download as a file</button>
+          </div>
+          <p id="summaryHint" class="muted"></p>
+          <p id="summaryStatus" class="notice" role="status" hidden></p>
         </div>
-        <label id="timesLabel"><input id="times" type="checkbox"> Add the time of each passage, to check it against the audio</label>
-        <label><input id="hideNames" type="checkbox"> Replace the names I gave with Speaker 1, Speaker 2 and so on</label>
-        <p id="hideNamesHint" class="muted">Names that people say aloud stay in the transcript.</p>
-        <label class="stacked">Your own instructions (optional)
-          <textarea id="own" rows="2" maxlength="2000" placeholder="For example: put the budget first, and keep it under one page"></textarea>
-        </label>
-        <div class="row">
-          <button id="summarize" type="button" class="primary"></button>
-          <button id="saveRequest" type="button">Download as a file</button>
-        </div>
-        <p id="summaryHint" class="muted"></p>
-        <p id="summaryStatus" role="status" hidden></p>
       </div>
     </section>
+  </main>
 
-    <details id="historyPanel">
-      <summary>Recent transcripts</summary>
-      <p class="muted">The last 20 are kept in this browser, without their audio.</p>
-      <ul id="history"></ul>
-      <button id="clearHistory" type="button">Delete all</button>
-    </details>
+  <footer id="dock" aria-label="Player" hidden>
+    <audio id="audio"></audio>
+    <div id="player" class="row" hidden>
+      <button id="back" type="button" title="Back 10 seconds" aria-label="Back 10 seconds">−10</button>
+      <button id="play" type="button" class="primary"><svg class="icon" aria-hidden="true"><use href="#i-play"/></svg><svg class="icon" aria-hidden="true"><use href="#i-stop"/></svg><span id="playLabel">Play</span></button>
+      <button id="forward" type="button" title="Forward 10 seconds" aria-label="Forward 10 seconds">+10</button>
+    </div>
+    <div id="recordBar" class="row" hidden>
+      <button id="recordStop" type="button"><svg class="icon" aria-hidden="true"><use href="#i-stop"/></svg>Stop recording</button>
+      <span id="recordTime" class="time">00:00</span>
+    </div>
+    <div id="track">
+      <p id="audioInfo"><span id="audioName"></span><span id="playTime" class="time"></span></p>
+      <canvas id="waveform" height="40" role="slider" tabindex="0" aria-label="Position in the audio" aria-valuemin="0"></canvas>
+    </div>
+    <div id="playerMore" class="row" hidden>
+      <label>Speed
+        <select id="speed">
+          <option>0.75</option><option selected>1</option><option>1.25</option><option>1.5</option><option>2</option>
+        </select>
+      </label>
+      <label>Volume <input id="volume" type="range" min="0" max="1" step="0.05" value="1"></label>
+      <button id="again" type="button">Transcribe again</button>
+    </div>
+  </footer>
 
-    <details>
-      <summary>Models and storage</summary>
-      <dl>
-        <dt>Graphics</dt><dd id="gpu">Shown once the models are loaded</dd>
-        <dt>Stored in this browser</dt><dd id="stored">0 MB</dd>
-      </dl>
+  <dialog id="modelsDialog" class="wide" aria-labelledby="modelsTitle">
+    <form method="dialog">
+      <h2 id="modelsTitle">Speech models</h2>
+      <label class="field">Speech model <select id="speech"></select></label>
+      <p id="speechHint" class="muted"></p>
+      <h3>In use</h3>
+      <dl id="models"></dl>
+      <h3>Stored in this browser</h3>
       <ul id="storedModels"></ul>
-    </details>
+      <dl>
+        <dt>Total, with the page itself</dt><dd id="stored">0 MB</dd>
+        <dt>Graphics</dt><dd id="gpu">Shown once the models are loaded</dd>
+      </dl>
+      <div class="row"><button class="primary">Done</button></div>
+    </form>
+  </dialog>
 
-    <details>
-      <summary>About</summary>
+  <dialog id="about" class="wide" aria-labelledby="aboutTitle">
+    <form method="dialog">
+      <h2 id="aboutTitle">About Thoth</h2>
       <p>
         Thoth transcribes with
         <a href="https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano">Cohere Transcribe 2 Nano</a> or the full
@@ -217,7 +275,7 @@
         at once and doesn't keep any of it.
       </p>
       <p>
-        Cohere Transcribe understands 14 languages. With “Detect automatically” the language is detected again for every part
+        Cohere Transcribe understands 14 languages. With “Automatic” the language is detected again for every part
         of up to 35 seconds, so a meeting can switch between Dutch and English.
         Check names, numbers and decisions against the audio, because the model makes mistakes.
       </p>
@@ -230,13 +288,9 @@
         with English, that is 7 against 15.
       </p>
       <p>Built with <a href="https://github.com/huggingface/transformers.js">Transformers.js</a>. It and Cohere Transcribe are Apache 2.0, Nemotron 3 Diarization is OpenMDW 1.1.</p>
-    </details>
-  </main>
-
-  <div id="nowPlaying" role="group" aria-label="Player" hidden>
-    <span id="nowPlayingText" class="time"></span>
-    <button id="nowPlayingStop" type="button" class="primary">Stop</button>
-  </div>
+      <div class="row"><button class="primary" autofocus>Close</button></div>
+    </form>
+  </dialog>
 
   <dialog id="who" aria-labelledby="whoTitle">
     <form method="dialog">
