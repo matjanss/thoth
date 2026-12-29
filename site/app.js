@@ -7,6 +7,7 @@ import { assignSpeaker, cleanName, speakerFor, speakersIn } from './speakers.js'
 import { liveFeed } from './live.js';
 import { MODELS, SPEAKERS, SPEECH } from './models.js';
 import * as store from './store.js';
+import { DEV } from './edition.js';
 import { DETAILS, STYLES, summaryRequest, WRITERS } from './summary.js';
 
 const LANGUAGES = {
@@ -1236,6 +1237,11 @@ window.addEventListener('beforeunload', (event) => {
   if (recording || busy) event.preventDefault();
 });
 
+if (DEV) {
+  document.title = `Thoth dev: ${document.title.split(': ')[1]}`;
+  $('devLabel').hidden = false;
+  $('historyHint').textContent = 'Dev version: transcripts are kept until you close this tab, without their audio.';
+}
 navigator.serviceWorker?.register('./sw.js').catch(() => {});
 showSources();
 showHistory();

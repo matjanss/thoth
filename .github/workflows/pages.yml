@@ -29,12 +29,12 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
-      - run: scripts/get-libraries.sh
-      - name: Name the offline copy after this commit
-        run: sed -i "s/thoth-app-dev/thoth-app-$GITHUB_SHA/" site/sw.js
+        with:
+          fetch-depth: 0
+      - run: scripts/build.sh "$RUNNER_TEMP/pages"
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: site
+          path: ${{ runner.temp }}/pages
       - id: deployment
         uses: actions/deploy-pages@v4

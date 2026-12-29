@@ -8,6 +8,7 @@ import {
   TextStreamer,
 } from './lib/transformers-4.4.0/transformers.min.js';
 import { diarize, isQuiet, speakerFinder } from './diarize.js';
+import { MODEL_CACHE } from './edition.js';
 import { dropEcho, joinTurns, planParts, splitPauses } from './calls.js';
 import { splitTurns } from './format.js';
 import { SPEAKERS, SPEECH } from './models.js';
@@ -27,7 +28,7 @@ let weights = [];
 env.useCustomCache = true;
 env.customCache = {
   async match(address) {
-    const response = await (await caches.open(env.cacheKey)).match(address);
+    const response = await (await caches.open(MODEL_CACHE)).match(address);
     if (response && /\.onnx_data/.test(address)) {
       response.arrayBuffer = async () => {
         const buffer = await Response.prototype.arrayBuffer.call(response);
@@ -37,7 +38,7 @@ env.customCache = {
     }
     return response;
   },
-  put: async (address, response) => (await caches.open(env.cacheKey)).put(address, response),
+  put: async (address, response) => (await caches.open(MODEL_CACHE)).put(address, response),
 };
 
 // Only for models that have finished loading. Detaching a buffer frees its memory at once.

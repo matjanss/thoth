@@ -27,7 +27,18 @@ It needs a browser with WebGPU: Edge or Chrome, or Firefox or Safari on a Mac.
 
 ## Publish
 
-A push to `main` deploys `site/` with GitHub Actions, together with the libraries from `scripts/get-libraries.sh`. In the repository,
+There are two versions on one site:
+
+- Stable, at `/thoth/`: the commit named in the file `STABLE`
+- Dev, at `/thoth/dev/`: the latest commit on `main`
+
+A push to `main` deploys both with GitHub Actions, through `scripts/build.sh`. So new work only changes dev.
+To promote dev, put the full hash of the tested commit in `STABLE` and push that to `main`. To go back, put the previous hash there.
+
+The browser lets both versions reach the same storage. `site/edition.js` gives dev its own names, so it can't change the
+stable version's transcripts, settings, models or offline copy. Anything new that is stored must use it too.
+
+In the repository,
 **Settings → Pages → Source** must be set to **GitHub Actions**.
 
 ## Uses

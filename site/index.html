@@ -32,7 +32,7 @@
     <header>
       <img src="icon.svg" alt="" width="40" height="40">
       <div>
-        <h1>Thoth</h1>
+        <h1>Thoth <span id="devLabel" hidden>dev</span></h1>
         <p>Meeting transcripts</p>
       </div>
       <button id="aboutOpen" type="button" class="quiet" aria-label="About Thoth">About</button>
@@ -75,7 +75,7 @@
         <button id="clearHistory" type="button" class="quiet">Delete all</button>
       </div>
       <ul id="history"></ul>
-      <p class="muted">The last 20 are kept in this browser, without their audio.</p>
+      <p id="historyHint" class="muted">The last 20 are kept in this browser, without their audio.</p>
     </section>
 
     <section id="modelCard" aria-label="Speech models">

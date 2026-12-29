@@ -1,14 +1,15 @@
 // Settings, saved transcripts and the downloaded models. All of it stays in this browser.
+import { DEV, HISTORY, isOwnCache, MODEL_CACHE, SETTINGS } from './edition.js';
 import { MODELS, storedModels } from './models.js';
 
-const HISTORY = 'thoth-history';
-const SETTINGS = 'thoth-settings';
-const MODEL_CACHE = 'transformers-cache';
 const MAX_ITEMS = 20;
+// Both versions share one limited space for transcripts, and a full one drops the oldest. So dev keeps its own
+// transcripts per tab, which has a separate space, until the tab closes.
+const transcripts = () => (DEV ? sessionStorage : localStorage);
 
-function read(key, fallback) {
+function read(key, fallback, storage = () => localStorage) {
   try {
-    return JSON.parse(localStorage.getItem(key)) ?? fallback;
+    return JSON.parse(storage().getItem(key)) ?? fallback;
   } catch {
     return fallback;
   }
@@ -23,7 +24,7 @@ export function saveSettings(settings) {
   }
 }
 
-export const loadHistory = () => read(HISTORY, []);
+export const loadHistory = () => read(HISTORY, [], transcripts);
 
 // Returns false if the transcript could not be saved.
 export const saveTranscript = (item) =>
@@ -38,7 +39,7 @@ export function updateTranscript(item) {
 function write(items, item) {
   while (items.includes(item)) {
     try {
-      localStorage.setItem(HISTORY, JSON.stringify(items));
+      transcripts().setItem(HISTORY, JSON.stringify(items));
       return true;
     } catch {
       items.pop(); // Full: make room by dropping the oldest.
@@ -48,10 +49,10 @@ function write(items, item) {
 }
 
 export function deleteTranscript(id) {
-  localStorage.setItem(HISTORY, JSON.stringify(loadHistory().filter((item) => item.id !== id)));
+  transcripts().setItem(HISTORY, JSON.stringify(loadHistory().filter((item) => item.id !== id)));
 }
 
-export const clearHistory = () => localStorage.removeItem(HISTORY);
+export const clearHistory = () => transcripts().removeItem(HISTORY);
 
 // Per model: how much of it is stored, and whether it can be used.
 export async function modelsInStorage() {
@@ -73,9 +74,8 @@ export async function removeModel(key) {
 
 // Counted here, because Safari's own estimate stays the same for a while after something is removed.
 export async function storageUsed() {
-  let total = 0;
-  for (const key of [HISTORY, SETTINGS]) total += 2 * (localStorage.getItem(key)?.length ?? 0);
-  for (const name of (await globalThis.caches?.keys()) ?? []) {
+  let total = 2 * (transcripts().getItem(HISTORY)?.length ?? 0) + 2 * (localStorage.getItem(SETTINGS)?.length ?? 0);
+  for (const name of ((await globalThis.caches?.keys()) ?? []).filter(isOwnCache)) {
     const cache = await caches.open(name);
     for (const request of await cache.keys()) {
       const response = await cache.match(request, { ignoreVary: true });

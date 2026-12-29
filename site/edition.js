@@ -1,0 +1,9 @@
+// The dev version lives in /dev/ on the same site as the stable one, so the browser would let both use the same storage.
+// Everything Thoth stores goes through these names, so that dev never touches what the stable version keeps.
+export const isDev = (address) => new URL('.', address).pathname.endsWith('/dev/');
+export const DEV = isDev(import.meta.url);
+
+export const HISTORY = DEV ? 'dev-thoth-history' : 'thoth-history';
+export const SETTINGS = DEV ? 'dev-thoth-settings' : 'thoth-settings';
+export const MODEL_CACHE = DEV ? 'dev-transformers-cache' : 'transformers-cache';
+export const isOwnCache = (name) => name.startsWith('dev-') === DEV;
