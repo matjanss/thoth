@@ -233,6 +233,11 @@
     </details>
   </main>
 
+  <div id="nowPlaying" role="group" aria-label="Player" hidden>
+    <span id="nowPlayingText" class="time"></span>
+    <button id="nowPlayingStop" type="button" class="primary">Stop</button>
+  </div>
+
   <dialog id="who" aria-labelledby="whoTitle">
     <form method="dialog">
       <h2 id="whoTitle">Who said this?</h2>
@@ -242,7 +247,10 @@
         <input id="whoName" maxlength="60" placeholder="Someone else" aria-label="Name of someone else" autocomplete="off">
         <button id="whoAdd" value="add">Add speaker</button>
       </div>
-      <button id="whoCancel" type="button">Cancel</button>
+      <div class="row">
+        <button id="whoCancel" type="button">Cancel</button>
+        <button id="whoStop" type="button" hidden>Stop playing</button>
+      </div>
     </form>
   </dialog>
 

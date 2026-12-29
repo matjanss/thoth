@@ -14,7 +14,7 @@
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 body { margin: 0; background: var(--page); color: var(--text); }
-main { max-width: 50rem; margin: 0 auto; padding: 1.25rem 1rem 3rem; display: grid; gap: 1rem; }
+main { max-width: 50rem; margin: 0 auto; padding: 1.25rem 1rem 5rem; display: grid; gap: 1rem; }
 header { display: flex; gap: 0.75rem; align-items: center; }
 h1, h2, p { margin: 0; }
 h1 { font-size: 1.6rem; line-height: 1.2; }
@@ -58,7 +58,10 @@ audio { width: 100%; }
 #names { display: grid; grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr)); gap: 0.5rem 1rem; }
 #names .row { flex-wrap: nowrap; }
 #names label { flex: 1; min-width: 0; display: flex; gap: 0.6rem; align-items: center; white-space: nowrap; }
+#names .listen { min-width: 5rem; }
 #names input { flex: 1; min-width: 0; }
+#nowPlaying { position: fixed; bottom: 1rem; left: 50%; translate: -50%; display: flex; gap: 0.75rem; align-items: center; max-width: calc(100vw - 2rem); padding: 0.5rem 0.5rem 0.5rem 1rem; background: var(--card); border: 1px solid var(--accent); border-radius: 10px; box-shadow: 0 4px 16px rgb(0 0 0 / 0.25); }
+#nowPlayingText { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #who form { justify-items: start; }
 #whoText, #whoChoices { overflow-wrap: anywhere; }
 .stage { text-align: center; padding: 1.25rem 1rem; border: 1px solid var(--line); border-radius: 8px; min-height: 7.5rem; margin-bottom: 0.75rem; }
