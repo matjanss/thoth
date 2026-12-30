@@ -2,6 +2,7 @@
 // A classic worker, because the library is not a module. LAME itself is the .wasm file next to it.
 const FOLDER = './lib/wasm-media-encoders-0.7.0/';
 const BITRATE = 128;
+const PIECE = 5; // Seconds of sound after which a recording hands over what is new, so that it can be stored
 // For the receipt of a meeting; see witness.js, which a classic worker can't import.
 try {
   new PerformanceObserver((list) => {
@@ -15,14 +16,31 @@ importScripts(`${FOLDER}WasmMediaEncoder.min.js`);
 const loading = self.WasmMediaEncoder.createEncoder('audio/mpeg', new URL(`${FOLDER}mp3.wasm`, location.href).href);
 const parts = [];
 let ready;
+let given = 0; // Parts that were handed over
+let samplesPerSecond;
+let count = 0; // Samples so far
+let next; // Samples at which the next piece is due. Undefined without pieces
 
-async function handle({ type, rate, samples }) {
+function give() {
+  if (next === undefined || given === parts.length) return;
+  self.postMessage({ type: 'piece', blob: new Blob(parts.slice(given), { type: 'audio/mpeg' }), seconds: count / samplesPerSecond });
+  given = parts.length;
+  next = count + PIECE * samplesPerSecond;
+}
+
+async function handle({ type, rate, samples, pieces }) {
   const encoder = await loading;
   if (type === 'start') {
     encoder.configure({ sampleRate: rate, channels: 1, bitrate: BITRATE });
+    samplesPerSecond = rate;
+    if (pieces) next = PIECE * rate;
   } else if (type === 'add') {
     parts.push(encoder.encode([samples]).slice()); // The encoder uses its own copy again.
+    count += samples.length;
     self.postMessage({ type: 'added' });
+    if (count >= next) give();
+  } else if (type === 'give') {
+    give();
   } else {
     parts.push(encoder.finalize().slice());
     self.postMessage({ type: 'done', blob: new Blob(parts, { type: 'audio/mpeg' }) });

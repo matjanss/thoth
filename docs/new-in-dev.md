@@ -77,9 +77,13 @@ A phone or tablet now records, and the computer is where you work.
 
 Summaries, the mind map, questions, categories, clean-up, signatures, the word list and the text while recording are left to the computer.
 
-**Keep Thoth in front while you record.** Thoth keeps the screen on, because a phone can stop the microphone when it locks, or when you take a call. If that happens, Thoth tells you how much is missing and goes on when it can. Until you press **Stop recording**, the recording is only in memory, so it is lost if the browser closes.
+**Keep Thoth in front while you record.** Thoth keeps the screen on, because a phone can stop the microphone when it locks, or when you take a call. If that happens, Thoth tells you how much is missing and goes on when it can.
 
-The phone keeps the last 20 recordings. Older ones that you haven't sent yet stay too. The list shows what was sent, and Safari can delete all of it after a week without a visit.
+**A recording is saved while it runs**, every 5 seconds, on phones, tablets and computers. If the browser closes or reloads the page, open Thoth again: it puts the recording together, tells you how much it saved, and shows it in the list. At most about the last 5 seconds are missing. A call that was cut off has both sides in one track. The [signature](privacy.md#signatures) says that the recording was cut off.
+
+**On a tablet** you can have everything that Thoth does on a computer: switch on **Settings > Recording > Use the full version on this tablet**. It needs a powerful tablet, such as a recent iPad. A tablet doesn't record the sound of a call, only the microphone, and it keeps all recordings.
+
+A phone keeps the last 20 recordings. Older ones that you haven't sent yet stay too. The list shows what was sent, and Safari can delete all of it after a week without a visit.
 
 ## Your own language
 
@@ -291,7 +295,8 @@ On a computer without a graphics chip, so slowly, and only in Chromium:
 - The new kinds of summary with Gemma 4 E2B, on two short made-up meetings.
 - Filling in notes, changing a summary and asking all meetings with Gemma 4 E2B, on a few short made-up meetings. It sometimes left out the action items or the times.
 - The receipt, next to a list of all requests that the browser made.
-- The phone version with the screen size of an iPhone, not on a real phone.
+- The phone version and the full version on a tablet with the screen sizes of an iPhone and an iPad, not on real ones.
+- A recording that is cut off by reloading the page.
 - Every screen in the six languages, for leftover English and texts that don't fit. The translations were written by a language model, and no native speaker has checked them yet.
 
 Not yet tested: Microsoft Word itself, the print window, silence and long turns in a real room, Edge, Firefox, Safari, a real graphics chip, and long meetings.
