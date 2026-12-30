@@ -1701,9 +1701,8 @@ $('record').addEventListener('click', async () => {
       feedLive(blocks, rate);
     };
     recording = await startRecording(source, { onLevel, onMicLost, onSound });
-    session = { marks: [], offRecord: [], off: undefined, meeting, silence: silenceMeter() };
 
-    session = { marks: [], offRecord: [], off: undefined, meeting, photos: 0, adding: Promise.resolve() };
+    session = { marks: [], offRecord: [], off: undefined, meeting, silence: silenceMeter(), photos: 0, adding: Promise.resolve() };
     if (recording.tapped && $('live').checked) startLive(`${source === 'mic' ? 'Recording' : 'Call'} ${new Date().toLocaleString()}`, meeting);
     else if ($('live').checked) showError('This browser could not show the text while recording. The recording is transcribed when it ends.');
   } catch (error) {
