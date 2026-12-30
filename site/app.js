@@ -31,7 +31,11 @@ import { PAUSE, silenceMeter, WARN } from './quiet.js';
 import { canFloat, openFloating } from './floating.js';
 import { openMinutes } from './minutes.js';
 import { isPicture, photosOf, photoType, readTime } from './photos.js';
-import { DETAILS, STYLES, summaryRequest, WRITERS } from './summary.js';
+import { DETAILS, OWN, STYLES, summaryRequest, WRITERS } from './summary.js';
+import { chosenKind, listKinds, setUpKinds } from './kinds.js';
+import { canDraw, drawMap, mapPicture } from './mindmap.js';
+import { showPoints } from './open-points.js';
+import { keepTicks, parkedIn } from './parked.js';
 
 startWatching();
 
@@ -505,6 +509,7 @@ function showTitle() {
   const { receipt } = meeting ?? {};
   $('receiptOpen').hidden = !receipt?.from;
   $('receiptHeadline').textContent = receipt?.from ? headline(receipt) : '';
+  showOpenPoints();
   $('labels').replaceChildren(...[meeting?.category, ...(meeting?.tags ?? []).map(({ name }) => name)].filter(Boolean).map((name) => element('span', name, { className: 'tag' })));
 }
 
@@ -2122,6 +2127,7 @@ $('folderRetry').addEventListener('click', async () => {
 const buildRequest = () =>
   summaryRequest(current, {
     style: $('style').value,
+    kind: chosenKind(),
     detail: $('detail').value,
     language: $('notes').value,
     times: $('times').checked,
@@ -2162,6 +2168,7 @@ function showSummaryOptions() {
   $('summaryOptions').hidden = !onDevice && !external;
   $('externalWarning').hidden = !external;
   $('timesLabel').hidden = $('style').value === 'email';
+  $('kindChange').hidden = !chosenKind();
   $('summariserOpen').hidden = !onDevice;
   $('hideNamesLabel').hidden = onDevice; // Nothing leaves this computer.
   $('hideNamesHint').hidden = onDevice || !$('hideNames').checked;
@@ -2252,6 +2259,57 @@ function showSummary() {
   const { by, date, cut, seconds } = current?.summary ?? {};
   $('summaryBy').textContent = fresh ? '' : `Written on this computer by ${by}${seconds ? ` in ${shortTime(seconds)} min` : ''}, ${date}.${cut ? ' It stopped early.' : ''}`;
   $('summaryText').replaceChildren(...markdownElements(text ?? ''));
+  $('mapToggle').hidden = fresh || !text || !canDraw(text);
+  showMap();
+}
+
+// The summary as text or as a mind map
+let asMap = false;
+let drawn; // What the map on screen was made of
+const mapTitle = () => meetings.titleOf(meetings.get(current.id) ?? current);
+async function showMap() {
+  const on = asMap && !$('mapToggle').hidden;
+  $('mapToggleLabel').textContent = on ? 'Show as text' : 'Mind map';
+  $('summaryText').hidden = on;
+  $('summaryMap').hidden = $('mapSave').hidden = !on;
+  $('summaryCopy').hidden = $('summarySave').hidden = on;
+  if (!on) return;
+  const { text } = current.summary;
+  const title = mapTitle();
+  const source = `${title}\n${text}`;
+  if (drawn === source) return;
+  drawn = source;
+  const map = await drawMap(title, text);
+  if (drawn !== source) return;
+  map.style.minWidth = `${Math.round(map.width.baseVal.value * 0.75)}px`; // Smaller would be hard to read, so then it scrolls.
+  $('summaryMap').replaceChildren(map);
+  $('summaryMap').scrollLeft = ($('summaryMap').scrollWidth - $('summaryMap').clientWidth) / 2; // Starts in the middle
+}
+$('mapToggle').addEventListener('click', () => {
+  asMap = !asMap;
+  showMap();
+});
+$('mapSave').addEventListener('click', async () => {
+  const { id, summary } = current;
+  const name = `${fileName(current)}-mind-map.png`;
+  try {
+    download(await mapPicture(mapTitle(), summary.text), name);
+    noteTaken(id, 'Downloaded the mind map');
+  } catch (error) {
+    showError(`The picture could not be made: ${error.message}`);
+  }
+});
+
+// What was parked in earlier meetings with the same title. Open at first for a meeting that still has to begin.
+let pointsOf; // The meeting that the list is for
+function showOpenPoints() {
+  const meeting = meetings.get(current?.id);
+  const left = showPoints($('openPointsList'), meeting);
+  $('openPoints').hidden = !$('openPointsList').children.length;
+  $('openPointsTitle').textContent = left ? `${left} ${left === 1 ? 'point' : 'points'} parked in earlier meetings` : 'Everything parked in earlier meetings is settled';
+  if (pointsOf === meeting?.id) return;
+  pointsOf = meeting?.id;
+  $('openPoints').open = Boolean(meeting) && meetings.kindOf(meeting) !== 'transcript';
 }
 
 async function keepSummary({ id, text, started, labels, question, fun }, cut) {
@@ -2267,7 +2325,9 @@ async function keepSummary({ id, text, started, labels, question, fun }, cut) {
     const answer = { question, text: text.trim(), by: summariser().name, date: new Date().toLocaleString(), cut };
     item.answers = [answer, ...(item.answers ?? [])];
   } else item.summary = { text: text.trim(), by: summariser().name, date: new Date().toLocaleString(), cut, seconds: started && (performance.now() - started) / 1000 };
-  if (meetings.get(id)) await meetings.save(item).catch(() => showError('This browser could not save what the model wrote. Copy it before you close the page.'));
+  const parked = question ? undefined : parkedIn(item.summary.text);
+  const extra = parked && { parked: keepTicks(parked, meetings.get(id)?.parked) };
+  if (meetings.get(id)) await meetings.save(item, extra).catch(() => showError('This browser could not save what the model wrote. Copy it before you close the page.'));
 }
 
 const step = (text, progress) => {
@@ -2609,6 +2669,7 @@ function showHistory() {
 function onArchive(ids) {
   showHistory();
   refreshLibrary(ids);
+  showOpenPoints();
   if (current && ids.includes(current.id)) {
     const meeting = meetings.get(current.id);
     const gone = !meeting && !busy && !live && !writing && !current.again;
@@ -2616,6 +2677,7 @@ function onArchive(ids) {
     else {
       if (meeting && !meeting.recording && audio?.recording === current.recording && meeting.soundRemoved) closeAudio();
       showTitle();
+      showMap(); // It has the title in the middle.
       readDocuments();
     }
   }
@@ -2716,6 +2778,7 @@ fill('writer', others, '');
 $('deviceSummary').value = ['on', 'off'].includes(settings.deviceSummary) ? settings.deviceSummary : 'auto';
 fill('style', namesOf(STYLES), 'notes');
 fill('detail', DETAILS, 'normal');
+setUpKinds({ showError });
 $('times').checked = settings.times !== false;
 $('hideNames').checked = settings.hideNames === true;
 $('own').value = settings.own ?? '';
@@ -2858,6 +2921,9 @@ checkModel();
 
 (async () => {
   await archive.loadOptions();
+  // The user can have chosen something else while this was loading.
+  listKinds($('style').value === 'notes' && settings.style?.startsWith(OWN) ? settings.style : undefined);
+  showSummaryOptions();
   $('keepSaved').checked = archive.options.keepSaved;
   await meetings.openMeetings(onArchive);
   if (meetings.problem()) showError(`Thoth can’t reach its archive in this browser, so nothing is kept: ${meetings.problem().message}`);

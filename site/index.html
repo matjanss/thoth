@@ -31,6 +31,7 @@
     <symbol id="i-out" viewBox="0 0 24 24"><path d="M10 6H6a1 1 0 0 0-1 1v11a1 1 0 0 0 1 1h11a1 1 0 0 0 1-1v-4M13.5 5H19v5.5M19 5l-8.5 8.5"/></symbol>
     <symbol id="i-star" viewBox="0 0 24 24"><path d="m12 4 2.5 5.2 5.7.8-4.1 4 1 5.7-5.1-2.7-5.1 2.7 1-5.7-4.1-4 5.7-.8z"/></symbol>
     <symbol id="i-ear" viewBox="0 0 24 24"><path d="M9 5.6A3 3 0 0 1 15 6v5M15 14a3 3 0 0 1-6-.5V9M5.5 11.5a6.5 6.5 0 0 0 10.6 5M12 18v3M4 4l16 16"/></symbol>
+    <symbol id="i-map" viewBox="0 0 24 24"><rect x="3.5" y="9.5" width="6" height="5" rx="1.5"/><rect x="15" y="4" width="5.5" height="4.5" rx="1.5"/><rect x="15" y="15.5" width="5.5" height="4.5" rx="1.5"/><path d="M9.5 12c3.5 0 2-5.7 5.5-5.7M9.5 12c3.5 0 2 5.7 5.5 5.7"/></symbol>
     <symbol id="i-pen" viewBox="0 0 24 24"><path d="M5 19l1-4L16 5l3 3L9 18zM14 7l3 3"/></symbol>
     <symbol id="i-float" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="2"/><rect x="12" y="12" width="5.5" height="4.5" rx="1" fill="currentColor"/></symbol>
     <symbol id="i-photo" viewBox="0 0 24 24"><rect x="4" y="5.5" width="16" height="13" rx="2"/><circle cx="9" cy="10" r="1.5"/><path d="m5 17 4.5-4 3 2.5L16 12l4 4"/></symbol>
@@ -276,6 +277,12 @@
         <button id="noTextGo" type="button" class="primary">Transcribe</button>
       </div>
 
+      <details id="openPoints" class="notice" hidden>
+        <summary id="openPointsTitle"></summary>
+        <ul id="openPointsList" class="points"></ul>
+        <p class="muted">Tick what is settled. It then doesn't come back in the next meeting.</p>
+      </details>
+
       <div id="textView" class="view">
         <div id="transcript"></div>
         <div id="speakers" hidden>
@@ -371,6 +378,10 @@
               </select>
             </label>
           </div>
+          <div class="row">
+            <button id="kindNew" type="button">Make your own kind</button>
+            <button id="kindChange" type="button" hidden>Change this kind</button>
+          </div>
           <label id="timesLabel" class="check"><input id="times" class="switch" type="checkbox"> Add the time of each passage, to check it against the audio</label>
           <label id="hideNamesLabel" class="check"><input id="hideNames" class="switch" type="checkbox"> Replace the names I gave with Speaker 1, Speaker 2 and so on</label>
           <p id="hideNamesHint" class="muted">Names that people say aloud stay in the transcript.</p>
@@ -398,10 +409,13 @@
         <section id="summaryResult" aria-label="Summary" hidden>
           <div class="row">
             <p id="summaryBy" class="muted grow"></p>
+            <button id="mapToggle" type="button"><svg class="icon" aria-hidden="true"><use href="#i-map"/></svg><span id="mapToggleLabel">Mind map</span></button>
+            <button id="mapSave" type="button" hidden><svg class="icon" aria-hidden="true"><use href="#i-down"/></svg>Download picture</button>
             <button id="summaryCopy" type="button"><svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg><span id="summaryCopyLabel">Copy</span></button>
             <button id="summarySave" type="button"><svg class="icon" aria-hidden="true"><use href="#i-down"/></svg>Download</button>
           </div>
           <div id="summaryText" dir="auto"></div>
+          <div id="summaryMap" tabindex="0" role="region" aria-label="Mind map" hidden></div>
         </section>
       </div>
     </section>
@@ -705,6 +719,22 @@ On a computer, all meetings stay in this browser until you remove them, or until
       <div class="row">
         <button id="exportStart" type="button" class="primary">Make the file</button>
         <button>Close</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="kindDialog" class="wide" aria-labelledby="kindTitle">
+    <form method="dialog">
+      <h2 id="kindTitle"></h2>
+      <label class="field">Name <input id="kindName" maxlength="60" required autocomplete="off" placeholder="For example: Board report"></label>
+      <label class="field">What has to be in it
+        <textarea id="kindText" rows="10" maxlength="6000" required></textarea>
+      </label>
+      <p class="muted">Write one part per line, as the heading, a colon, and what belongs there. Write it in any language: the summary follows the language that you choose for it.</p>
+      <div class="row">
+        <button id="kindSave" value="save" class="primary">Save</button>
+        <button value="" formnovalidate>Cancel</button>
+        <button id="kindDelete" value="delete" class="quiet" formnovalidate>Delete this kind</button>
       </div>
     </form>
   </dialog>

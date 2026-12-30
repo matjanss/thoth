@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { briefly, DETAILS, STYLES, summaryRequest } from '../site/summary.js';
+import { briefly, DETAILS, STYLES, summaryRequest, wordsOf } from '../site/summary.js';
 
 const transcript = {
   source: 'Anna de Vries.m4a',
@@ -25,7 +25,7 @@ test('every style and level of detail gives its own complete request', () => {
       requests.add(request);
     }
   }
-  assert.equal(requests.size, 15);
+  assert.equal(requests.size, 30);
 });
 
 test('language, times and own instructions', () => {
@@ -58,4 +58,20 @@ test('turns of one speaker are joined for up to a minute', () => {
   const segments = [0, 35, 70].map((start) => ({ start, end: start + 20, text: `t${start}`, speaker: 0 }));
   assert.match(briefly({ segments, names: {} }, true), /\[00:00\] Speaker 1: t0 t35\n\[01:10\] Speaker 1: t70/);
   assert.match(briefly({ segments, names: {} }, false), /\nSpeaker 1: t0 t35 t70\n/);
+});
+
+test('an own kind of summary says what the user wrote', () => {
+  const request = summaryRequest(transcript, { ...options, style: 'own:1', kind: { id: '1', name: 'Board report', text: 'Risks: what can go wrong' } });
+  assert.match(request, /calls this “Board report”[^\n]*\n\nRisks: what can go wrong\n/);
+  assert.match(request, /Write in Dutch/);
+  assert.doesNotMatch(request, /undefined|Use these sections/);
+  assert.match(wordsOf('notes', 'normal'), /^Summary: .*\nTopics: /);
+  assert.match(wordsOf('email', 'short'), /decisions/);
+});
+
+test('the parked part has a heading that Thoth can find again', () => {
+  assert.match(summaryRequest(transcript, options), /heading “Geparkeerd”/);
+  assert.match(summaryRequest(transcript, { ...options, language: 'fr' }), /Keep the English word “Parked”/);
+  assert.doesNotMatch(summaryRequest(transcript, { ...options, language: 'en' }), /Geparkeerd|Keep the English/);
+  assert.doesNotMatch(summaryRequest(transcript, { ...options, style: 'lecture' }), /arked|eparkeerd/);
 });
