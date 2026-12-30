@@ -55,6 +55,7 @@ function inline(text) {
 }
 
 // The same as elements. Everything is added as text, so nothing in a summary can run or load anything.
+// Also takes blocks that were read already.
 export function markdownElements(markdown) {
   const fill = (tag, pieces) => {
     const node = document.createElement(tag);
@@ -66,7 +67,7 @@ export function markdownElements(markdown) {
     }));
     return node;
   };
-  return parseMarkdown(markdown).map((block) => {
+  return (Array.isArray(markdown) ? markdown : parseMarkdown(markdown)).map((block) => {
     if (block.type === 'heading') return fill(block.level < 3 ? 'h3' : 'h4', block.text);
     if (block.type === 'paragraph') return fill('p', block.text);
     if (block.type === 'table') {

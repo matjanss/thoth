@@ -128,12 +128,21 @@ export function fileBase(title, at) {
 
 export const safeName = (name, fallback) => name.replace(/[\p{Cc}<>:"/\\|?*]+/gu, '-').slice(0, 80).replace(/^[-. ]+|[-. ]+$/g, '') || fallback;
 
-export function toMarkdown({ title, source, date, segments, names, marks, offRecord }) {
+// `photos` are { at, caption, file }, where `file` is the place of a photo that goes along.
+export function toMarkdown({ title, source, date, segments, names, marks, offRecord, photos = [] }) {
   const lines = segments.map((s) => `[${timestamp(s.start)}] ${s.speaker === undefined ? '' : `**${speakerName(s.speaker, names)}:** `}${s.text}\n`);
+  const photo = ({ at, caption = '', file }) => {
+    const text = caption.replace(/[\[\]\\]/g, '\\$&');
+    return `${at === undefined ? '' : `[${timestamp(at)}] `}${file ? `![${text || 'Photo'}](${encodeURI(file).replace(/[()]/g, '\\$&')})` : `*Photo${text && `: ${text}`}*`}\n`;
+  };
+  // Photos without a time come at the end.
+  const loose = photos.filter(({ at }) => at === undefined);
+  const between = [
+    ...momentsOf({ marks, offRecord }).map((moment) => ({ at: moment.at, line: `[${timestamp(moment.at)}] *${momentText(moment)}*\n` })),
+    ...photos.filter(({ at }) => at !== undefined).map((item) => ({ at: item.at, line: photo(item) })),
+  ];
   // The last one first, so that the places of the others stay right.
-  for (const moment of momentsOf({ marks, offRecord }).reverse()) {
-    lines.splice(turnsBefore(segments, moment.at), 0, `[${timestamp(moment.at)}] *${momentText(moment)}*\n`);
-  }
+  for (const { at, line } of between.sort((a, b) => b.at - a.at)) lines.splice(turnsBefore(segments, at), 0, line);
   const speakers = listSpeakers(segments, names);
   return [
     `# ${title || 'Meeting'}`,
@@ -145,6 +154,7 @@ export function toMarkdown({ title, source, date, segments, names, marks, offRec
     '# Transcript',
     '',
     ...lines,
+    ...loose.map(photo),
   ].join('\n');
 }
 

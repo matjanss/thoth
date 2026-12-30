@@ -1,10 +1,11 @@
 // The recordings manager: a list of all meetings, with everything about the chosen one next to it. For computers only.
 import * as archive from './archive.js';
 import { options } from './archive.js';
-import { KINDS, guessKind, LARGEST, opensAs, readText } from './documents.js';
+import { guessKind, kindsFor, LARGEST, opensAs, readText } from './documents.js';
 import { $, download, element, icon, megabytes } from './dom.js';
 import { shortTime } from './format.js';
 import * as meetings from './meetings.js';
+import { isPicture, placeInMeeting, readPhoto } from './photos.js';
 import { PLANS } from './privacy.js';
 import { noteTaken } from './receipt.js';
 import { ownPem, codeOf } from './seal.js';
@@ -117,6 +118,7 @@ function rowOf(meeting) {
     kind !== 'planned' && shortTime(meeting.duration ?? 0),
     meeting.people?.length && meeting.people.slice(0, 4).join(', ') + (meeting.people.length > 4 ? '…' : ''),
     meeting.documents?.length && several(meeting.documents.length, 'document'),
+    meeting.photos?.length && several(meeting.photos.length, 'photo'),
   ];
   const states = [
     kind === 'planned' && 'Planned',
@@ -234,7 +236,7 @@ export async function showDetails() {
   keep.append(keepBox, 'Keep: never clean this meeting up automatically');
   const next = archive.nextCleanup(meeting);
   const plan = next
-    ? `${{ sound: 'The audio is removed', names: 'The names, audio and documents are removed', all: 'This meeting is removed' }[next.what]} ${next.at <= Date.now() ? 'once this meeting is closed' : `on ${day.format(next.at)}`}.`
+    ? `${{ sound: 'The audio is removed', names: 'The names, audio, documents and photos are removed', all: 'This meeting is removed' }[next.what]} ${next.at <= Date.now() ? 'once this meeting is closed' : `on ${day.format(next.at)}`}.`
     : options.plan === 'off' ? 'Automatic clean-up is off. You can turn it on in the settings.' : 'Nothing is planned to be removed.';
 
   const danger = element('div', '', { className: 'row' });
@@ -244,7 +246,7 @@ export async function showDetails() {
 
   box.replaceChildren(
     field('Title', title), pair, main, tagsOf(meeting),
-    part('Documents', documentList(meeting, files)),
+    part('Documents and photos', documentList(meeting, files)),
     field('Notes', notes),
     ...(meeting.recording || meeting.origin ? [part('Authenticity', authenticity(meeting))] : []),
     part('Privacy', [keep, element('p', plan, { className: 'muted' }), danger]),
@@ -286,12 +288,21 @@ function tagsOf(meeting) {
 
 // Documents
 
-export async function attach(id, list) {
+// `at` is the moment in the recording that photos belong to. Without it, a photo that was taken during the recording gets
+// the time from the camera.
+export async function attach(id, list, at) {
   for (const file of list) {
     if (file.size > LARGEST) {
       app.showError(`“${file.name}” is too large to add. The limit is ${megabytes(LARGEST)}.`);
       continue;
     }
+    const photo = isPicture(file) && (await readPhoto(file));
+    if (photo) {
+      const { name, blob, taken } = photo;
+      await meetings.putDocument({ id: crypto.randomUUID(), meeting: id, name, kind: 'photo', use: false, added: Date.now(), blob, at: at ?? placeInMeeting(taken, meetings.get(id)) });
+      continue;
+    }
+    if (isPicture(file)) app.showError(`This browser can’t show “${file.name}”, so it is added as a document. As JPEG or PNG it would be shown in the transcript.`);
     const kind = guessKind(file.name);
     // Copied, because a file that is moved or changed afterwards could no longer be read.
     const blob = new Blob([await file.arrayBuffer()], { type: opensAs(file.name) ?? 'application/octet-stream' });
@@ -318,7 +329,7 @@ function documentList(meeting, files) {
       setTimeout(() => URL.revokeObjectURL(url), 600000);
     };
     const kind = element('select', '', { ariaLabel: `What ${file.name} is` });
-    kind.append(...Object.entries(KINDS).map(([value, name]) => new Option(name, value)));
+    kind.append(...kindsFor(file.name).map(([value, name]) => new Option(name, value)));
     kind.value = file.kind;
     kind.onchange = async () => {
       await meetings.putDocument({ ...file, kind: kind.value, use: kind.value !== 'document' });
@@ -332,13 +343,14 @@ function documentList(meeting, files) {
       showDetails();
     }, 'bin', { className: 'quiet', ariaLabel: `Remove ${file.name}` });
     item.append(open, kind, remove);
-    if (!file.text) item.append(element('span', 'Kept with the meeting. Thoth can’t read its text for a summary.', { className: 'muted' }));
+    if (file.kind === 'photo') item.append(element('span', 'Shown in the transcript and the minutes. Summary models can’t see it.', { className: 'muted' }));
+    else if (!file.text) item.append(element('span', 'Kept with the meeting. Thoth can’t read its text for a summary.', { className: 'muted' }));
     list.append(item);
   }
   const input = element('input', '', { type: 'file', multiple: true, hidden: true });
   input.onchange = () => attach(meeting.id, [...input.files]);
-  const hint = files.length ? [] : [element('p', 'Add the agenda, a template for the notes, or what is discussed. You can also drop files here. A summary can use the text of Word, PowerPoint, OpenDocument and text files.', { className: 'muted' })];
-  return [...(files.length ? [list] : []), ...hint, button('Add documents', () => input.click(), 'file'), input];
+  const hint = files.length ? [] : [element('p', 'Add the agenda, a template for the notes, or what is discussed. You can also drop files here. A summary can use the text of Word, PowerPoint, OpenDocument and text files. Photos are shown in the transcript.', { className: 'muted' })];
+  return [...(files.length ? [list] : []), ...hint, button('Add files', () => input.click(), 'file'), input];
 }
 
 // Authenticity
@@ -391,7 +403,7 @@ const SAVED = 'Files that you saved outside Thoth stay where they are.';
 
 async function removeMeetings(ids) {
   if (isInUse(ids)) return;
-  if (!(await app.ask({ title: `Delete ${quoted(ids)}?`, text: 'The recording, the transcript, the summary, the notes and the documents are removed from this browser. This can’t be undone.', small: SAVED, yes: 'Delete' }))) return;
+  if (!(await app.ask({ title: `Delete ${quoted(ids)}?`, text: 'The recording, the transcript, the summary, the notes, the documents and the photos are removed from this browser. This can’t be undone.', small: SAVED, yes: 'Delete' }))) return;
   await meetings.remove(ids);
   await meetings.log(`Deleted by hand: ${several(ids.length, 'meeting')}`);
 }
@@ -447,7 +459,7 @@ export function exportMeetings(ids) {
   $('exportTitle').textContent = app.mobile ? 'Send meetings to a computer' : `Save ${quoted(some)} as a file`;
   $('exportText').textContent = app.mobile
     ? `Thoth puts ${quoted(some)} in one file. On the computer, open Recordings and choose “Add from file”.`
-    : 'One ZIP file with the transcript, the summary, the audio and the documents, all signed. Any computer can open it, and any Thoth can add it to its recordings.';
+    : 'One ZIP file with the transcript, the summary, the audio, the documents and the photos, all signed. Any computer can open it, and any Thoth can add it to its recordings.';
   $('exportSound').parentElement.hidden = !bytes;
   $('exportSoundText').textContent = `With the audio (${megabytes(bytes)})`;
   $('exportWay').hidden = !app.mobile;
@@ -541,7 +553,7 @@ export async function importFiles(list, onRead = async () => {}) {
     if (check.state === 'same' && !check.who) unknown.set(check.code, check.by);
     const item = element('li', '');
     item.dataset.state = check.state;
-    const facts = [moment(meetings.timeOf(meeting)), sound ? `${shortTime(meeting.duration)} of audio` : 'without audio', documents.length && several(documents.length, 'document'), { new: '', newer: 'replaces the older version here', same: 'already here, skipped', double: 'also in another of these files, skipped' }[action]];
+    const facts = [moment(meetings.timeOf(meeting)), sound ? `${shortTime(meeting.duration)} of audio` : 'without audio', documents.length && several(documents.length, 'document or photo', 'documents and photos'), { new: '', newer: 'replaces the older version here', same: 'already here, skipped', double: 'also in another of these files, skipped' }[action]];
     item.append(element('strong', meetings.titleOf(meeting)), element('span', facts.filter(Boolean).join(' · '), { className: 'muted' }), element('span', describe(check), { className: 'check-result' }));
     return item;
   }));

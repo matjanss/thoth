@@ -128,16 +128,25 @@ export async function putDocument(file) {
   await run('readwrite', (table) => table.put(file), 'documents');
   await countDocuments(file.meeting);
 }
+// Counts files that were added before their meeting was in the archive, such as photos during the recording.
+export const countWaiting = async (meeting) => {
+  if (!hasFiles(cache.get(meeting)) && (await documentsOf(meeting)).length) await countDocuments(meeting);
+};
+export const hasFiles = ({ documents, photos } = {}) => Boolean(documents?.length || photos?.length);
 export const removeDocument = (id) => run('readwrite', (table) => table.delete(id), 'documents');
 export const countDocuments = async (meeting) => {
   const files = await documentsOf(meeting);
-  await update(meeting, { documents: files.map(({ name }) => name) });
+  const isPhoto = ({ kind }) => kind === 'photo';
+  await update(meeting, {
+    documents: files.filter((file) => !isPhoto(file)).map(({ name }) => name),
+    photos: files.filter(isPhoto).map(({ caption = '' }) => caption),
+  });
 };
 
 // Searching
 
 const factsText = (meeting) =>
-  plain([titleOf(meeting), meeting.source, meeting.category, ...(meeting.tags ?? []).map(({ name }) => name), ...(meeting.people ?? []), ...(meeting.documents ?? []), meeting.notes].filter(Boolean).join('\n'));
+  plain([titleOf(meeting), meeting.source, meeting.category, ...(meeting.tags ?? []).map(({ name }) => name), ...(meeting.people ?? []), ...(meeting.documents ?? []), ...(meeting.photos ?? []), meeting.notes].filter(Boolean).join('\n'));
 
 // The meetings in which all `words` occur, as a Map from id to a passage with the first of them that is in the text.
 export async function search(query, isStale = () => false) {

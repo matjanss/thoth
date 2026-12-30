@@ -38,7 +38,7 @@ export async function label(id) {
   const meeting = await meetings.load(id);
   if (!meeting?.words) return;
   const files = await meetings.documentsOf(id);
-  const about = files.map(({ name, kind, text }) => `${name}\n${kind === 'agenda' ? text ?? '' : ''}`).join('\n');
+  const about = files.filter(({ kind }) => kind !== 'photo').map(({ name, kind, text }) => `${name}\n${kind === 'agenda' ? text ?? '' : ''}`).join('\n');
   const { category, tags, terms } = suggestLabels({ ...meeting, about }, meetings.all().filter((other) => other.id !== id), options.categories);
   await applyLabels(id, { category, tags }, { terms });
 }
@@ -101,7 +101,7 @@ export async function namesIn(id) {
   return { given, always, guessed: guessNames(allTexts(meeting), [...given, ...always]) };
 }
 
-// Can't be undone. A voice also tells who someone is, and documents can hold names, so both go too.
+// Can't be undone. A voice also tells who someone is, and documents and photos can show names, so these go too.
 export async function removeNames(id, others) {
   const meeting = await meetings.load(id);
   const { previous, seal, recording, ...clean } = withoutPeople(meeting, others);
@@ -110,7 +110,7 @@ export async function removeNames(id, others) {
   const { title, notes, tags } = clean;
   // The name of an opened file can hold a person. Its own title stays, without the names.
   await meetings.save({ ...clean, source: 'Meeting', recording: null }, {
-    title, notes, tags, terms, anonymised: Date.now(), seal: undefined, origin: undefined, documents: [], bytes: undefined,
+    title, notes, tags, terms, anonymised: Date.now(), seal: undefined, origin: undefined, documents: [], photos: undefined, bytes: undefined,
   });
   await meetings.dropRecordings([recording]);
 }
@@ -235,7 +235,7 @@ export async function add({ meeting, sound, documents, seal, check }) {
   for (const file of before ? await meetings.documentsOf(id) : []) await meetings.removeDocument(file.id);
   await meetings.save({ id, ...rest, recording }, {
     when, created, title, titleBy, category, categoryBy, tags, notes, keep, anonymised, seal,
-    bytes: sound?.blob.size, documents: [], origin: { state: check.state, by: check.by, code: check.code, at: check.at },
+    bytes: sound?.blob.size, documents: [], photos: undefined, origin: { state: check.state, by: check.by, code: check.code, at: check.at },
   });
   for (const file of documents) await meetings.putDocument({ ...file, text: await readText(file.blob, file.name), id: crypto.randomUUID(), meeting: id });
   if (before?.recording) await meetings.dropRecordings([before.recording]);
