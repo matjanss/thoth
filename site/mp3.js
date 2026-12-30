@@ -1,4 +1,5 @@
 // Makes the MP3 of a recording: mono, 128 kbit/s. The work happens in mp3-worker.js.
+import { t } from './i18n.js';
 import { mix } from './calls.js';
 import { noteContact } from './receipt.js';
 
@@ -16,7 +17,7 @@ export function mp3Writer(rate) {
       else if (data.type === 'done') resolve(data.blob);
       else reject(new Error(data.text));
     };
-    worker.onerror = (event) => reject(new Error(event.message || 'the MP3 encoder did not start'));
+    worker.onerror = (event) => reject(new Error(event.message || t('the MP3 encoder did not start')));
   });
   const cancel = () => {
     ended = true;

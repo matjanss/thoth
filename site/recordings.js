@@ -3,6 +3,7 @@
 // - meetings and texts: see meetings.js. The texts are apart, so that a list of meetings doesn't need all of them.
 // - documents: files that belong to a meeting, { id, meeting, name, kind, use, text, blob }. A photo also has { at, caption }.
 // - choices: the folder for saving, the key for signing and the log, because only the database can keep these.
+import { t } from './i18n.js';
 import { RECORDINGS, TAB } from './edition.js';
 
 const STORE = 'recordings';
@@ -31,7 +32,7 @@ function open() {
       resolve(request.result);
     };
     request.onerror = () => reject(request.error);
-    request.onblocked = () => reject(new Error('Thoth is open in another tab with an older version. Close that tab and reload this one.'));
+    request.onblocked = () => reject(new Error(t('Thoth is open in another tab with an older version. Close that tab and reload this one.')));
   });
   opening.catch(() => (opening = undefined));
   return opening;

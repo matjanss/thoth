@@ -1,5 +1,6 @@
 // The minutes of a meeting, to send around and sign: as a Word or OpenDocument file, or as PDF
 // through the browser's print window.
+import { t } from './i18n.js';
 import { $, download, element } from './dom.js';
 import { fileBase, listSpeakers, mainLanguage, shortTime, speakerName } from './format.js';
 import { markdownElements, parseMarkdown } from './markdown.js';
@@ -132,20 +133,20 @@ export function openMinutes(item, { title, start, fixed, files, language: chosen
     try {
       const minutes = await build();
       await make(minutes);
-      if (minutes.missing) $('minutesStatus').textContent = `${minutes.missing === 1 ? '1 photo is' : `${minutes.missing} photos are`} left out, because this browser can’t read ${minutes.missing === 1 ? 'it' : 'them'}.`;
+      if (minutes.missing) $('minutesStatus').textContent = minutes.missing === 1 ? t('1 photo is left out, because this browser can’t read it.') : t`${minutes.missing} photos are left out, because this browser can’t read them.`;
     } catch (error) {
-      showError(`The minutes could not be made: ${error.message}`);
+      showError(t`The minutes could not be made: ${error.message}`);
       $('minutesDialog').close();
     }
     button.disabled = false;
   };
   $('minutesWord').onclick = act($('minutesWord'), async ({ blocks, heading, language, name }) => {
     download(await toDocx(blocks, { title: heading, language: WORDS[language].code, page: WORDS[language].page }), `${name}.docx`);
-    taken('Saved the minutes as a Word file');
+    taken(t('Saved the minutes as a Word file'));
   });
   $('minutesOdt').onclick = act($('minutesOdt'), async ({ blocks, heading, language, name }) => {
     download(await toOdt(blocks, { title: heading, language: WORDS[language].code, page: WORDS[language].page }), `${name}.odt`);
-    taken('Saved the minutes as an OpenDocument file');
+    taken(t('Saved the minutes as an OpenDocument file'));
   });
   $('minutesPrint').onclick = act($('minutesPrint'), async ({ blocks, language, name }) => {
     clearPaper();
@@ -157,7 +158,7 @@ export function openMinutes(item, { title, start, fixed, files, language: chosen
     document.title = name; // The browser proposes it as the name of the PDF file.
     addEventListener('afterprint', () => (document.title = before), { once: true });
     window.print();
-    taken('Opened the print window for the minutes');
+    taken(t('Opened the print window for the minutes'));
   });
   $('minutesDialog').onclose = clearPaper; // Not right after printing, because Safari still needs it then.
   $('minutesDialog').showModal();

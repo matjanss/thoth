@@ -1,5 +1,6 @@
 // Draws a summary as a mind map: the title in the middle, the headings around it, and their points further out.
 // layout() only calculates, so that the page and the picture to download show the same map.
+import { t } from './i18n.js';
 import { outline } from './outline.js';
 
 const FONT = "'Schibsted Grotesk', system-ui, sans-serif";
@@ -146,7 +147,7 @@ export async function drawMap(title, markdown) {
     node.append(...children);
     return node;
   };
-  const svg = make('svg', { viewBox: `0 0 ${map.width} ${map.height}`, width: map.width, height: map.height, role: 'group', 'aria-label': `Mind map of ${title}` });
+  const svg = make('svg', { viewBox: `0 0 ${map.width} ${map.height}`, width: map.width, height: map.height, role: 'group', 'aria-label': t`Mind map of ${title}` });
   svg.append(...map.links.map((link) => make('path', { d: curve(link), 'data-colour': link.colour })));
   svg.append(...map.nodes.map((node) => {
     const level = levelOf(node.depth);
@@ -194,6 +195,6 @@ export async function mapPicture(title, markdown) {
     node.lines.forEach((line, i) => context.fillText(line, node.x + level.padX, baseline(node, level, i)));
   }
   const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
-  if (!blob) throw new Error('This browser could not make the picture.');
+  if (!blob) throw new Error(t('This browser could not make the picture.'));
   return blob;
 }

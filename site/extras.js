@@ -1,4 +1,5 @@
 // The drawer that stays closed during board meetings: bingo that plays itself, and the price of a meeting.
+import { decimals, LOCALE, t } from './i18n.js';
 import { plain } from './labels.js';
 
 // One square per line. Any of the forms between slashes will do.
@@ -110,18 +111,19 @@ export function playBingo(segments, phrases, seed) {
 // The price
 
 export const UNITS = {
-  coffee: { name: 'Cups of coffee', price: 3, one: 'cup of coffee', more: 'cups of coffee' },
-  bitterballen: { name: 'Bitterballen', price: 1.25, one: 'bitterbal', more: 'bitterballen' },
-  money: { name: 'Only euros' },
+  coffee: { name: t('Cups of coffee'), price: 3, one: t('cup of coffee'), more: t('cups of coffee') },
+  bitterballen: { name: t('Bitterballen'), price: 1.25, one: t('bitterbal'), more: t('bitterballen') },
+  money: { name: t('Only euros') },
 };
 
 // `prices` holds newer prices per unit.
 export function priceOf(seconds, { people, rate, unit, prices = {} }) {
   const euros = (seconds / 3600) * people * rate;
-  const money = `€${euros < 100 ? euros.toFixed(2) : Math.round(euros).toLocaleString('en-GB')}`;
+  const digits = euros < 100 ? 2 : 0;
+  const money = euros.toLocaleString(LOCALE, { style: 'currency', currency: 'EUR', minimumFractionDigits: digits, maximumFractionDigits: digits });
   const { one, more } = UNITS[unit];
   const price = prices[unit] ?? UNITS[unit].price;
   if (!price) return money;
   const count = Math.floor(euros / price);
-  return `${money}, or ${count.toLocaleString('en-GB')} ${count === 1 ? one : more}`;
+  return t`${money}, or ${count.toLocaleString(LOCALE)} ${count === 1 ? one : more}`;
 }

@@ -64,6 +64,17 @@ const summaryWorker = `
 self.onmessage = async ({ data }) => {
   if (data.type !== 'write') return;
   postMessage({ type: 'reading', done: 1 });
+  if (/search the transcripts for/.test(data.request)) {
+    postMessage({ type: 'text', text: 'launch, February, date' });
+    postMessage({ type: 'done' });
+    return;
+  }
+  if (/about several meetings/.test(data.request)) {
+    const [, number] = data.request.match(/# Meeting (\\d+): Website relaunch: weekly/);
+    postMessage({ type: 'text', text: '- The launch stays on 1 February. [' + number + ', 00:51]\\n- Daan makes the search faster before that. [' + number + ', 00:35]' });
+    postMessage({ type: 'done' });
+    return;
+  }
   postMessage({ type: 'text', text: ${JSON.stringify('## Summary\n\nThe relaunch of the website is on track for 1 February. The design is approved and five pages are built. The search is still too slow on phones.\n\n## Decisions\n\n- The launch stays on 1 February. [03:12]\n- The old news')} });
 };`;
 
@@ -310,7 +321,7 @@ async function open({ models = true, filled = true, ready = true, settings = {},
   let ids = [];
   if (filled) ids = await page.evaluate(`(${fillArchive})(${JSON.stringify(meetings)}, ${JSON.stringify(texts)})`);
   await page.reload();
-  await page.waitForFunction(() => !document.getElementById('modelText').textContent.startsWith('Checking'));
+  await page.waitForFunction(() => !['unknown', undefined].includes(document.getElementById('modelStatus').dataset.state));
   if (models && ready && gpu) {
     await page.evaluate(() => document.getElementById('loadModel').click()); // It is in the settings window.
     await page.waitForSelector('[data-state=ready]', { state: 'attached' });
@@ -605,6 +616,35 @@ if (wants('new-summary', 'new-details', 'new-recordings')) {
   await settle(page);
   await picture(page, 'new-details');
 }
+if (wants('new-ask-all')) {
+  const { page } = await open();
+  await page.click('#libraryOpen');
+  await page.click('#askAllOpen');
+  await page.fill('#askAllQuestion', 'When is the launch, and what has to be done first?');
+  await page.click('#askAllGo');
+  await page.waitForSelector('#allAnswers .sources');
+  await settle(page, 500);
+  await picture(page, 'new-ask-all', { part: '#askAll', pad: 12 });
+}
+if (wants('new-brief', 'new-desk')) {
+  const { page, ids } = await open({ height: 1000 });
+  await page.evaluate(async ([last, next]) => {
+    const { update } = await import('./meetings.js');
+    await update(next, { follows: last, planned: 30, agenda: 'New pages 5 min\nSearch 10 min\nDate of the launch' });
+  }, [ids[0], ids.at(-1)]);
+  await page.click('#libraryOpen');
+  await page.locator('.meeting', { hasText: 'go or no-go' }).dblclick();
+  await settle(page, 700);
+  await picture(page, 'new-brief', { part: 'main' });
+  await page.setViewportSize({ width: 1360, height: 850 });
+  await page.click('#noTextGo');
+  await page.waitForSelector('#desk', { state: 'visible' });
+  await settle(page, 2000);
+  await page.fill('#notepad', 'pages ok?\ntest server thursday');
+  await page.click('#agendaNext');
+  await settle(page, 4000);
+  await picture(page, 'new-desk');
+}
 if (wants('new-transcript', 'new-ask', 'new-bingo', 'new-receipt')) {
   const { page, ids } = await open({ settings: { bingo: true, price: true, phrases: 'launch\nnewsletter\nthe search\nserver\nphone\nweek\nsynergy\ncustomers\nbudget' } });
   await page.evaluate(async (id) => {
@@ -661,6 +701,13 @@ if (wants('new-fun')) {
   await page.evaluate(() => (document.getElementById('funView').scrollTop = 0));
   await picture(page, 'new-fun', { part: 'main' });
 }
+if (wants('new-languages')) {
+  const { page } = await open({ settings: { interface: 'nl' } });
+  await page.click('#history .open >> nth=0');
+  await settle(page, 700);
+  await picture(page, 'new-languages');
+}
+
 if (wants('new-phone', 'new-phone-recording', 'new-phone-stopped')) {
   const { page } = await open({ phone: true, ready: false, width: 390, height: 780 });
   await page.evaluate(() => Object.defineProperty(navigator, 'wakeLock', { value: { request: async () => Object.assign(new EventTarget(), { release: async () => {} }) } }));

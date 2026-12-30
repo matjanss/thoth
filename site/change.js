@@ -1,11 +1,12 @@
 // Changing a summary by asking: "shorter", "more formal", "in Dutch". The model gets the summary and what the user wants,
 // and only if the user says so the transcript too, because that takes long to read.
 import { languageOf } from './ask.js';
+import { t } from './i18n.js';
 import { briefly } from './summary.js';
 
-export const IDEAS = ['Shorter', 'More formal', 'In simple words', 'In Dutch', 'In English'];
+export const IDEAS = [t('Shorter'), t('More formal'), t('In simple words'), t('In Dutch'), t('In English')];
 
-const LANGUAGE = /(?<!\p{L})(dutch|nederlands|english|engels|german|duits|deutsch|french|frans|français|spanish|spaans|español|italian|italiaans|italiano|translate|vertaal|language|taal)/iu;
+const LANGUAGE = /(?<!\p{L})(dutch|nederlands|english|engels|german|duits|deutsch|french|frans|français|spanish|spaans|español|italian|italiaans|italiano|niederländisch|englisch|französisch|spanisch|néerlandais|anglais|allemand|espagnol|italien|neerlandés|holandés|inglés|alemán|olandese|inglese|tedesco|francese|spagnolo|übersetz|tradu|translate|vertaal|language|taal)/iu;
 
 export function changeRequest(transcript, wish, withTranscript) {
   const { text } = transcript.summary;

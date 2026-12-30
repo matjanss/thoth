@@ -1,21 +1,22 @@
 // Finds a category and tags for a meeting from what was said, on this computer and without a language model. Three
 // things count: the words that belong to each category, meetings that the user put in a category before, and an earlier
 // meeting with the same title. A language model can improve on it afterwards; see labelRequest().
+import { later } from './i18n.js';
 import { mainLanguage } from './format.js';
 
 export const plain = (text) => String(text).normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 
 // The user can change these. The words are in English and Dutch, and match the start of a word.
 export const CATEGORIES = [
-  { name: 'Project', words: 'project, sprint, milestone, deliverable, deadline, scope, backlog, roadmap, planning, mijlpaal, oplevering, projectplan, stuurgroep' },
-  { name: 'Team', words: 'team meeting, teamoverleg, werkoverleg, afdelingsoverleg, stand-up, standup, weekstart, rooster, bezetting, vakantie, holiday, ziekmelding, team day, teamdag' },
-  { name: 'One-to-one', words: 'one-to-one, one on one, bila, 1-op-1, een-op-een, functioneringsgesprek, beoordelingsgesprek, performance review, loopbaan, career, personal development, persoonlijke ontwikkeling' },
-  { name: 'Customer', words: 'customer, client, klant, offerte, quotation, proposal, contract, bestelling, delivery, levering, pricing, prijsafspraak' },
-  { name: 'Management', words: 'board, directie, management team, managementteam, bestuur, strategy, strategie, kpi, reorganisat, jaarplan, annual plan, shareholder, aandeelhouder' },
-  { name: 'Finance', words: 'budget, begroting, invoice, factuur, facturen, costs, kosten, forecast, revenue, omzet, margin, marge, investering, investment, boekjaar, fiscal' },
-  { name: 'Technical', words: 'server, database, software, architect, api, deployment, bug, incident, storing, network, netwerk, migrati, release, firewall, integrati, testomgeving' },
-  { name: 'Hiring', words: 'candidate, kandidaat, sollicita, vacature, vacancy, job interview, hiring, salaris, salary, recruit, werving, proeftijd' },
-  { name: 'Training', words: 'training, workshop, cursus, course, onboarding, oefening, exercise, lesmateriaal, deelnemers, participants' },
+  { name: later('Project'), words: 'project, sprint, milestone, deliverable, deadline, scope, backlog, roadmap, planning, mijlpaal, oplevering, projectplan, stuurgroep' },
+  { name: later('Team'), words: 'team meeting, teamoverleg, werkoverleg, afdelingsoverleg, stand-up, standup, weekstart, rooster, bezetting, vakantie, holiday, ziekmelding, team day, teamdag' },
+  { name: later('One-to-one'), words: 'one-to-one, one on one, bila, 1-op-1, een-op-een, functioneringsgesprek, beoordelingsgesprek, performance review, loopbaan, career, personal development, persoonlijke ontwikkeling' },
+  { name: later('Customer'), words: 'customer, client, klant, offerte, quotation, proposal, contract, bestelling, delivery, levering, pricing, prijsafspraak' },
+  { name: later('Management'), words: 'board, directie, management team, managementteam, bestuur, strategy, strategie, kpi, reorganisat, jaarplan, annual plan, shareholder, aandeelhouder' },
+  { name: later('Finance'), words: 'budget, begroting, invoice, factuur, facturen, costs, kosten, forecast, revenue, omzet, margin, marge, investering, investment, boekjaar, fiscal' },
+  { name: later('Technical'), words: 'server, database, software, architect, api, deployment, bug, incident, storing, network, netwerk, migrati, release, firewall, integrati, testomgeving' },
+  { name: later('Hiring'), words: 'candidate, kandidaat, sollicita, vacature, vacancy, job interview, hiring, salaris, salary, recruit, werving, proeftijd' },
+  { name: later('Training'), words: 'training, workshop, cursus, course, onboarding, oefening, exercise, lesmateriaal, deelnemers, participants' },
 ];
 
 // Words that say nothing about the subject, also not when they are said often.

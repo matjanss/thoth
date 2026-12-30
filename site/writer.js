@@ -1,4 +1,5 @@
 // Writes a summary on this computer. A worker of its own, so that ending it frees the memory of its model.
+import { t } from './i18n.js';
 import { allowDownloads, NoPermission } from './net.js'; // First, so that nothing below can use the network without it.
 import { freeWeights, keepTrack, openModels, useStorage } from './engine.js';
 import {
@@ -56,9 +57,9 @@ async function getPart({ url, address, start, end }) {
   for (let attempt = 1; ; attempt++) {
     try {
       const response = await fetch(address, { headers: { Range: `bytes=${start}-${end - 1}` } });
-      if (!response.ok) throw new Error(`the server answered ${response.status}`);
+      if (!response.ok) throw new Error(t`the server answered ${response.status}`);
       const bytes = await response.arrayBuffer();
-      if (bytes.byteLength !== end - start) throw new Error('the server sent an incomplete file');
+      if (bytes.byteLength !== end - start) throw new Error(t('the server sent an incomplete file'));
       await (await openModels()).put(url, new Response(bytes, { headers: { 'content-length': String(bytes.byteLength) } }));
       return;
     } catch (error) {

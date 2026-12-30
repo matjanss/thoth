@@ -6,12 +6,18 @@ These features are only in [the dev version](https://matjanss.github.io/thoth/de
 
 - [A tidier interface](#a-tidier-interface)
 - [A phone as a pocket recorder](#a-phone-as-a-pocket-recorder)
+- [Your own language](#your-own-language)
 - [Correcting the words](#correcting-the-words)
 - [Your own word list](#your-own-word-list)
 - [Marking a moment](#marking-a-moment)
 - [Off the record](#off-the-record)
 - [The small recorder](#the-small-recorder)
 - [Asking the meeting](#asking-the-meeting)
+- [Asking all meetings](#asking-all-meetings)
+- [Changing a summary by asking](#changing-a-summary-by-asking)
+- [Your own notes, filled in](#your-own-notes-filled-in)
+- [The agenda and the time](#the-agenda-and-the-time)
+- [A brief before the meeting](#a-brief-before-the-meeting)
 - [Photos](#photos)
 - [When nobody talks](#when-nobody-talks)
 - [Mind map](#mind-map)
@@ -75,6 +81,14 @@ Summaries, the mind map, questions, categories, clean-up, signatures, the word l
 
 The phone keeps the last 20 recordings. Older ones that you haven't sent yet stay too. The list shows what was sent, and Safari can delete all of it after a week without a visit.
 
+## Your own language
+
+![Thoth in Dutch](images/new-languages.webp)
+
+Thoth itself now speaks Dutch, English, French, German, Italian and Spanish. It follows the language of your browser, and English if that is another one. To choose, go to **Settings > Language**. Thoth then opens again in that language. Dates, numbers and prices follow it too.
+
+It changes the interface only. Your transcripts and summaries stay in their own language, and so do the names you gave. The headings in minutes and OpenDocument files, the bingo phrases, the words that point to a category, and this manual are not translated.
+
 ## Correcting the words
 
 Point at a paragraph and press the pen next to the time. **Enter** saves, **Escape** cancels, and an empty paragraph disappears. **Undo correction** takes it back.
@@ -131,6 +145,46 @@ The first question takes about as long as a summary, because the model reads the
 Answers stay with the meeting until you delete them. **These are small models, so listen to the passage before you rely on an answer.**
 
 If your computer can't run a summary model, Thoth copies your question and the transcript, and you paste them into a service of your choice. Then the transcript leaves your computer.
+
+## Asking all meetings
+
+![A question about all meetings, with sources](images/new-ask-all.webp)
+
+**Recordings > Ask all meetings** answers a question from everything in the list, such as "what did we agree about the budget?". Filter the list first to ask fewer meetings.
+
+All your meetings together are far too long for a small model. So the model first thinks of words to search for, Thoth searches the transcripts and summaries for them, and the model reads only the passages that fit best. Each point has its source: click it to open that meeting at that moment.
+
+**No answer doesn't mean that it was never said**, because the search can miss other words for the same thing. The answers disappear when you close Thoth. If your computer can't run a summary model, Thoth copies your question and the passages for a service of your choice. Then those passages leave your computer.
+
+## Changing a summary by asking
+
+Type what you want above a summary, such as "shorter", "more formal" or "in Dutch", and press **Change**. The model then rewrites the summary, without reading the transcript again. Switch on **Read the transcript again** to add something that isn't in the summary.
+
+**Undo change** brings back the version before, until you close Thoth. Check decisions and names after a change: a small model can drop something.
+
+## Your own notes, filled in
+
+![The agenda and your own notes while recording](images/new-desk.webp)
+
+While you record there is a notepad on the right. Type a few words per line. Afterwards, the kind of summary **My rough notes, filled in** follows your lines in your order, and completes them from the transcript. Your own words stay as you typed them. What you didn't write down comes under "Also discussed", and lines that the model skipped come under "Not filled in".
+
+The notes are stored with the meeting, on the **Details** tab. Thoth also keeps when you began each line, so that the model knows where to look.
+
+## The agenda and the time
+
+Type an agenda on the **Details** tab of a meeting you prepare, one point per line, with minutes if you like: `Budget 10 min`. An agenda among the documents is filled in by itself. Give the length of the meeting too, and the points without minutes share the time that is left.
+
+While you record, press **Next point** when the next one begins. Thoth doesn't guess that. It tells you when the time for a point is over, when less than 10 minutes are left, and how many points are still to come. The [small recorder](#the-small-recorder) shows it too.
+
+For calls there is also **Settings > Recording > Say so when my side of a call talks without a break**, which is off at first. It counts seconds and keeps nothing. It works only for a call, because Thoth then hears your microphone and the others apart.
+
+## A brief before the meeting
+
+![What came out of the last meeting, before the next one](images/new-brief.webp)
+
+A meeting you prepare shows what came out of earlier meetings with the same title: the open actions, what was parked, and the decisions and open questions of the last one. Tick what is settled, and it doesn't come back. The list stays in sight while you record.
+
+**More > Prepare the next meeting** makes the next one of a series. If the title is different, choose the earlier meeting under **Follows on from**. The brief is read from the summaries, without a model, so it needs a summary that Thoth wrote with headings such as "Decisions" and "Action items".
 
 ## Photos
 
@@ -221,9 +275,9 @@ The first two need the [summary model](summaries.md#on-this-computer) on your co
 
 ## What is stored
 
-Photos, parked points, the number of people, haiku and translations, marks, off the record times, the first version of the text, answers and the receipt are stored with the meeting in the same database as [the rest](architecture.md#what-is-stored-where), and go when the meeting goes. The word list and the bingo phrases are in local storage with the other settings.
+Photos, your agenda and notes with their times, ticked actions, parked points, the number of people, haiku and translations, marks, off the record times, the first version of the text, answers and the receipt are stored with the meeting in the same database as [the rest](architecture.md#what-is-stored-where), and go when the meeting goes. The word list and the bingo phrases are in local storage with the other settings.
 
-The ZIP file and the archive folder hold all of it except the receipt. **Remove names** also cleans the notes with the marks, and removes the photos, the first version, the answers, the haiku and the translations. The word list is yours and stays, so take names out of it yourself.
+The ZIP file and the archive folder hold all of it except the receipt. **Remove names** also cleans the agenda, the ticked actions and the notes with the marks, and removes the times of your notes, the photos, the first version, the answers, the haiku and the translations. The word list is yours and stays, so take names out of it yourself.
 
 ## Tested so far
 
@@ -235,7 +289,9 @@ On a computer without a graphics chip, so slowly, and only in Chromium:
 - The Word and OpenDocument files in LibreOffice, and the OpenDocument files with the ODF Validator.
 - The mind map in Freeplane 1.13. The `.opml` file was only checked for its structure.
 - The new kinds of summary with Gemma 4 E2B, on two short made-up meetings.
+- Filling in notes, changing a summary and asking all meetings with Gemma 4 E2B, on a few short made-up meetings. It sometimes left out the action items or the times.
 - The receipt, next to a list of all requests that the browser made.
 - The phone version with the screen size of an iPhone, not on a real phone.
+- Every screen in the six languages, for leftover English and texts that don't fit. The translations were written by a language model, and no native speaker has checked them yet.
 
-Not yet tested: Microsoft Word itself, the print window, silence in a real room, Edge, Firefox, Safari, a real graphics chip, and long meetings.
+Not yet tested: Microsoft Word itself, the print window, silence and long turns in a real room, Edge, Firefox, Safari, a real graphics chip, and long meetings.

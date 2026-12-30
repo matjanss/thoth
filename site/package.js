@@ -3,6 +3,7 @@
 // - transcript.md, transcript-first-version.md if words were corrected, summary.md, recording.mp3, documents/ and photos/, for people
 // - meeting.json: everything Thoth knows about the meeting
 // - signature/: the seals; see seal.js
+import { t } from './i18n.js';
 import { toMarkdown } from './format.js';
 import { checksums } from './hash.js';
 import { isPhotoName } from './photos.js';
@@ -93,7 +94,7 @@ export async function readPackage(blob) {
     const own = [...files.keys()].filter((file) => file.startsWith(base)).map((file) => file.slice(base.length));
     found.push(await readMeeting(get, own));
   }
-  if (!found.length) throw new Error('This ZIP file holds no meetings from Thoth.');
+  if (!found.length) throw new Error(t('This ZIP file holds no meetings from Thoth.'));
   return found;
 }
 
@@ -102,7 +103,7 @@ async function readMeeting(get, own) {
   try {
     raw = JSON.parse(await (await get('meeting.json')).text());
   } catch {
-    throw new Error('A meeting in this file is damaged.');
+    throw new Error(t('A meeting in this file is damaged.'));
   }
   const { documents, sound, ...meeting } = cleanMeeting(raw);
   const mp3 = await get('recording.mp3');
@@ -131,7 +132,7 @@ async function readSealFiles(get, name) {
 export async function checkFiles(seal, get, own) {
   const { facts, files } = readSeal(seal);
   const about = { by: facts['Signed by'], at: Date.parse(facts.Signed), key: seal.key };
-  if (!(await isGenuine(seal))) return { ...about, state: 'changed', files: ['the list of files'] };
+  if (!(await isGenuine(seal))) return { ...about, state: 'changed', files: [t('the list of files')] };
   const wrong = [];
   for (const [name, sum] of files) {
     const file = await get(name);
@@ -146,8 +147,8 @@ export const checkSound = (seal, blob) => checkFiles(seal, async (name) => (name
 
 // A file can come from anywhere, so only what has the right form is taken over.
 export function cleanMeeting(raw) {
-  if (raw?.format !== FORMAT || typeof raw.id !== 'string' || !raw.id || !Array.isArray(raw.segments)) throw new Error('A meeting in this file is damaged.');
-  if (raw.version > 1) throw new Error('This file was made by a newer version of Thoth. Reload this page to update it.');
+  if (raw?.format !== FORMAT || typeof raw.id !== 'string' || !raw.id || !Array.isArray(raw.segments)) throw new Error(t('A meeting in this file is damaged.'));
+  if (raw.version > 1) throw new Error(t('This file was made by a newer version of Thoth. Reload this page to update it.'));
   const text = (value, length = 200) => (typeof value === 'string' && value ? value.slice(0, length) : undefined);
   const number = (value) => (Number.isFinite(value) ? value : undefined);
   const flag = (value) => (value === true ? true : undefined);
@@ -162,9 +163,9 @@ export function cleanMeeting(raw) {
     track: ['mic', 'call', 'all'].includes(item?.track) ? item.track : undefined,
   }));
   const namesOf = (names) => Object.fromEntries(Object.entries(names ?? {}).filter(([key, name]) => /^\d{1,2}$/.test(key) && typeof name === 'string').map(([key, name]) => [key, name.slice(0, 60)]));
-  const summaryOf = (summary) => (typeof summary?.text === 'string' ? tidy({ text: summary.text, by: text(summary.by) ?? 'a language model', date: text(summary.date) ?? '', cut: flag(summary.cut), seconds: number(summary.seconds), style: text(summary.style, 20) }) : undefined);
+  const summaryOf = (summary) => (typeof summary?.text === 'string' ? tidy({ text: summary.text, by: text(summary.by) ?? t('a language model'), date: text(summary.date) ?? '', cut: flag(summary.cut), seconds: number(summary.seconds), style: text(summary.style, 20) }) : undefined);
   const funOf = (fun) => {
-    const entries = ['haiku', 'said'].filter((key) => typeof fun?.[key]?.text === 'string').map((key) => [key, { text: fun[key].text.slice(0, 5000), by: text(fun[key].by) ?? 'a language model', date: text(fun[key].date) ?? '' }]);
+    const entries = ['haiku', 'said'].filter((key) => typeof fun?.[key]?.text === 'string').map((key) => [key, { text: fun[key].text.slice(0, 5000), by: text(fun[key].by) ?? t('a language model'), date: text(fun[key].date) ?? '' }]);
     return entries.length ? Object.fromEntries(entries) : undefined;
   };
   const list = (value, most) => (Array.isArray(value) && value.length ? value.slice(0, most) : undefined);
@@ -172,7 +173,7 @@ export function cleanMeeting(raw) {
     marks: list(raw.marks, 500)?.map((mark) => tidy({ at: number(mark?.at) ?? 0, note: text(mark?.note) })),
     offRecord: list(raw.offRecord, 500)?.map((off) => tidy({ start: number(off?.start) ?? 0, end: number(off?.end) ?? 0, quiet: flag(off?.quiet), paused: flag(off?.paused) })),
     original: Array.isArray(raw.original) ? segmentsOf(raw.original) : undefined,
-    answers: list(raw.answers, 200)?.map((item) => tidy({ question: text(item?.question, 500) ?? '', text: text(item?.text, 20000) ?? '', by: text(item?.by) ?? 'a language model', date: text(item?.date) ?? '', cut: flag(item?.cut) })),
+    answers: list(raw.answers, 200)?.map((item) => tidy({ question: text(item?.question, 500) ?? '', text: text(item?.text, 20000) ?? '', by: text(item?.by) ?? t('a language model'), date: text(item?.date) ?? '', cut: flag(item?.cut) })),
     fun: funOf(raw.fun),
     heads: number(raw.heads),
     id: raw.id.slice(0, 100),

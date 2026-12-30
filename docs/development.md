@@ -13,6 +13,16 @@
 
 The pictures in this documentation come from `node docs/screenshots.mjs`, or with names for some of them, such as `node docs/screenshots.mjs window dark`. It needs Playwright with Chromium, and Python with Pillow.
 
+## Languages
+
+The code and `site/index.html` hold the English texts. Each file in `site/lang` holds the translations of all of them, with the English text as the key.
+
+- **A text in the code:** write `t('Stop')`, or ``t`${count} meetings` ``, which is `'{0} meetings'` in `site/lang`. Texts in `index.html` are found by themselves. `translate="no"` leaves a part alone.
+- **A new or changed text:** add or change it in every file in `site/lang`. The tests name each one that is missing, no longer used, or without the same `{0}` or `<0>` as the English.
+- **One word with two meanings**, such as minutes, needs two English texts.
+- **What is stored or read by a language model stays English**, through `english()`, and is translated when it is shown. So a meeting looks right in every language.
+- **A new language:** a file in `site/lang`, its name in `INTERFACES` in `site/i18n.js`, and the file in `site/sw.js`. `LIST=1 node tests/languages.test.mjs` prints all the texts.
+
 ## Publish
 
 There are two versions on one site:

@@ -1,3 +1,4 @@
+import { t } from './i18n.js';
 import { momentsOf, momentText, turnsBefore } from './moments.js';
 
 const pad = (n, width = 2) => String(n).padStart(width, '0');
@@ -43,7 +44,9 @@ export function splitTurns(part) {
   return turns;
 }
 
-export const speakerName = (speaker, names = {}) => (speaker === undefined ? '' : names[speaker] || `Speaker ${speaker + 1}`);
+export const speakerName = (speaker, names = {}, say = t) => (speaker === undefined ? '' : names[speaker] || say`Speaker ${speaker + 1}`);
+// For a name that was stored in English.
+export const personShown = (name) => (/^Speaker \d+$/.test(name) ? speakerName(name.split(' ')[1] - 1) : name);
 
 // Groups timed words into subtitles. A segment without word times becomes one subtitle.
 export function buildCues(segments) {
@@ -92,7 +95,7 @@ export const toText = (segments, names) => segments.map((s) => withSpeaker(s, na
 export const countWords = (segments) => segments.reduce((sum, { text }) => sum + (text.match(/\S+/g)?.length ?? 0), 0);
 
 // Speakers with the same name are one person, whom the speaker model took for two.
-export const listSpeakers = (segments, names) => [...new Set(segments.map((s) => speakerName(s.speaker, names)).filter(Boolean))];
+export const listSpeakers = (segments, names, say) => [...new Set(segments.map((s) => speakerName(s.speaker, names, say)).filter(Boolean))];
 
 export const toSrt = (cues, names) =>
   cues
@@ -123,17 +126,18 @@ const two = (number) => String(number).padStart(2, '0');
 export function fileBase(title, at) {
   const time = new Date(at);
   const day = [time.getFullYear(), two(time.getMonth() + 1), two(time.getDate())].join('-');
-  return `${day} ${two(time.getHours())}.${two(time.getMinutes())} ${safeName(title, 'Meeting')}`;
+  return `${day} ${two(time.getHours())}.${two(time.getMinutes())} ${safeName(title, t('Meeting'))}`;
 }
 
 export const safeName = (name, fallback) => name.replace(/[\p{Cc}<>:"/\\|?*]+/gu, '-').slice(0, 80).replace(/^[-. ]+|[-. ]+$/g, '') || fallback;
 
-// `photos` are { at, caption, file }, where `file` is the place of a photo that goes along.
-export function toMarkdown({ title, source, date, segments, names, marks, offRecord, photos = [] }) {
+// `photos` are { at, caption, file }, where `file` is the place of a photo that goes along. With `english` for `say`, a
+// language model can read it with English instructions.
+export function toMarkdown({ title, source, date, segments, names, marks, offRecord, photos = [] }, say = t) {
   const lines = segments.map((s) => `[${timestamp(s.start)}] ${s.speaker === undefined ? '' : `**${speakerName(s.speaker, names)}:** `}${s.text}\n`);
   const photo = ({ at, caption = '', file }) => {
     const text = caption.replace(/[\[\]\\]/g, '\\$&');
-    return `${at === undefined ? '' : `[${timestamp(at)}] `}${file ? `![${text || 'Photo'}](${encodeURI(file).replace(/[()]/g, '\\$&')})` : `*Photo${text && `: ${text}`}*`}\n`;
+    return `${at === undefined ? '' : `[${timestamp(at)}] `}${file ? `![${text || say('Photo')}](${encodeURI(file).replace(/[()]/g, '\\$&')})` : `*${say('Photo')}${text && `: ${text}`}*`}\n`;
   };
   // Photos without a time come at the end.
   const loose = photos.filter(({ at }) => at === undefined);
@@ -145,13 +149,13 @@ export function toMarkdown({ title, source, date, segments, names, marks, offRec
   for (const { at, line } of between.sort((a, b) => b.at - a.at)) lines.splice(turnsBefore(segments, at), 0, line);
   const speakers = listSpeakers(segments, names);
   return [
-    `# ${title || 'Meeting'}`,
+    `# ${title || say('Meeting')}`,
     '',
-    ...(source ? [`- Source: ${source}`] : []),
-    `- Transcribed: ${date}`,
-    `- Speakers: ${speakers.length ? speakers.join(', ') : 'not labelled'}`,
+    ...(source ? [say`- Source: ${source}`] : []),
+    say`- Transcribed: ${date}`,
+    say`- Speakers: ${speakers.length ? speakers.join(', ') : say('not labelled')}`,
     '',
-    '# Transcript',
+    say('# Transcript'),
     '',
     ...lines,
     ...loose.map(photo),

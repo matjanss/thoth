@@ -1,3 +1,4 @@
+import { t } from './i18n.js';
 import { watchNetwork } from './witness.js';
 
 // Guards the network inside the worker. Other sites are out of reach, except the model site while
@@ -17,6 +18,6 @@ self.fetch = async (input, options) => {
   const { origin } = new URL(input instanceof Request ? input.url : input, location.href);
   // Files made in this browser (blob:) have the page's own origin too.
   if (origin === location.origin) return browserFetch(input, options);
-  if (!allowed || origin !== MODEL_SITE) throw new NoPermission(`Thoth did not contact ${origin}: no permission.`);
+  if (!allowed || origin !== MODEL_SITE) throw new NoPermission(t`Thoth did not contact ${origin}: no permission.`);
   return browserFetch(input, { ...options, credentials: 'omit', referrerPolicy: 'no-referrer' });
 };
