@@ -9,9 +9,9 @@ import { assignSpeaker, cleanName, speakerFor, speakersIn } from './speakers.js'
 import { liveFeed } from './live.js';
 import { mp3Writer, toMp3 } from './mp3.js';
 import { askAccess, canPick, deleteFile, fileExists, fileIn, freeName, isAllowed, listFiles, pickFolder, writeFile } from './folder.js';
-import { getRecording, loadChoice, loadFolder, saveChoice, putRecording, saveFolder } from './recordings.js';
+import { cutOff, deletePieces, getRecording, loadChoice, loadFolder, saveChoice, putPiece, putRecording, saveFolder } from './recordings.js';
 import * as archive from './archive.js';
-import { MOBILE, SAFARI } from './device.js';
+import { HANDHELD, MOBILE, SAFARI, TABLET } from './device.js';
 import { KINDS, opensAs } from './documents.js';
 import { $, download, element, icon, megabytes } from './dom.js';
 import { holdsMeetings } from './package.js';
@@ -131,7 +131,7 @@ function refreshControls() {
   $('speech').disabled = locked || Boolean(recording) || Boolean(live); // Free while loading, to go back from a long download.
   $('limit').disabled = $('limitMinutes').disabled = cannotRecord; // Not while recording, because a meeting can run late.
   $('folderMove').disabled = busy || Boolean(recording) || Boolean(live) || Boolean(writing);
-  $('interface').disabled = busy || starting || Boolean(recording) || Boolean(live) || Boolean(writing);
+  $('fullVersion').disabled = $('interface').disabled = busy || starting || Boolean(recording) || Boolean(live) || Boolean(writing);
   $('settingsLocked').hidden = !$('speech').disabled || !supported;
   document.querySelectorAll('#summarise, #saveRequest').forEach((button) => (button.disabled = !hasText));
   if ($('writer').value === 'device' && (writing || recording || starting)) $('summarise').disabled = true;
@@ -1369,7 +1369,7 @@ function showRecorder() {
   showListening(isOff, session.quiet);
   floating?.show({ clock, isOff, text });
 }
-const LISTENING = [$('listeningTitle').textContent, MOBILE ? t('Keep Thoth in front. The recording is kept when you press Stop.') : $('listeningNote').textContent];
+const LISTENING = [$('listeningTitle').textContent, MOBILE ? t('Keep Thoth in front. The recording is saved while it runs.') : $('listeningNote').textContent];
 $('listeningNote').textContent = LISTENING[1];
 function showListening(isOff, quiet) {
   const [title, note] = quiet ? [t('Paused'), t('Nobody talked for 10 minutes. Thoth hears nothing until you press “Continue recording”.')] : isOff && MOBILE ? [t('Paused'), t('Thoth hears nothing until you press “Continue”.')] : isOff ? [t('Off the record'), t('Thoth hears nothing until you go back on the record.')] : LISTENING;
@@ -1487,7 +1487,7 @@ $('assign').addEventListener('click', () => {
 
 // `call` is the other side of a recorded call, `sound` the MP3 that was made of both while
 // recording and `at` the moment that started.
-async function openAudio(blob, name, { call, sound, at, meeting = plannedOnScreen(), begun = Date.now(), marks, offRecord } = {}) {
+async function openAudio(blob, name, { call, sound, pieces, at, meeting = plannedOnScreen(), begun = Date.now(), marks, offRecord } = {}) {
   showError();
   busy = true;
   refreshControls();
@@ -1503,17 +1503,17 @@ async function openAudio(blob, name, { call, sound, at, meeting = plannedOnScree
     showError(t`This browser could not read the audio in “${name}”.`);
     return;
   }
-  showAudio(name, tracks, { sound, at, meeting, begun, marks, offRecord });
+  showAudio(name, tracks, { sound, pieces, at, meeting, begun, marks, offRecord });
   transcribe();
 }
 
 // A planned meeting that is on screen gets what is recorded or opened next.
 const plannedOnScreen = () => (!libraryOpen && meetings.get(current?.id) && meetings.kindOf(meetings.get(current.id)) === 'planned' ? current.id : crypto.randomUUID());
 
-function showAudio(name, tracks, { sound, at, meeting, begun, marks, offRecord }) {
+function showAudio(name, tracks, { sound, pieces, at, meeting, begun, marks, offRecord }) {
   const samples = tracks.all ?? mix(tracks.mic, tracks.call);
   dropAudio();
-  audio = { name, duration: samples.length / SAMPLE_RATE, peaks: peaks(samples, PEAKS), tracks, at, meeting, begun, marks, offRecord, recording: crypto.randomUUID() };
+  audio = { name, duration: samples.length / SAMPLE_RATE, peaks: peaks(samples, PEAKS), tracks, pieces, at, meeting, begun, marks, offRecord, recording: crypto.randomUUID() };
   audio.making = makeMp3(audio, samples, sound);
   showPlayer(toWav(samples));
 }
@@ -1536,19 +1536,24 @@ async function makeMp3(item, samples, sound) {
 // Puts the recording in the archive, with its seal, also when there is no transcript yet.
 async function keepRecording(item) {
   const { recording: id, mp3, peaks: levels, duration, meeting, name, at, marks, offRecord } = item;
-  if (item.dropped) return;
+  if (item.dropped) {
+    item.pieces?.remove();
+    return;
+  }
   try {
     await putRecording({ id, blob: mp3, peaks: levels, seconds: duration });
     item.seal ??= await archive.sealRecording(item, meeting).catch(() => undefined);
     if (item.dropped) {
       await meetings.dropRecordings([id]);
+      item.pieces?.remove();
       return;
     }
     const facts = { recording: id, bytes: mp3.size, seal: item.seal, soundRemoved: undefined };
     if (!meetings.get(meeting)) await meetings.save({ id: meeting, source: name, date: new Date().toLocaleString(), at, marks, offRecord, segments: [] });
     const { words } = meetings.get(meeting);
-    await meetings.update(meeting, words ? facts : { ...facts, source: name, duration, ...(at && { at }), ...(marks && { marks, offRecord }) });
+    await meetings.update(meeting, words ? { ...facts, ...(item.cutOff && { at, marks, offRecord }) } : { ...facts, source: name, duration, ...(at && { at }), ...(marks && { marks, offRecord }) });
     await meetings.countWaiting(meeting);
+    await item.pieces?.remove();
     $('stored').textContent = megabytes(await store.storageUsed());
     return true;
   } catch (error) {
@@ -1694,6 +1699,12 @@ function phoneNote(missed, waiting) {
 
 // Keeps a recording, and leaves the choice of what happens next to the user. The sound is not decoded, because an hour of
 // it would take hundreds of megabytes. Only if some is missing from the MP3 is the browser's own recording read.
+// At least as many levels as the waveform can have bars, or a short recording would show gaps.
+function peaksOf(levels) {
+  const length = Math.max(PEAKS, levels.length);
+  return peaks(Float32Array.from({ length }, (_, i) => levels[Math.floor((i * levels.length) / length)] ?? 0), PEAKS);
+}
+
 async function keepOnPhone(blob, { sound, heard, levels, seconds, adding, ...item }) {
   busy = true;
   refreshControls();
@@ -1701,10 +1712,8 @@ async function keepOnPhone(blob, { sound, heard, levels, seconds, adding, ...ite
   $('workText').textContent = t('Saving the recording…');
   $('workProgress').removeAttribute('value');
   let kept;
-  // At least as many levels as the waveform can have bars, or a short recording would show gaps.
-  const stretched = Float32Array.from({ length: Math.max(PEAKS, levels.length) }, (_, i) => levels[Math.floor((i * levels.length) / Math.max(PEAKS, levels.length))] ?? 0);
   try {
-    Object.assign(item, { mp3: await sound?.finish().catch(() => undefined), duration: heard, peaks: peaks(stretched, PEAKS) });
+    Object.assign(item, { mp3: await sound?.finish().catch(() => undefined), duration: heard, peaks: peaksOf(levels) });
     if (!item.mp3 || seconds - heard > HOLDS) {
       const samples = await decode(blob).catch((error) => {
         if (!item.mp3) throw error;
@@ -1725,10 +1734,59 @@ async function keepOnPhone(blob, { sound, heard, levels, seconds, adding, ...ite
   if (kept) await openMeeting(item.meeting);
   else if (await askFirst({
     title: t('Save this recording as a file'),
-    text: t('Thoth could not keep it in this browser. Without a file, it is lost when you close this window.'),
+    text: t('Thoth could not keep it in this browser. Save it as a file, or it may be lost when you close this window.'),
     small: '',
     yes: t('Save the file'),
   })) download(item.mp3 ?? blob, item.mp3 ? `${item.name}.mp3` : item.name);
+}
+
+// Recordings in pieces
+
+// Stores a running recording every few seconds, until it is kept as a whole.
+function pieceKeeper(meeting, at, levels) {
+  const id = crypto.randomUUID();
+  let number = 0;
+  let used = 0; // Levels that are stored
+  let failed = false;
+  let writing = Promise.resolve();
+  return {
+    id,
+    add({ blob, seconds }) {
+      const marks = session?.marks ?? [];
+      const offRecord = [...(session?.offRecord ?? []), ...(session?.off === undefined ? [] : [offNow()])];
+      const piece = { blob, levels: Float32Array.from(levels.slice(used)) };
+      used = levels.length;
+      const now = number++;
+      const head = { meeting, at, seconds, isCall: $('source').value !== 'mic' && !MOBILE, marks: structuredClone(marks), offRecord };
+      writing = writing.then(() => putPiece(id, now, piece, head)).catch(() => {
+        if (!failed) showError(t('This browser can’t save the recording while it runs, maybe because there is no room. Don’t close Thoth before you stop the recording.'));
+        failed = true;
+      });
+    },
+    remove: () => writing.then(() => deletePieces(id)).catch(() => {}),
+  };
+}
+
+// Puts recordings together that were cut off because the browser stopped or closed the page. The pieces are only removed
+// once the recording is kept, so a second failure costs nothing.
+async function restoreRecordings() {
+  const restored = [];
+  for (const { id, head, blob, levels } of await cutOff().catch(() => [])) {
+    const { meeting, at, seconds, isCall, marks, offRecord } = head;
+    if (!meetings.get(meeting)?.recording && blob.size) {
+      const name = `${isCall ? english('Call') : english('Recording')} ${new Date(at).toLocaleString()}`;
+      const kept = await keepRecording({ recording: id, mp3: blob, peaks: peaksOf(levels), duration: seconds, meeting, name, at, marks, offRecord, cutOff: true });
+      if (!kept) continue;
+      restored.push(meetings.get(meeting));
+    }
+    await deletePieces(id);
+  }
+  if (!restored.length) return;
+  const [{ duration }] = restored;
+  $('cleanNoteText').textContent = restored.length === 1
+    ? t`A recording was cut off. Thoth saved ${lengthOf(duration)} of it, and it is in the list.`
+    : t`${restored.length} recordings were cut off. Thoth saved what there was, and they are in the list.`;
+  $('cleanNote').hidden = false;
 }
 
 $('noTextGo').addEventListener('click', () => (audio && audio.meeting === current.id ? transcribeAgain() : startRecorder()));
@@ -1820,14 +1878,16 @@ async function startRecorder() {
   showError();
   player.pause();
   let sound; // The MP3, made while recording
-  const levels = []; // For the waveform of a phone recording, one for each block of sound
+  const levels = []; // For the waveform of a recording that isn't decoded, one for each block of sound
   let lastSound = performance.now();
   const meeting = plannedOnScreen();
   const begun = Date.now();
+  let pieces;
+  const saveNow = () => document.visibilityState === 'hidden' && sound?.give(); // The browser may stop a page that is out of view.
   starting = true;
   refreshControls();
-  if (MOBILE) navigator.storage?.persist?.().catch(() => {});
-  else if (!(await loadModel())) { // Asked now, so that the models are ready by the time the recording ends.
+  if (HANDHELD) navigator.storage?.persist?.().catch(() => {});
+  if (!MOBILE && !(await loadModel())) { // Asked now, so that the models are ready by the time the recording ends.
     starting = false;
     refreshControls();
     showError(t('Not recording: Thoth needs the speech models first.'));
@@ -1857,7 +1917,7 @@ async function startRecorder() {
       bars.push(Math.min(1, Math.max(levels.mic, levels.call ?? 0) * 1.5));
       bars = bars.slice(-Math.floor($('waveform').clientWidth / BAR));
       recorded = seconds;
-      if (MOBILE && sound) { // Counts what was really recorded, so that marks stay right after the phone was locked.
+      if (HANDHELD && sound) { // Counts what was really recorded, so that marks stay right after the phone was locked.
         recorded = sound.seconds;
         note(phoneNote(seconds - recorded, (performance.now() - lastSound) / 1000));
       }
@@ -1868,12 +1928,13 @@ async function startRecorder() {
       checkLimit();
     };
     const onSound = (blocks, rate) => {
-      sound ??= mp3Writer(rate);
+      sound ??= mp3Writer(rate, pieces.add);
       sound.add(blocks);
       lastSound = performance.now();
-      if (MOBILE) levels.push(blocks[0].reduce((most, sample) => Math.max(most, Math.abs(sample)), 0));
+      levels.push(Math.max(...blocks.map((block) => block.reduce((most, sample) => Math.max(most, Math.abs(sample)), 0))));
       feedLive(blocks, rate);
     };
+    pieces = pieceKeeper(meeting, Date.now(), levels); // Later than `begun`, because loading the models can take a while.
     recording = await startRecording(source, { onLevel, onMicLost, onSound });
 
     session = { marks: [], offRecord: [], off: undefined, meeting, silence: silenceMeter(), photos: 0, adding: Promise.resolve() };
@@ -1898,7 +1959,9 @@ async function startRecorder() {
   updateWakeLock();
 
   const startedAt = performance.now() - 1000 * recorded;
+  document.addEventListener('visibilitychange', saveNow);
   const { mic, call } = await recording.finished;
+  document.removeEventListener('visibilitychange', saveNow);
   recording = undefined;
   const seconds = recorded;
   if (session.off !== undefined) session.offRecord.push(offNow());
@@ -1910,7 +1973,7 @@ async function startRecorder() {
   floating?.close();
   showBingo();
   const lasted = (performance.now() - startedAt) / 1000;
-  const at = Date.now() - 1000 * (MOBILE ? lasted : seconds);
+  const at = Date.now() - 1000 * (HANDHELD ? lasted : seconds);
   if (!limit || recorded < limit) noteLimit('');
   recorded = 0;
   setLimit();
@@ -1918,19 +1981,19 @@ async function startRecorder() {
   refreshControls();
   const name = `${call ? english('Call') : english('Recording')} ${new Date().toLocaleString()}`;
   if (MOBILE) {
-    await keepOnPhone(mic, { name, sound, heard: sound?.seconds ?? seconds, levels, seconds: lasted, adding, at, meeting, begun, marks, offRecord, recording: crypto.randomUUID() });
+    await keepOnPhone(mic, { name, sound, pieces, heard: sound?.seconds ?? seconds, levels, seconds: lasted, adding, at, meeting, begun, marks, offRecord, recording: pieces.id });
     return;
   }
   const tracks = live?.feed?.end();
   // If sound went missing on its way to the live transcript, the recording itself is transcribed.
   if (tracks && (tracks.all ?? tracks.mic).length / SAMPLE_RATE > seconds - MISSING) {
-    showAudio(name, tracks, { sound, at, meeting, begun, marks, offRecord });
+    showAudio(name, tracks, { sound, pieces, at, meeting, begun, marks, offRecord });
     finishLive(name, tracks);
   } else {
     if (live) dropWorker(); // It may still be writing parts.
     dropLive();
     if (!worker) await checkModel();
-    openAudio(mic, name, { call, sound, at, meeting, begun, marks, offRecord });
+    openAudio(mic, name, { call, sound, pieces, at, meeting, begun, marks, offRecord });
   }
 }
 
@@ -3103,6 +3166,12 @@ for (const id of SETTINGS) {
 }
 // Opening the page again is the only way to translate everything on it.
 $('interface').addEventListener('change', () => location.reload());
+$('fullVersionRow').hidden = !TABLET;
+$('fullVersion').checked = !MOBILE;
+$('fullVersion').addEventListener('change', () => {
+  store.saveSettings({ ...store.loadSettings(), fullVersion: $('fullVersion').checked });
+  location.reload();
+});
 $('deviceSummary').addEventListener('change', showWriters);
 if (store.wasWriting()) {
   $('deviceSummary').value = 'off';
@@ -3184,7 +3253,7 @@ if (MOBILE) {
   $('phoneLimit').append($('limit').closest('label'), $('limitCustom'));
   $('phoneLanguage').append($('language').closest('label'), $('mode').closest('label'));
   document.querySelector('[data-pane=models]').textContent = t('Transcribing');
-  $('historyHint').textContent = t('This phone keeps the last 20, and older ones that you haven’t sent yet.')
+  $('historyHint').textContent = (TABLET ? '' : t('This phone keeps the last 20, and older ones that you haven’t sent yet.'))
     + (SAFARI ? t(' Safari can delete everything after a week without a visit, so send them soon.') : '');
 }
 $('historyHint').hidden = !MOBILE;
@@ -3204,5 +3273,6 @@ checkModel();
   showFolder();
   await cleanUp();
   await lookInFolder();
+  await restoreRecordings();
   setInterval(cleanUp, 15 * 60 * 1000);
 })();

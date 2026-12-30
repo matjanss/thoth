@@ -1,5 +1,6 @@
 // The browser's database. It holds what is too large or too much for the small storage of the settings:
 // - recordings: the sound as MP3, { id, tab, blob, peaks, seconds }. A meeting holds the id of its recording.
+//   Also the pieces of a running recording; see putPiece().
 // - meetings and texts: see meetings.js. The texts are apart, so that a list of meetings doesn't need all of them.
 // - documents: files that belong to a meeting, { id, meeting, name, kind, use, text, blob }. A photo also has { at, caption }.
 // - choices: the folder for saving, the key for signing and the log, because only the database can keep these.
@@ -93,15 +94,59 @@ export async function recordingBytes() {
   return total;
 }
 
+// The names of the other tabs that are open now. Asked once, before this tab takes its own lock, so that a copy of this
+// tab, which has the same name, is seen as well.
+let others;
+const openTabs = () => (others ??= (async () => {
+  if (!navigator.locks) return undefined;
+  const { held } = await navigator.locks.query();
+  navigator.locks.request(lockOf(tab), { mode: 'shared' }, () => new Promise(() => {})).catch(() => {});
+  return new Set(held.map(({ name }) => name));
+})());
+
 // Removes what no meeting refers to, such as what a crash left behind. Another open tab
 // may still be working on its own recordings. Call this once, at the start.
 export async function tidyRecordings(used) {
-  if (!navigator.locks) return;
-  const { held } = await navigator.locks.query();
-  // Only now, so that a copy of this tab, which has the same name, is seen as well.
-  navigator.locks.request(lockOf(tab), { mode: 'shared' }, () => new Promise(() => {})).catch(() => {});
-  const open = new Set(held.map(({ name }) => name));
+  const open = await openTabs();
+  if (!open) return;
   const all = await run('readonly', (store) => store.getAll());
-  const left = all.filter((item) => !used.includes(item.id) && !open.has(lockOf(item.tab)));
+  const left = all.filter((item) => !item.of && !used.includes(item.id) && !open.has(lockOf(item.tab)));
   if (left.length) await deleteRecordings(left.map(({ id }) => id));
+}
+
+// A running recording is stored in pieces, so that little is lost if the browser stops the page. They are in the store of
+// the recordings: pieces { id, of, tab, number, blob, levels }, and a head { id, of, tab, blob, head } with what is known
+// about the recording so far. `of` is the id that the recording gets.
+const pieceId = (of, number) => `${of}-${String(number).padStart(6, '0')}`;
+const own = new Set(); // The recordings of this page, which are not left behind
+
+export function putPiece(of, number, { blob, levels }, head) {
+  own.add(of);
+  return run('readwrite', (store) => {
+    store.put({ id: pieceId(of, number), of, tab, number, blob, levels });
+    store.put({ id: `${of}-head`, of, tab, blob: new Blob(), head });
+  });
+}
+
+export const deletePieces = (of) =>
+  run('readwrite', (store) => {
+    store.delete(IDBKeyRange.bound(`${of}-`, `${of}-~`));
+  });
+
+// The recordings that were cut off, of tabs that are gone: [{ id, head, blob, levels }].
+export async function cutOff() {
+  const open = await openTabs();
+  if (!open) return [];
+  const found = new Map();
+  for (const item of await run('readonly', (store) => store.getAll())) {
+    if (!item.of || own.has(item.of) || open.has(lockOf(item.tab))) continue;
+    const entry = found.get(item.of) ?? { id: item.of, pieces: [] };
+    if (item.head) entry.head = item.head;
+    else entry.pieces.push(item);
+    found.set(item.of, entry);
+  }
+  return [...found.values()].filter(({ head }) => head).map(({ id, head, pieces }) => {
+    pieces.sort((a, b) => a.number - b.number);
+    return { id, head, blob: new Blob(pieces.map(({ blob }) => blob), { type: 'audio/mpeg' }), levels: pieces.flatMap(({ levels }) => [...levels]) };
+  });
 }

@@ -62,9 +62,9 @@ export async function applyLabels(id, { title, category, tags = [] }, extra = {}
 // Seals
 
 // Made as soon as the recording is complete, so that it shows any later change.
-export const sealRecording = ({ name, at, duration, mp3 }, id) =>
+export const sealRecording = ({ name, at, duration, mp3, cutOff }, id) =>
   makeSeal({
-    What: at ? 'a recording, signed by Thoth when it ended' : 'an audio file that was opened in Thoth, which did not record it itself',
+    What: cutOff ? 'a recording that was cut off, put together and signed by Thoth when it opened again' : at ? 'a recording, signed by Thoth when it ended' : 'an audio file that was opened in Thoth, which did not record it itself',
     Meeting: id,
     ...(at ? { Recorded: new Date(at).toISOString() } : { File: name }),
     Length: timestamp(duration),

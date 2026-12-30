@@ -486,6 +486,12 @@ body.floating.off { background: var(--alert); border-color: var(--text); }
   #volume { display: none; }
   #playerMore label:has(#volume) { display: none; }
 }
+/* A tablet held upright: the side panel leaves too little room for the player and the waveform on one line. */
+@media (min-width: 821px) and (max-width: 1000px) {
+  #dock { flex-wrap: wrap; gap: 0.5rem 1rem; padding-inline: 1.25rem; }
+  #dock .row { flex-wrap: wrap; flex: initial; }
+  #track { flex: 1 0 100%; order: -1; }
+}
 /* Narrow: one page that scrolls, with the player fixed at the bottom. */
 @media (max-width: 820px) {
   html, body { height: auto; }

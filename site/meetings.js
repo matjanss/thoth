@@ -3,7 +3,7 @@
 // recording without a transcript, or a transcript, with or without its recording.
 import { english, t } from './i18n.js';
 import { MEETINGS } from './edition.js';
-import { MOBILE } from './device.js';
+import { HANDHELD, TABLET } from './device.js';
 import { countWords, listSpeakers, mainLanguage, readDate } from './format.js';
 import { plain } from './labels.js';
 import { deleteRecordings, loadChoice, run, saveChoice, tidyRecordings } from './recordings.js';
@@ -78,7 +78,7 @@ export async function save(item, extra) {
   await run('readwrite', (table) => table.put({ id, segments, summary, previous, original, answers, fun }), 'texts');
   await store(meeting);
   changed([id]);
-  if (MOBILE && cache.size > ON_PHONE) await remove(all().filter((other) => other.id !== id && !other.keep).slice(ON_PHONE - 1).filter(hasCopy).map((other) => other.id));
+  if (HANDHELD && !TABLET && cache.size > ON_PHONE) await remove(all().filter((other) => other.id !== id && !other.keep).slice(ON_PHONE - 1).filter(hasCopy).map((other) => other.id));
 }
 
 // Changes facts about a meeting. One that was deleted stays deleted.
