@@ -182,5 +182,8 @@ export async function startRecording(source, { onLevel, onMicLost, onSound }) {
     if (track.readyState === 'ended') stop();
     mic.getAudioTracks()[0].addEventListener('ended', onMicLost);
   }
-  return { stop, finished, tapped: Boolean(tap) };
+  // Off the record: the browser then gives silence instead of sound, to everything that listens. The silence stays in the
+  // recording, so all times stay right.
+  const hush = (on) => [mic, call].forEach((stream) => stream?.getAudioTracks().forEach((track) => (track.enabled = !on)));
+  return { stop, hush, finished, tapped: Boolean(tap) };
 }

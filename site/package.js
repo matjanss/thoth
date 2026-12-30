@@ -1,6 +1,6 @@
 // A meeting as one ZIP file, that opens without Thoth and can be added to another Thoth, such as from a phone to a
 // computer. With several meetings in one ZIP, each has its own folder. In it are:
-// - transcript.md, summary.md, recording.mp3 and documents/, for people
+// - transcript.md, transcript-first-version.md if words were corrected, summary.md, recording.mp3 and documents/, for people
 // - meeting.json: everything Thoth knows about the meeting
 // - signature/: the seals; see seal.js
 import { toMarkdown } from './format.js';
@@ -42,7 +42,8 @@ export async function meetingFiles(meeting, { sound, documents = [], signer }) {
     used.add(result.toLowerCase());
     return `documents/${result}`;
   };
-  if (segments.length) files.push({ name: 'transcript.md', blob: new Blob([toMarkdown({ title, source, date, segments, names })]) });
+  if (segments.length) files.push({ name: 'transcript.md', blob: new Blob([toMarkdown({ title, source, date, segments, names, marks: meeting.marks, offRecord: meeting.offRecord })]) });
+  if (meeting.original) files.push({ name: 'transcript-first-version.md', blob: new Blob([toMarkdown({ title, source, date, segments: meeting.original, names })]) });
   if (summary) files.push({ name: 'summary.md', blob: new Blob([`${summary.text}\n`]) });
   if (sound) files.push({ name: 'recording.mp3', blob: sound.blob });
   const about = [];
@@ -51,7 +52,7 @@ export async function meetingFiles(meeting, { sound, documents = [], signer }) {
     files.push({ name, blob });
     about.push({ ...facts, file: name });
   }
-  const { recording, terms, unsaved, saved, copied, origin, bytes, soundRemoved, words, people, language, ...facts } = meeting;
+  const { recording, terms, unsaved, saved, copied, origin, bytes, soundRemoved, receipt, words, people, language, ...facts } = meeting;
   files.push({ name: 'meeting.json', blob: json({ format: FORMAT, version: 1, ...facts, documents: about, ...(sound && { sound: { peaks: [...sound.peaks], seconds: sound.seconds } }) }) });
   for (const file of files) Object.assign(file, await checksums(file.blob));
   if (seal && sound) files.push(...sealFiles('recording', seal));
@@ -164,7 +165,12 @@ export function cleanMeeting(raw) {
   }));
   const namesOf = (names) => Object.fromEntries(Object.entries(names ?? {}).filter(([key, name]) => /^\d{1,2}$/.test(key) && typeof name === 'string').map(([key, name]) => [key, name.slice(0, 60)]));
   const summaryOf = (summary) => (typeof summary?.text === 'string' ? tidy({ text: summary.text, by: text(summary.by) ?? 'a language model', date: text(summary.date) ?? '', cut: flag(summary.cut), seconds: number(summary.seconds) }) : undefined);
+  const list = (value, most) => (Array.isArray(value) && value.length ? value.slice(0, most) : undefined);
   return tidy({
+    marks: list(raw.marks, 500)?.map((mark) => tidy({ at: number(mark?.at) ?? 0, note: text(mark?.note) })),
+    offRecord: list(raw.offRecord, 500)?.map((off) => ({ start: number(off?.start) ?? 0, end: number(off?.end) ?? 0 })),
+    original: Array.isArray(raw.original) ? segmentsOf(raw.original) : undefined,
+    answers: list(raw.answers, 200)?.map((item) => tidy({ question: text(item?.question, 500) ?? '', text: text(item?.text, 20000) ?? '', by: text(item?.by) ?? 'a language model', date: text(item?.date) ?? '', cut: flag(item?.cut) })),
     id: raw.id.slice(0, 100),
     title: text(raw.title), titleBy: raw.titleBy === 'model' ? 'model' : undefined, source: text(raw.source, 300) ?? 'Meeting', date: text(raw.date) ?? '',
     duration: number(raw.duration) ?? 0, elapsed: number(raw.elapsed), model: text(raw.model, 20), live: flag(raw.live),

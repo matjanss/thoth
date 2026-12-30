@@ -1,6 +1,9 @@
+import { watchNetwork } from './witness.js';
+
 // Guards the network inside the worker. Other sites are out of reach, except the model site while
 // the user's permission to download lasts. The worker imports this before anything else.
 const MODEL_SITE = 'https://huggingface.co';
+watchNetwork((contact) => postMessage({ type: 'contact', ...contact })); // For the receipt; see receipt.js
 const browserFetch = self.fetch.bind(self);
 let allowed = false;
 

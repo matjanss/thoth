@@ -123,12 +123,16 @@ export function withoutPeople(meeting, others = []) {
     })),
     ...(meeting.summary && { summary: { ...meeting.summary, text: inText(meeting.summary.text) } }),
     ...(meeting.title && { title: inText(meeting.title) }),
+    // The first version and the answers to questions would lead back to the names.
+    original: undefined,
+    answers: undefined,
+    ...(meeting.marks && { marks: meeting.marks.map((mark) => (mark.note ? { ...mark, note: inText(mark.note) } : mark)) }),
     ...(meeting.notes && { notes: inText(meeting.notes) }),
     ...(meeting.tags && { tags: meeting.tags.filter(({ name }) => inText(name) === name && ![...first.keys(), ...others].some((other) => other.toLowerCase().split(/\s+/).includes(name.toLowerCase()))) }),
   };
 }
 
-export const allTexts = ({ segments = [], summary, title, notes }) => [...segments.map(({ text }) => text), summary?.text, title, notes].filter(Boolean);
+export const allTexts = ({ segments = [], summary, title, notes, marks = [] }) => [...segments.map(({ text }) => text), summary?.text, title, notes, ...marks.map(({ note }) => note)].filter(Boolean);
 
 // Cleaning up
 

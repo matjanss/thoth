@@ -587,6 +587,47 @@ if (wants('phone', 'phone-send')) {
   await picture(page, 'phone-send');
 }
 
+// What is new in the dev version
+if (wants('new-transcript', 'new-ask', 'new-bingo', 'new-receipt')) {
+  const { page, ids } = await open({ settings: { bingo: true, price: true, phrases: 'launch\nnewsletter\nthe search\nserver\nphone\nweek\nsynergy\ncustomers\nbudget' } });
+  await page.evaluate(async (id) => {
+    const { load, save, get } = await import('./meetings.js');
+    const at = Date.now() - 6e5;
+    await save({
+      ...(await load(id)), marks: [{ at: 56.5, note: 'Ask about the test server' }], offRecord: [{ start: 61, end: 64 }],
+      answers: [{ question: 'Who makes the search faster, and how long does that take?', text: '- Daan makes it faster. It takes about a week. [00:53]\n- The test server has to be ready on Thursday. Sanne asks Thomas to see to that. [00:58]', by: 'Gemma 4 E2B', date: new Date(at).toLocaleString() }],
+    }, { receipt: { from: at, to: at + 4e5, sites: { [location.host]: { count: 2, files: ['worker.js', 'mp3.js'] } }, content: 0, taken: [{ at: at + 5e5, what: 'Copied the transcript' }] }, changed: get(id).changed });
+  }, ids[0]);
+  await page.click('#history .open >> nth=0');
+  await settle(page, 700);
+  await page.evaluate(() => document.querySelector('.moment').scrollIntoView({ block: 'center' }));
+  await page.locator('#transcript > p').nth(9).hover();
+  await picture(page, 'new-transcript', { part: 'main' });
+  await page.click('#receiptOpen');
+  await settle(page);
+  await page.evaluate((host) => {
+    const text = document.getElementById('receipt');
+    text.textContent = text.textContent.replace(host, 'matjanss.github.io');
+  }, new URL(home).host);
+  await picture(page, 'new-receipt', { part: '#receiptDialog', pad: 24 });
+  await page.keyboard.press('Escape');
+  await page.click('#askTab');
+  await settle(page);
+  await picture(page, 'new-ask', { part: 'main' });
+  await page.click('#bingoTab');
+  await settle(page);
+  await picture(page, 'new-bingo', { part: '#bingoView' });
+}
+if (wants('new-off-record')) {
+  const { page } = await open({ filled: false, settings: { price: true } });
+  await page.click('#record');
+  await settle(page, 9000);
+  await page.keyboard.press('m');
+  await page.click('#off');
+  await settle(page, 4000);
+  await picture(page, 'new-off-record');
+}
+
 // The header of the front page on GitHub
 if (wants('header')) {
   const { page } = await open({ models: false, filled: false, width: 1280, height: 440 });

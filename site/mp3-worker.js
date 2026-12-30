@@ -2,6 +2,14 @@
 // A classic worker, because the library is not a module. LAME itself is the .wasm file next to it.
 const FOLDER = './lib/wasm-media-encoders-0.7.0/';
 const BITRATE = 128;
+// For the receipt of a meeting; see witness.js, which a classic worker can't import.
+try {
+  new PerformanceObserver((list) => {
+    for (const { name, startTime } of list.getEntries()) self.postMessage({ type: 'contact', address: name, at: performance.timeOrigin + startTime });
+  }).observe({ type: 'resource', buffered: true });
+} catch {
+  // This browser doesn't tell.
+}
 importScripts(`${FOLDER}WasmMediaEncoder.min.js`);
 
 const loading = self.WasmMediaEncoder.createEncoder('audio/mpeg', new URL(`${FOLDER}mp3.wasm`, location.href).href);

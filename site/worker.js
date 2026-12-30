@@ -192,7 +192,7 @@ async function transcribe({ tracks, language, mode }) {
     for (const chunk of feature_extractor.split_audio(audio)) {
       const end = start + chunk.length / sampling_rate;
       // One side of a call is often silent for long, and the model can make up words in silence.
-      const skip = chunk.length < hop_length || (isCall && isQuiet(activity, chunk, start, end));
+      const skip = chunk.length < hop_length || isFaint(chunk) || (isCall && isQuiet(activity, chunk, start, end));
       if (!skip) parts.push({ track, chunk, start, end });
       start = end;
     }
@@ -220,10 +220,12 @@ const UNSURE = 0.2; // With a single microphone, a part is only silent if nobody
 let live; // { language, mode, isCall, parts }, where a part without words has `silent` set
 
 async function isSilent(model, { chunk, start, end }) {
-  if (chunk.every((sample) => Math.abs(sample) < FAINT)) return true;
+  if (isFaint(chunk)) return true;
   const activity = model && (await diarize(chunk, (input) => runSpeakerModel(model, input)).catch(() => undefined));
   return isQuiet(activity, chunk, 0, end - start, live.isCall ? undefined : UNSURE);
 }
+
+const isFaint = (chunk) => chunk.every((sample) => Math.abs(sample) < FAINT); // Such as off the record
 
 const callWordsOf = (parts) => parts.flatMap(({ track, words }) => (track === 'call' && words) || []);
 
@@ -261,7 +263,7 @@ async function finishLive({ tracks }) {
     const { track, start, end, silent } = part;
     if (!silent || stopping.interrupted) continue;
     const chunk = tracks[track].slice(Math.round(start * 16000), Math.round(end * 16000));
-    if (!isQuiet(activities[track], chunk, start, end)) Object.assign(part, await recognise({ track, chunk, start }, live));
+    if (!isFaint(chunk) && !isQuiet(activities[track], chunk, start, end)) Object.assign(part, await recognise({ track, chunk, start }, live));
   }
   if (!stopping.interrupted) {
     const callWords = callWordsOf(live.parts);

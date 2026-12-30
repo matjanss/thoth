@@ -1,3 +1,5 @@
+import { momentsOf, momentText, turnsBefore } from './moments.js';
+
 const pad = (n, width = 2) => String(n).padStart(width, '0');
 
 export function timestamp(seconds) {
@@ -126,7 +128,12 @@ export function fileBase(title, at) {
 
 export const safeName = (name, fallback) => name.replace(/[\p{Cc}<>:"/\\|?*]+/gu, '-').slice(0, 80).replace(/^[-. ]+|[-. ]+$/g, '') || fallback;
 
-export function toMarkdown({ title, source, date, segments, names }) {
+export function toMarkdown({ title, source, date, segments, names, marks, offRecord }) {
+  const lines = segments.map((s) => `[${timestamp(s.start)}] ${s.speaker === undefined ? '' : `**${speakerName(s.speaker, names)}:** `}${s.text}\n`);
+  // The last one first, so that the places of the others stay right.
+  for (const moment of momentsOf({ marks, offRecord }).reverse()) {
+    lines.splice(turnsBefore(segments, moment.at), 0, `[${timestamp(moment.at)}] *${momentText(moment)}*\n`);
+  }
   const speakers = listSpeakers(segments, names);
   return [
     `# ${title || 'Meeting'}`,
@@ -137,7 +144,7 @@ export function toMarkdown({ title, source, date, segments, names }) {
     '',
     '# Transcript',
     '',
-    ...segments.map((s) => `[${timestamp(s.start)}] ${s.speaker === undefined ? '' : `**${speakerName(s.speaker, names)}:** `}${s.text}\n`),
+    ...lines,
   ].join('\n');
 }
 

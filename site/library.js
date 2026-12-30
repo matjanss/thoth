@@ -6,6 +6,7 @@ import { $, download, element, icon, megabytes } from './dom.js';
 import { shortTime } from './format.js';
 import * as meetings from './meetings.js';
 import { PLANS } from './privacy.js';
+import { noteTaken } from './receipt.js';
 import { ownPem, codeOf } from './seal.js';
 
 let app; // What this needs of the rest of Thoth; see the call in app.js
@@ -483,6 +484,7 @@ export function exportMeetings(ids) {
         } else {
           download(made.blob, made.name);
           $('exportDialog').close();
+          for (const { id } of before) await noteTaken(id, 'Saved as a file');
           if (whole) await archive.markCopied(before);
         }
       } catch (error) {

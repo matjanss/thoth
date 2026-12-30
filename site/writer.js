@@ -9,6 +9,7 @@ import {
   ones,
   PreTrainedModel,
   Qwen3_5ForCausalLM,
+  Tensor,
   TextStreamer,
 } from './lib/transformers-4.4.0/transformers.min.js';
 import { LONGEST, partsOf, SUMMARIES } from './models.js';
@@ -119,7 +120,27 @@ async function load() {
 
 const stopping = new InterruptableStoppingCriteria();
 
-async function write({ model: key, request, mayDownload }) {
+// A conversation about one meeting. What the model has read of it stays in memory, so that the next question needs only
+// the question itself to be read. { about, ids, past }, where `ids` are all tokens so far.
+let talk;
+async function forget() {
+  const { past } = talk ?? {};
+  talk = undefined;
+  await past?.dispose();
+}
+
+// The tokens between an answer and the next one, in the form that this model expects.
+const PLACE = 'THOTH-ANSWER';
+function nextTurn(tokenizer, question, ids) {
+  const messages = [SYSTEM, { role: 'user', content: '-' }, { role: 'assistant', content: PLACE }, { role: 'user', content: question }];
+  const text = tokenizer.apply_chat_template(messages, { tokenize: false, add_generation_prompt: true, enable_thinking: false });
+  const next = tokenizer.encode(text.slice(text.indexOf(PLACE) + PLACE.length), { add_special_tokens: false }).map(BigInt);
+  if (next[0] === ids.at(-1)) next.shift(); // The answer already ended with that.
+  return [...ids, ...next];
+}
+
+// With `about`, the request is a question about that text, and `follow` is the same question without it.
+async function write({ model: key, request, about, follow, mayDownload }) {
   chosen = SUMMARIES[key];
   stopping.reset();
   if (!loading) {
@@ -131,11 +152,26 @@ async function write({ model: key, request, mayDownload }) {
     loading.catch(() => (loading = undefined));
   }
   const { tokenizer, model } = await loading;
-  const { input_ids } = tokenizer.apply_chat_template([SYSTEM, { role: 'user', content: request }], {
-    add_generation_prompt: true,
-    enable_thinking: false,
-    return_dict: true,
-  });
+  let past_key_values = null;
+  let read = 0; // Tokens that the model remembers
+  let input_ids;
+  if (about && talk?.about === about) {
+    const ids = nextTurn(tokenizer, follow, talk.ids);
+    if (ids.length <= LONGEST) {
+      input_ids = new Tensor('int64', BigInt64Array.from(ids), [1, ids.length]);
+      past_key_values = talk.past;
+      read = talk.ids.length - 1; // Not yet the last one it wrote
+      talk = undefined;
+    }
+  }
+  if (!input_ids) {
+    await forget();
+    ({ input_ids } = tokenizer.apply_chat_template([SYSTEM, { role: 'user', content: request }], {
+      add_generation_prompt: true,
+      enable_thinking: false,
+      return_dict: true,
+    }));
+  }
   const length = input_ids.dims[1];
   if (length > LONGEST) {
     postMessage({ type: 'tooLong' });
@@ -143,9 +179,8 @@ async function write({ model: key, request, mayDownload }) {
   }
 
   // Reads the transcript in passes. Each one also writes a token, which is thrown away.
-  let past_key_values = null;
-  for (let end = PASS; end < length && !stopping.interrupted; end += PASS) {
-    postMessage({ type: 'reading', done: (end - PASS) / length });
+  for (let end = read + PASS; end < length && !stopping.interrupted; end += PASS) {
+    postMessage({ type: 'reading', done: (end - PASS - read) / (length - read) });
     ({ past_key_values } = await model.generate({
       input_ids: input_ids.slice(null, [0, end]),
       attention_mask: ones([1, end]),
@@ -157,6 +192,7 @@ async function write({ model: key, request, mayDownload }) {
     }));
   }
   let tokens = 0;
+  let ids;
   if (!stopping.interrupted) {
     postMessage({ type: 'reading', done: 1 });
     const result = await model.generate({
@@ -176,8 +212,10 @@ async function write({ model: key, request, mayDownload }) {
       }),
     });
     past_key_values = result.past_key_values;
+    ids = result.sequences.tolist()[0];
   }
-  await past_key_values?.dispose();
+  if (about && ids && !stopping.interrupted) talk = { about, ids, past: past_key_values };
+  else await past_key_values?.dispose();
   postMessage({ type: 'done', stopped: stopping.interrupted, cut: tokens >= MAX_ANSWER });
 }
 

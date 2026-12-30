@@ -1,3 +1,4 @@
+import { around } from './moments.js';
 import { mainLanguage, shortTime, speakerName, toMarkdown } from './format.js';
 
 // Who writes the summary. Thoth never contacts an external service: the user copies or uploads the text there.
@@ -84,7 +85,7 @@ export const DETAILS = {
 
 const languageName = (code) => code === 'en' ? 'British English' : new Intl.DisplayNames(['en'], { type: 'language' }).of(code);
 
-function instructions({ style, detail, times, own, brief, documents = [] }, language) {
+function instructions({ style, detail, times, own, brief, documents = [], marked }, language) {
   const { task, sections: standard, format } = STYLES[style];
   const has = (kind) => documents.some((file) => file.kind === kind);
   const form = has('template'); // Then the template says which sections there are.
@@ -103,6 +104,7 @@ function instructions({ style, detail, times, own, brief, documents = [] }, lang
     '',
     ...(has('agenda') ? ['- Follow the order of the agenda. Say which items were not discussed. The agenda is what was planned, not what was said.'] : []),
     ...(has('document') ? ['- Use the documents only to understand names, terms and numbers in the transcript. Don\'t report what is only in a document.'] : []),
+    ...(marked ? ['- During the meeting, the user marked the moments under "Marked moments" as important. Make sure that what was said there is covered, if it fits the format.'] : []),
     '- Use only what is in the transcript. If there is nothing to report, say so.',
     '- Don\'t fill in reasons, agreement or objections that nobody spoke out. Leave them empty.',
     // Times in an email would mean nothing to those who receive it.
@@ -120,14 +122,14 @@ function instructions({ style, detail, times, own, brief, documents = [] }, lang
 
 // Takes out the names the user gave. Speakers with the same name stay one person. The source can be a file name with
 // a person in it, so it goes too. Names that people say aloud stay in the text.
-export function withoutNames({ segments, names, date }) {
+export function withoutNames({ segments, names, date, marks, offRecord }) {
   const first = new Map();
   const same = (speaker) => {
     const name = speakerName(speaker, names);
     if (!first.has(name)) first.set(name, speaker);
     return first.get(name);
   };
-  return { date, segments: segments.map((s) => (s.speaker === undefined ? s : { ...s, speaker: same(s.speaker) })) };
+  return { date, offRecord, marks: marks?.map(({ at }) => ({ at })), segments: segments.map((s) => (s.speaker === undefined ? s : { ...s, speaker: same(s.speaker) })) };
 }
 
 const LONGEST = 60; // Seconds of one speaker that get a single time
@@ -153,14 +155,26 @@ const documentText = ({ kind, name, text }, brief) => {
   return [`# ${FILE_NAMES[kind]}: ${name}`, '', short, '', `# End of ${FILE_NAMES[kind].toLowerCase()}`, ''].join('\n');
 };
 
+// What the user marked, with the words around it, because the button is pressed a moment later.
+const markedText = ({ segments, marks }) => [
+  '# Marked moments',
+  '',
+  ...marks.map(({ at, note }) => `- [${shortTime(at)}] ${[note, `“${around(segments, at)}”`].filter(Boolean).join(': ')}`),
+  '',
+  '# End of marked moments',
+  '',
+].join('\n');
+
 // The text for the language model. The task is repeated at the end, because a long transcript can push the start out
 // of the model's attention.
 export function summaryRequest(transcript, options) {
   const shown = options.hideNames ? withoutNames(transcript) : transcript;
   const language = options.language || mainLanguage(shown.segments);
+  const marked = Boolean(shown.marks?.length);
   return [
-    instructions(options, language),
+    instructions({ ...options, marked }, language),
     ...(options.documents ?? []).map((file) => documentText(file, options.brief)),
+    ...(marked ? [markedText(shown)] : []),
     options.brief ? briefly(shown, options.times && options.style !== 'email') : toMarkdown(shown),
     '# End of transcript',
     '',

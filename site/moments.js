@@ -1,0 +1,27 @@
+// What the user did during a meeting besides talking: marking a moment, and going off the record.
+// `marks` is [{ at, note }] and `offRecord` is [{ start, end }], in seconds from the start of the recording.
+const BEFORE = 20; // People press the button after something was said.
+const AFTER = 4;
+
+export const lengthText = (seconds) => {
+  const whole = Math.max(1, Math.round(seconds));
+  return whole < 60 ? `${whole} s` : `${Math.floor(whole / 60)} min${whole % 60 ? ` ${whole % 60}` : ''}`;
+};
+
+// Both kinds in one list, by time.
+export const momentsOf = ({ marks = [], offRecord = [] }) =>
+  [...marks.map((mark) => ({ at: mark.at, mark })), ...offRecord.map((off) => ({ at: off.start, off }))].sort((a, b) => a.at - b.at);
+
+export const momentText = ({ mark, off }) => (off ? `Off the record, ${lengthText(off.end - off.start)}` : ['Marked', mark.note].filter(Boolean).join(': '));
+
+// The number of turns that come before a moment.
+export const turnsBefore = (segments, at) => {
+  const index = segments.findIndex(({ start }) => start > at);
+  return index < 0 ? segments.length : index;
+};
+
+// What was said around a mark.
+export function around(segments, at) {
+  const words = segments.flatMap((segment) => segment.words?.length ? segment.words : [segment]);
+  return words.filter(({ start, end }) => end > at - BEFORE && start < at + AFTER).map(({ text }) => text).join(' ');
+}

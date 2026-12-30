@@ -11,7 +11,7 @@ import { dropOldHistory, oldHistory } from './store.js';
 const ON_PHONE = 20; // Meetings that a phone keeps, because it has little room
 const LOG = 200; // Lines
 // What a transcript on screen says about its meeting. Everything else is only changed by update().
-const OWN = ['source', 'date', 'duration', 'names', 'elapsed', 'model', 'recording', 'at', 'live'];
+const OWN = ['source', 'date', 'duration', 'names', 'elapsed', 'model', 'recording', 'at', 'live', 'marks', 'offRecord'];
 
 const cache = new Map();
 const channel = 'BroadcastChannel' in globalThis ? new BroadcastChannel(MEETINGS) : undefined;
@@ -68,9 +68,9 @@ const factsOf = ({ segments = [], names }) => ({
 // Saves a transcript, with its text, as a new meeting or in the one with its id.
 export async function save(item, extra) {
   const facts = Object.fromEntries(OWN.filter((key) => item[key] !== undefined).map((key) => [key, item[key]]));
-  const { id, segments = [], summary, previous } = item;
+  const { id, segments = [], summary, previous, original, answers } = item;
   const meeting = { created: Date.now(), ...cache.get(id), id, ...facts, ...factsOf(item), summarised: Boolean(summary), changed: Date.now(), ...extra };
-  await run('readwrite', (table) => table.put({ id, segments, summary, previous }), 'texts');
+  await run('readwrite', (table) => table.put({ id, segments, summary, previous, original, answers }), 'texts');
   await store(meeting);
   changed([id]);
   if (MOBILE && cache.size > ON_PHONE) await remove(all().filter((other) => other.id !== id && !other.keep).slice(ON_PHONE - 1).map((other) => other.id));

@@ -1,5 +1,6 @@
 // Makes the MP3 of a recording: mono, 128 kbit/s. The work happens in mp3-worker.js.
 import { mix } from './calls.js';
+import { noteContact } from './receipt.js';
 
 const PIECE = 60; // Seconds of finished sound to hand over at a time
 
@@ -10,7 +11,8 @@ export function mp3Writer(rate) {
   let ended = false;
   const done = new Promise((resolve, reject) => {
     worker.onmessage = ({ data }) => {
-      if (data.type === 'added') onAdded?.();
+      if (data.type === 'contact') noteContact(data);
+      else if (data.type === 'added') onAdded?.();
       else if (data.type === 'done') resolve(data.blob);
       else reject(new Error(data.text));
     };
