@@ -37,7 +37,7 @@ Thoth turns a meeting into a transcript that says who said what, and into a summ
 
 **Being tried out**
 
-- [New in dev](new-in-dev.md): correcting words, marking moments, off the record, asking questions, and more
+- [New in dev](new-in-dev.md): correcting words, marking moments, off the record, asking questions, photos, minutes in Word, and more
 
 **How it works**
 

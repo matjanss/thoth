@@ -10,8 +10,11 @@ These features are only in [the dev version](https://matjanss.github.io/thoth/de
 - [Off the record](#off-the-record)
 - [The small recorder](#the-small-recorder)
 - [Asking the meeting](#asking-the-meeting)
+- [Photos](#photos)
+- [When nobody talks](#when-nobody-talks)
+- [Minutes in Word or PDF](#minutes-in-word-or-pdf)
 - [The receipt](#the-receipt)
-- [Extras: bingo and the price](#extras-bingo-and-the-price)
+- [Extras](#extras): bingo, the price, haiku, what was really said, fortune cookie
 - [What is stored](#what-is-stored)
 
 ![A transcript with a marked moment and a part off the record](images/new-transcript.webp)
@@ -73,6 +76,22 @@ Answers stay with the meeting until you delete them. **These are small models, s
 
 If your computer can't run a summary model, Thoth copies your question and the transcript, and you paste them into a service of your choice. Then the transcript leaves your computer.
 
+## Photos
+
+Add a photo of the whiteboard with **Add photos** above a transcript or **Photo** while recording, by pasting a screenshot, or by dropping it on a paragraph. It shows at its time in the transcript, with a caption. You can change both. A photo that your phone took during the recording finds its own place.
+
+Thoth makes large photos smaller, and leaves out what the camera stored with them, such as the location. The models can't see photos, so a summary doesn't use them. They go along in the ZIP file, and disappear when you remove the names. Photos can't be added while you are off the record.
+
+## When nobody talks
+
+After 5 minutes of silence Thoth warns you, also in the title of the tab. After 10 minutes it pauses, and hears nothing until you press **Continue recording**. So a forgotten recording doesn't pick up the next conversation. The transcript shows the pause.
+
+The clock runs on during a pause, and the recording holds silence there. Switch this off in **Settings > General > Notice when nobody talks**.
+
+## Minutes in Word or PDF
+
+**Download > Minutes** shows minutes with the title, date, attendees, summary, a signature line and the photos. The transcript can go along as an appendix. **Save as Word** makes a `.docx` file. **Print or save as PDF** opens the print window of your browser, where you can choose PDF. The headings are in Dutch or English.
+
 ## The receipt
 
 <img src="images/new-receipt.webp" width="520" alt="The receipt of a meeting">
@@ -88,21 +107,33 @@ Thoth measures this in the page and in its workers. It is Thoth's own statement,
 
 If the browser can't report requests, there is no receipt.
 
-## Extras: bingo and the price
+## Extras
 
-Both are off until you switch them on in **Settings > Extras**.
+All of these are off until you switch them on in **Settings > Extras**.
 
 ![A bingo card that ticks itself](images/new-bingo.webp)
 
 **Bingo** makes a card for each meeting from a list of phrases that you can change. The squares tick themselves when a phrase is said. Click one to hear it. With [text while you record](recording.md#text-while-you-record) you see it happen.
 
-**The price** shows what the meeting has cost so far, from the number of people and an hourly rate that you fill in, also in coffee or bitterballen.
+**The price** shows what the meeting costs, also in coffee or bitterballen. While you record, it uses the number of people and the hourly rate from the settings. Afterwards it counts the people it heard, and you can change that number under the title. Somebody who said nothing isn't counted.
+
+The price of a bitterbal is the typical one in Den Haag, from [Horecapi](https://www.horecapi.nl/en/prices/bitterballen/den-haag) ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)): the median of the menus they read. GitHub fetches it every week and publishes it with Thoth. Your computer doesn't contact Horecapi.
+
+![Haiku, what was really said, and a fortune cookie](images/new-fun.webp)
+
+The other three are on a tab called **Fun**:
+
+- **Haiku:** the meeting in three lines. Thoth counts the syllables, because the model often can't.
+- **What was really said:** “interesting idea” becomes “gaat niet werken”, in three grades from British to Rotterdam. It is a joke by a language model, not what anyone meant. Thoth only shows words that are really in the transcript, and replaces the names you gave.
+- **Fortune cookie:** one real sentence from the meeting, as wisdom.
+
+The first two need the [summary model](summaries.md#on-this-computer) on your computer.
 
 ## What is stored
 
-Marks, off the record times, the first version of the text, answers and the receipt are stored with the meeting in the same database as [the rest](architecture.md#what-is-stored-where), and go when the meeting goes. The word list and the bingo phrases are in local storage with the other settings.
+Photos, the number of people, haiku and translations, marks, off the record times, the first version of the text, answers and the receipt are stored with the meeting in the same database as [the rest](architecture.md#what-is-stored-where), and go when the meeting goes. The word list and the bingo phrases are in local storage with the other settings.
 
-The ZIP file and the archive folder hold all of it except the receipt. **Remove names** also cleans the notes with the marks, and removes the first version and the answers. The word list is yours and stays, so take names out of it yourself.
+The ZIP file and the archive folder hold all of it except the receipt. **Remove names** also cleans the notes with the marks, and removes the photos, the first version, the answers, the haiku and the translations. The word list is yours and stays, so take names out of it yourself.
 
 ## Tested so far
 
@@ -110,6 +141,8 @@ On a computer without a graphics chip, so slowly, and only in Chromium:
 
 - Recording with the real speech model: the part off the record is silent in the MP3, and isn't in the text.
 - Questions with Gemma 4 E2B, on a short made-up meeting in English and Dutch.
+- Haiku and what was really said with Gemma 4 E2B, on a few made-up Dutch and English sentences.
+- The Word file in LibreOffice.
 - The receipt, next to a list of all requests that the browser made.
 
-Not yet tested: Edge, Firefox, Safari, a real graphics chip, and long meetings.
+Not yet tested: Microsoft Word itself, the print window, silence in a real room, Edge, Firefox, Safari, a real graphics chip, and long meetings.

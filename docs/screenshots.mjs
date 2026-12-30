@@ -618,6 +618,23 @@ if (wants('new-transcript', 'new-ask', 'new-bingo', 'new-receipt')) {
   await settle(page);
   await picture(page, 'new-bingo', { part: '#bingoView' });
 }
+if (wants('new-fun')) {
+  const { page, ids } = await open({ settings: { haiku: true, said: true, fortune: true, directness: 'rotterdam' } });
+  await page.evaluate(async (id) => {
+    const { load, save } = await import('./meetings.js');
+    const by = { by: 'Gemma 4 E2B', date: new Date().toLocaleString() };
+    await save({ ...(await load(id)), fun: {
+      haiku: { ...by, text: 'Four seconds of search\nThe phone waits for an answer\nThe launch waits for spring' },
+      said: { ...by, text: '| Said | Meant | Time |\n| --- | --- | --- |\n| “That is my worry.” | It is broken. | [00:29] |\n| “Fine by me.” | Can we go? | [01:10] |' },
+    } });
+  }, ids[0]);
+  await page.click('#history .open >> nth=0');
+  await page.click('#funTab');
+  await page.click('#cookieGo');
+  await settle(page, 700);
+  await page.evaluate(() => (document.getElementById('funView').scrollTop = 0));
+  await picture(page, 'new-fun', { part: 'main' });
+}
 if (wants('new-off-record')) {
   const { page } = await open({ filled: false, settings: { price: true } });
   await page.click('#record');
