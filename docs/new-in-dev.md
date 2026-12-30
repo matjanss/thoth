@@ -12,6 +12,9 @@ These features are only in [the dev version](https://matjanss.github.io/thoth/de
 - [Asking the meeting](#asking-the-meeting)
 - [Photos](#photos)
 - [When nobody talks](#when-nobody-talks)
+- [Mind map](#mind-map)
+- [More kinds of summary](#more-kinds-of-summary)
+- [Parked points](#parked-points)
 - [Minutes in Word or PDF](#minutes-in-word-or-pdf)
 - [The receipt](#the-receipt)
 - [Extras](#extras): bingo, the price, haiku, what was really said, fortune cookie
@@ -88,6 +91,22 @@ After 5 minutes of silence Thoth warns you, also in the title of the tab. After 
 
 The clock runs on during a pause, and the recording holds silence there. Switch this off in **Settings > General > Notice when nobody talks**.
 
+## Mind map
+
+![A summary as a mind map](images/new-map.webp)
+
+**Mind map** above a summary draws the summary as a map. No model is needed for that. **Download picture** saves it as a PNG file. The summary needs at least two headings or points.
+
+## More kinds of summary
+
+New are **Interview**, **One-to-one**, **Stand-up**, **Retrospective** and **Lecture**. **Make your own kind** starts from the kind you chose and your own instructions, and keeps the result under a name. **Change this kind** edits or deletes it. Your own kinds stay in this browser.
+
+## Parked points
+
+Meeting notes and stand-ups now have a part **Parked**, for what the meeting put off. The next meeting with the same title shows what is still open, until you tick it. Dates and numbers in the title don't count. For a meeting you prepared, you see the list before and during the recording if you start it with **Record this meeting**.
+
+This works for summaries that Thoth wrote itself, not for those from an external service.
+
 ## Minutes in Word or PDF
 
 **Download > Minutes** shows minutes with the title, date, attendees, summary, a signature line and the photos. The transcript can go along as an appendix. **Save as Word** makes a `.docx` file. **Print or save as PDF** opens the print window of your browser, where you can choose PDF. The headings are in Dutch or English.
@@ -131,7 +150,7 @@ The first two need the [summary model](summaries.md#on-this-computer) on your co
 
 ## What is stored
 
-Photos, the number of people, haiku and translations, marks, off the record times, the first version of the text, answers and the receipt are stored with the meeting in the same database as [the rest](architecture.md#what-is-stored-where), and go when the meeting goes. The word list and the bingo phrases are in local storage with the other settings.
+Photos, parked points, the number of people, haiku and translations, marks, off the record times, the first version of the text, answers and the receipt are stored with the meeting in the same database as [the rest](architecture.md#what-is-stored-where), and go when the meeting goes. The word list and the bingo phrases are in local storage with the other settings.
 
 The ZIP file and the archive folder hold all of it except the receipt. **Remove names** also cleans the notes with the marks, and removes the photos, the first version, the answers, the haiku and the translations. The word list is yours and stays, so take names out of it yourself.
 
@@ -143,6 +162,7 @@ On a computer without a graphics chip, so slowly, and only in Chromium:
 - Questions with Gemma 4 E2B, on a short made-up meeting in English and Dutch.
 - Haiku and what was really said with Gemma 4 E2B, on a few made-up Dutch and English sentences.
 - The Word file in LibreOffice.
+- The new kinds of summary with Gemma 4 E2B, on two short made-up meetings.
 - The receipt, next to a list of all requests that the browser made.
 
 Not yet tested: Microsoft Word itself, the print window, silence in a real room, Edge, Firefox, Safari, a real graphics chip, and long meetings.

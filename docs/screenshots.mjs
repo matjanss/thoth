@@ -618,6 +618,14 @@ if (wants('new-transcript', 'new-ask', 'new-bingo', 'new-receipt')) {
   await settle(page);
   await picture(page, 'new-bingo', { part: '#bingoView' });
 }
+if (wants('new-map')) {
+  const { page } = await open({ height: 1300 });
+  await page.click('#history .open >> nth=0');
+  await page.click('#summaryTab');
+  await page.click('#mapToggle');
+  await settle(page);
+  await picture(page, 'new-map', { part: '#summaryMap', pad: 12 });
+}
 if (wants('new-fun')) {
   const { page, ids } = await open({ settings: { haiku: true, said: true, fortune: true, directness: 'rotterdam' } });
   await page.evaluate(async (id) => {
