@@ -1,0 +1,248 @@
+// A folder on the disk that holds everything instead of the browser's own storage. Only Edge and Chrome let a page keep
+// one. In the folder that the user picks, Thoth makes a folder of its own (HOME in edition.js), with in it:
+// - meetings/ and texts/: a .json for every meeting, as in the database; see meetings.js
+// - recordings/ and documents/: a .json for each, and the file itself next to it
+// - models/: the files from Hugging Face, by name and version
+// - settings.json: a copy of the settings; see home-settings.js
+import { HOME } from './edition.js';
+import { writeFile } from './folder.js';
+
+export const SHELVES = ['recordings', 'documents', 'texts', 'meetings']; // In the order in which they are copied: a meeting comes after what it refers to.
+const AT_ONCE = 32; // Files that are read at the same time
+// Chrome asks Google whether a file that a page writes is safe, with its name, size and SHA-256, unless the name ends in one
+// of these (measured in Chromium 159; .json also). So every other file gets .txt behind its own ending.
+const QUIET = /\.(mp3|pdf|txt|md|csv|jpe?g|png|webp|gif)$/i;
+const KNOWN = /\.(docx?|xlsx?|pptx?|od[tsp]|heic)$/i;
+
+const isMissing = (error) => ['NotFoundError', 'TypeMismatchError'].includes(error?.name);
+const orNothing = (promise) => promise.catch((error) => {
+  if (isMissing(error)) return undefined;
+  throw error;
+});
+
+// An id as the name of a file. One that came with a file from elsewhere can hold anything.
+const safe = (id) => String(id).replace(/[^\w-]/g, (sign) => `%${sign.codePointAt(0).toString(16)}`);
+const baseOf = (shelf, { id, meeting }) => (shelf === 'documents' ? `${safe(meeting)}.${safe(id)}` : safe(id));
+const endingOf = (shelf, name = '') => (shelf === 'recordings' ? '.mp3' : QUIET.exec(name)?.[0].toLowerCase() ?? `${KNOWN.exec(name)?.[0].toLowerCase() ?? ''}.txt`);
+
+const REPO = /^https:\/\/huggingface\.co\/([\w.-]+\/[\w.-]+)\/resolve\/([\w.-]+)\/([\w./-]+)(?:\?([\w.=-]+))?$/;
+// The path of a model's file below models/. A name can't hold a question mark, so that becomes an @. See also QUIET.
+export function modelPath(url) {
+  const [, repo, revision, file, query] = REPO.exec(url) ?? [];
+  const name = `${file}${query ? `@${query}` : ''}`;
+  const path = repo && [...repo.split('/'), revision, ...(name.endsWith('.json') ? name : `${name}.txt`).split('/')];
+  return path && path.every((part) => part && !/^\.+$/.test(part)) ? path : undefined;
+}
+export function modelUrl([owner, name, revision, ...file]) {
+  return `https://huggingface.co/${owner}/${name}/resolve/${revision}/${file.join('/').replace(/\.txt$/, '').replace('@', '?')}`;
+}
+
+// What is in a folder with that layout. `root` is a folder of the browser, or one from folderOf().
+export function openShelves(root) {
+  const read = new WeakMap(); // Which file the content of an item came from
+  const turns = new Map(); // The last job for each file, because two at once could end in the wrong order
+  const damaged = []; // Names of files that can't be read
+
+  const inTurn = (name, job) => {
+    const next = (turns.get(name) ?? Promise.resolve()).catch(() => {}).then(job);
+    turns.set(name, next);
+    next.catch(() => {}).then(() => turns.get(name) === next && turns.delete(name));
+    return next;
+  };
+  const folder = (name, create = false) => root.getDirectoryHandle(name, { create });
+  // Tells a file that isn't there from a whole folder that is gone, such as on a disk that was taken out.
+  const find = async (name) => {
+    const found = await orNothing(folder(name));
+    if (!found) for await (const _ of root.keys()) break; // Fails if everything is gone.
+    return found;
+  };
+
+  async function readItem(shelf, at, name) {
+    const file = await orNothing(at.getFileHandle(name));
+    if (!file) return undefined;
+    let item;
+    try {
+      item = JSON.parse(await (await file.getFile()).text());
+    } catch (error) {
+      if (!(error instanceof SyntaxError)) throw error;
+    }
+    if (typeof item?.id !== 'string' || `${baseOf(shelf, item)}.json` !== name) {
+      damaged.push(`${shelf}/${name}`); // Also a second copy that a synchronising program made
+      return undefined;
+    }
+    for (const [key, value] of Object.entries(item)) {
+      if (!value?.$file) continue;
+      const content = await orNothing(at.getFileHandle(value.$file).then((handle) => handle.getFile()));
+      if (!content) {
+        damaged.push(`${shelf}/${value.$file}`);
+        return undefined;
+      }
+      item[key] = content.slice(0, content.size, value.type);
+      read.set(item[key], value.$file);
+    }
+    return item;
+  }
+
+  // The names of the .json files, without reading them
+  async function list(shelf) {
+    const at = await find(shelf);
+    const names = [];
+    if (at) for await (const name of at.keys()) if (name.endsWith('.json')) names.push(name);
+    return names;
+  }
+
+  async function* files(at, path = []) {
+    for await (const [name, handle] of at.entries()) {
+      if (handle.kind === 'directory') yield* files(handle, [...path, name]);
+      else if (!name.endsWith('.crswap')) yield { path: [...path, name], handle }; // Which the browser makes while it writes
+    }
+  }
+
+  const modelFolder = async (path, create) => {
+    let at = await folder('models', create);
+    for (const name of path.slice(0, -1)) at = await at.getDirectoryHandle(name, { create });
+    return at;
+  };
+
+  return {
+    damaged,
+    list,
+    // Reads one of the files that list() names.
+    read: async (shelf, name) => readItem(shelf, await folder(shelf), name),
+    async get(shelf, id) {
+      const at = await find(shelf);
+      return at && inTurn(`${shelf}/${safe(id)}`, () => readItem(shelf, at, `${safe(id)}.json`));
+    },
+    // With `meeting`, only the documents of that one
+    async all(shelf, meeting) {
+      const at = await find(shelf);
+      const names = (await list(shelf)).filter((name) => meeting === undefined || name.startsWith(`${safe(meeting)}.`));
+      const items = [];
+      for (let i = 0; i < names.length; i += AT_ONCE) {
+        items.push(...(await Promise.all(names.slice(i, i + AT_ONCE).map((name) => inTurn(`${shelf}/${name.slice(0, -5)}`, () => readItem(shelf, at, name))))));
+      }
+      return items.filter(Boolean);
+    },
+    // Resolves once everything is on the disk.
+    put(shelf, item) {
+      const base = baseOf(shelf, item);
+      return inTurn(`${shelf}/${base}`, async () => {
+        const at = await folder(shelf, true);
+        const facts = { ...item };
+        for (const [key, value] of Object.entries(item)) {
+          if (value instanceof Blob) {
+            const name = `${base}${key === 'blob' ? '' : `-${key}`}${endingOf(shelf, item.name)}`;
+            if (read.get(value) !== name) await writeFile(at, name, value); // Otherwise it is there already.
+            facts[key] = { $file: name, type: value.type };
+          } else if (ArrayBuffer.isView(value)) facts[key] = [...value];
+        }
+        await writeFile(at, `${base}.json`, JSON.stringify(facts));
+      });
+    },
+    async remove(shelf, ids) {
+      const at = await find(shelf);
+      if (!at) return;
+      const names = [];
+      for await (const name of at.keys()) names.push(name);
+      for (const id of ids) {
+        // Of a document, the name starts with its meeting.
+        const own = names.filter((name) => (shelf === 'documents' ? name.slice(name.indexOf('.') + 1) : name).match(/^[^.]+/)?.[0].replace(/-original$/, '') === safe(id));
+        // First what makes it an item
+        for (const name of own.sort((a, b) => b.endsWith('.json') - a.endsWith('.json'))) await inTurn(`${shelf}/${name.replace(/\.[^.]*$/, '')}`, () => orNothing(at.removeEntry(name)));
+      }
+    },
+    // The number of bytes on every shelf: { recordings, documents, texts, meetings }
+    async sizes() {
+      const result = {};
+      for (const shelf of SHELVES) {
+        result[shelf] = 0;
+        const at = await find(shelf);
+        if (at) for await (const { handle } of files(at)) result[shelf] += (await orNothing(handle.getFile()))?.size ?? 0;
+      }
+      return result;
+    },
+
+    async readSettings() {
+      const file = await orNothing(root.getFileHandle('settings.json'));
+      try {
+        return file && JSON.parse(await (await file.getFile()).text());
+      } catch (error) {
+        if (error instanceof SyntaxError) return undefined;
+        throw error;
+      }
+    },
+    writeSettings: (settings) => inTurn('settings', () => writeFile(root, 'settings.json', JSON.stringify(settings, null, 1))),
+
+    writeNote: (text) => writeFile(root, 'Read me.txt', text),
+
+    // The same functions as the browser's cache has, as far as Thoth uses them
+    models: {
+      async match(url) {
+        const path = modelPath(url);
+        const at = path && (await orNothing(modelFolder(path)));
+        const file = at && (await orNothing(at.getFileHandle(path.at(-1)).then((handle) => handle.getFile())));
+        return file?.size && new Response(file, { headers: { 'content-length': String(file.size) } });
+      },
+      async put(url, response) {
+        const path = modelPath(url);
+        if (!path) throw new TypeError(url);
+        const at = await modelFolder(path, true);
+        const stream = await (await at.getFileHandle(path.at(-1), { create: true })).createWritable();
+        try {
+          // Never in memory as a whole: a file can be 2 GB.
+          await response.body.pipeTo(stream);
+        } catch (error) {
+          await at.removeEntry(path.at(-1)).catch(() => {});
+          throw error;
+        }
+      },
+      // [{ url, bytes }]
+      async list() {
+        const at = await find('models');
+        const found = [];
+        if (at) for await (const { path, handle } of files(at)) if (path.length > 3) found.push({ url: modelUrl(path), bytes: (await handle.getFile()).size });
+        return found.filter(({ bytes }) => bytes); // An empty one is a download that was cut off.
+      },
+      async delete(url) {
+        const path = modelPath(url);
+        const at = path && (await orNothing(modelFolder(path)));
+        if (at) await orNothing(at.removeEntry(path.at(-1)));
+      },
+    },
+  };
+}
+
+// Files that the user chose together with their folder, as a folder that can only be read. For browsers that give no other.
+export function folderOf(list) {
+  const missing = (name) => Promise.reject(new DOMException(name, 'NotFoundError'));
+  const make = () => {
+    const children = new Map();
+    return {
+      kind: 'directory',
+      children,
+      getDirectoryHandle: (name) => (children.get(name)?.kind === 'directory' ? Promise.resolve(children.get(name)) : missing(name)),
+      getFileHandle: (name) => (children.get(name)?.kind === 'file' ? Promise.resolve(children.get(name)) : missing(name)),
+      async* keys() { yield* children.keys(); },
+      async* entries() { yield* children.entries(); },
+    };
+  };
+  const top = make();
+  for (const file of list) {
+    const path = file.webkitRelativePath.split('/');
+    let at = top;
+    for (const name of path.slice(0, -1)) {
+      if (!at.children.has(name)) at.children.set(name, make());
+      at = at.children.get(name);
+    }
+    at.children.set(path.at(-1), { kind: 'file', getFile: async () => file });
+  }
+  return top;
+}
+
+// Opens Thoth's own folder in the one the user picked. That can also be Thoth's own folder itself.
+export const enter = async (picked, create = false) => openShelves(picked.name === HOME ? picked : await picked.getDirectoryHandle(HOME, { create }));
+
+// The shelves that are in use instead of the browser's own storage, if any
+let own;
+export const home = () => own;
+export const useHome = (shelves) => (own = shelves);

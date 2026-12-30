@@ -13,7 +13,7 @@ const TYPES = { 'audio/*,video/*': { 'audio/*': [], 'video/*': [] }, 'image/*': 
 const handles = new WeakMap(); // Of each file that the user gave: a promise of its handle, or of nothing if the browser gives none
 const picked = new WeakMap(); // Of an input: what was chosen for it with the browser's other window
 let waiting = []; // { file, handle, kind, isHere }
-let folderNow = () => undefined;
+let foldersNow = () => [];
 
 // Call this while the drop is being handled, because the browser forgets the handles right after.
 export function filesOfDrop({ files, items }) {
@@ -48,11 +48,10 @@ export async function chooseFor(input) {
   }
 }
 
-// Whether a file is in the archive folder. If the browser can't tell, it counts as in there.
+// Whether a file is in the archive folder, or in the folder for everything. If the browser can't tell, it counts as in there.
 async function isArchived(handle) {
-  const folder = folderNow();
-  if (!folder) return false;
-  return folder.resolve(handle).then((path) => path !== null, () => true);
+  const inside = await Promise.all(foldersNow().map((folder) => folder.resolve(handle).then((path) => path !== null, () => true)));
+  return inside.includes(true);
 }
 
 // Call this when all of a file is in Thoth. `isHere` tells whether that is so, and is asked again just before deleting.
@@ -97,8 +96,8 @@ async function deleteOne({ file, handle, isHere }) {
   }
 }
 
-export function setUpOriginals({ folder }) {
-  folderNow = folder;
+export function setUpOriginals({ folders }) {
+  foldersNow = folders;
   $('originalKeep').addEventListener('click', () => {
     waiting = [];
     $('originalNote').hidden = true;

@@ -6,7 +6,8 @@ import { MEETINGS } from './edition.js';
 import { HANDHELD, TABLET } from './device.js';
 import { countWords, listSpeakers, mainLanguage, readDate } from './format.js';
 import { plain } from './labels.js';
-import { deleteRecordings, loadChoice, ownCopy, run, saveChoice, tidyRecordings } from './recordings.js';
+import { deleteRecordings, documentsIn, get as fetch, getAll, loadChoice, ownCopy, put, remove as drop, run, saveChoice, tidyRecordings } from './recordings.js';
+import { home } from './home.js';
 import { dropOldHistory, oldHistory } from './store.js';
 
 const ON_PHONE = 20; // Meetings that a phone keeps, because it has little room. What was never sent stays as well.
@@ -40,7 +41,7 @@ export const problem = () => failed;
 export async function openMeetings(listener) {
   onChange = listener;
   try {
-    for (const meeting of await run('readonly', (store) => store.getAll(), 'meetings')) cache.set(meeting.id, meeting);
+    for (const meeting of await getAll('meetings')) cache.set(meeting.id, meeting);
     const old = oldHistory().filter((item) => item?.id && Array.isArray(item.segments));
     for (const [i, item] of old.entries()) if (!cache.has(item.id)) await save(item, { created: Date.now() - i, when: readDate(item.date) });
     dropOldHistory();
@@ -50,7 +51,7 @@ export async function openMeetings(listener) {
   }
   channel?.addEventListener('message', async ({ data }) => {
     for (const id of data) {
-      const meeting = await run('readonly', (store) => store.get(id), 'meetings');
+      const meeting = await fetch('meetings', id);
       if (meeting) cache.set(id, meeting);
       else cache.delete(id);
     }
@@ -59,9 +60,16 @@ export async function openMeetings(listener) {
   tidyRecordings(all().map((meeting) => meeting.recording)).catch(() => {});
 }
 
+// After meetings were put in the database in another way.
+export async function readAgain() {
+  const found = await getAll('meetings');
+  for (const meeting of found) cache.set(meeting.id, meeting);
+  changed(found.map(({ id }) => id));
+}
+
 async function store(meeting) {
   cache.set(meeting.id, meeting);
-  await run('readwrite', (table) => table.put(meeting), 'meetings');
+  await put('meetings', meeting);
 }
 
 const factsOf = ({ segments = [], names }) => ({
@@ -75,7 +83,7 @@ export async function save(item, extra) {
   const facts = Object.fromEntries(OWN.filter((key) => item[key] !== undefined).map((key) => [key, item[key]]));
   const { id, segments = [], summary, previous, original, answers, fun } = item;
   const meeting = { created: Date.now(), ...cache.get(id), id, ...facts, ...factsOf(item), summarised: Boolean(summary), changed: Date.now(), ...extra };
-  await run('readwrite', (table) => table.put({ id, segments, summary, previous, original, answers, fun }), 'texts');
+  await put('texts', { id, segments, summary, previous, original, answers, fun });
   await store(meeting);
   changed([id]);
   if (HANDHELD && !TABLET && cache.size > ON_PHONE) await remove(all().filter((other) => other.id !== id && !other.keep).slice(ON_PHONE - 1).filter(hasCopy).map((other) => other.id));
@@ -89,7 +97,12 @@ export async function update(id, changes) {
   changed([id]);
 }
 
-const textOf = (id) => run('readonly', (table) => table.get(id), 'texts');
+async function textOf(id) {
+  const text = await fetch('texts', id);
+  // Without this, an empty transcript would show, and replace the real one at the next change.
+  if (!text && cache.get(id)?.words) throw new Error(t('the text of this meeting can’t be found'));
+  return text;
+}
 
 // A meeting with its text.
 export async function load(id) {
@@ -102,9 +115,8 @@ export async function remove(ids) {
   const gone = ids.map((id) => cache.get(id)).filter(Boolean);
   if (!gone.length) return;
   for (const { id } of gone) cache.delete(id);
-  const each = (table) => ids.forEach((id) => table.delete(id));
-  await run('readwrite', each, 'meetings');
-  await run('readwrite', each, 'texts');
+  await drop('meetings', ids);
+  await drop('texts', ids);
   for (const id of ids) for (const { id: file } of await documentsOf(id)) await removeDocument(file);
   await dropRecordings(gone.map(({ recording }) => recording));
   changed(ids);
@@ -128,11 +140,12 @@ export async function removeSound(id) {
 
 // Documents
 
-export const documentsOf = (meeting) => run('readonly', (table) => table.index('meeting').getAll(meeting), 'documents');
+export const documentsOf = documentsIn;
 // `original` is a photo as the camera made it, until it is in the phone's own photos.
 export async function copyDocument(file) {
-  const copy = { ...file, blob: await ownCopy(file.blob), ...(file.original && { original: await ownCopy(file.original) }) };
-  await run('readwrite', (table) => table.put(copy), 'documents');
+  // A folder for everything gets a file of its own anyway.
+  const copy = home() ? file : { ...file, blob: await ownCopy(file.blob), ...(file.original && { original: await ownCopy(file.original) }) };
+  await put('documents', copy);
 }
 export const dropOriginal = (id) => run('readwrite', (table) => {
   const found = table.get(id);
@@ -156,7 +169,7 @@ export const holds = async (id, files) => {
   return files.every(({ name, blob }) => here.some((file) => file.name === name && file.blob.size === blob.size));
 };
 export const hasFiles = ({ documents, photos } = {}) => Boolean(documents?.length || photos?.length);
-export const removeDocument = (id) => run('readwrite', (table) => table.delete(id), 'documents');
+export const removeDocument = (id) => drop('documents', [id]);
 export const countDocuments = async (meeting) => {
   const files = await documentsOf(meeting);
   const isPhoto = ({ kind }) => kind === 'photo';
@@ -183,7 +196,7 @@ export async function search(query, isStale = () => false) {
       continue;
     }
     if (!meeting.words) continue;
-    const { segments, summary } = await textOf(meeting.id);
+    const { segments, summary } = await textOf(meeting.id).catch(() => ({ segments: [] }));
     if (isStale()) return undefined;
     const text = segments.map((segment) => plain(segment.text));
     const more = plain(summary?.text ?? '');

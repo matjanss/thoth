@@ -103,6 +103,11 @@
       <button id="folderRetry" type="button"></button>
     </div>
 
+    <div id="homeNote" class="notice" hidden>
+      <p id="homeNoteText" role="status"></p>
+      <button id="homeRetry" type="button">Open the folder</button>
+    </div>
+
     <section id="historyPanel" aria-labelledby="historyTitle">
       <div class="row">
         <h2 id="historyTitle" class="grow">Recent</h2>
@@ -574,6 +579,7 @@
           <button type="button" data-pane="words" data-computer>Word list</button>
           <button type="button" data-pane="categories" data-computer>Categories</button>
           <button type="button" data-pane="saving" data-computer>Saving</button>
+          <button type="button" data-pane="storage">Storage</button>
           <button type="button" data-pane="privacy" data-computer>Privacy</button>
           <button type="button" data-pane="extras" data-computer>Extras</button>
           <button type="button" data-pane="language">Language</button>
@@ -650,10 +656,7 @@
           <label class="field" data-computer>Summary model <select id="summariser"></select></label>
           <p id="summariserHint" data-computer class="muted"></p>
           <p id="summaryModel" data-computer class="muted"></p>
-          <h3>Stored in this browser</h3>
-          <ul id="storedModels"></ul>
           <dl>
-            <dt>Total, with the page itself</dt><dd id="stored"></dd>
             <dt>Graphics chip</dt><dd id="gpu">Shown once the models are loaded</dd>
           </dl>
         </section>
@@ -683,7 +686,7 @@
             <textarea id="words" translate="no" rows="9" maxlength="20000" spellcheck="false" placeholder="SharePoint&#10;Fenix, Feniks = Phoenix"></textarea>
           </label>
           <p class="muted">With only the right word, Thoth corrects capitals, accents and spaces, so “share point” becomes “SharePoint”. Before an equals sign, you can put what Thoth writes by mistake, separated by commas.</p>
-          <p class="muted">Every new transcript is corrected with this list as soon as it is complete. For an older one, press the button under its speakers. The list stays in this browser.</p>
+          <p class="muted">Every new transcript is corrected with this list as soon as it is complete. For an older one, press the button under its speakers. The list stays on this computer.</p>
         </section>
 
         <section id="categoriesPane" hidden>
@@ -716,11 +719,31 @@
               <button id="folderRead" type="button">Rebuild from this folder</button>
             </div>
           </div>
-          <h3>In this browser</h3>
-          <div class="setting">
+        </section>
+
+        <section id="storagePane" hidden>
+          <p id="storageNote" class="alert" role="alert" hidden></p>
+          <h3 data-computer>Where Thoth keeps your data</h3>
+          <div class="setting" data-computer>
+            <p id="homeState"></p>
+            <div class="row">
+              <button id="homeUse" type="button">Keep everything in a folder…</button>
+              <button id="homeLeave" type="button">Keep everything in this browser again…</button>
+            </div>
+            <p id="homeHow" class="muted">You choose the folder, and Thoth makes its own folder in it. The meetings, their audio and documents, the models and the settings then move out of the browser, and stay when its data is cleared. The browser can ask your permission again when you open Thoth.</p>
+          </div>
+          <div id="browserSetting" class="setting" data-computer>
             <p id="storageState" class="muted"></p>
             <div class="row"><button id="askKeep" type="button">Ask the browser to keep them</button></div>
           </div>
+          <div id="restoreSetting" class="setting" data-computer>
+            <h3>Bring back a whole folder</h3>
+            <p class="muted">Choose the folder with the files you saved, and Thoth looks for every meeting in it. For example after the browser’s data was cleared, or on a new computer. Your browser may call this uploading, but nothing leaves this computer.</p>
+            <div class="row"><button id="restoreOpen" type="button">Choose a folder…</button><input id="restoreFolder" type="file" webkitdirectory multiple hidden></div>
+          </div>
+          <h3>What takes up space</h3>
+          <ul id="storageList"></ul>
+          <div class="row" data-computer><button id="wipe" type="button">Remove everything from this browser…</button></div>
         </section>
 
         <section id="privacyPane" hidden>
@@ -802,7 +825,7 @@
             <a href="https://huggingface.co/nvidia/Nemotron-3-Diarization">Nemotron 3 Diarization</a> tells up to eight
             speakers apart by their voices and numbers them in order of appearance. It doesn't know who they are, keeps no
             voice profiles, and can mix people up, mostly when they talk at once or sit far from the microphone.
-            The names you give them are kept with the transcript in this browser and are part of the files you download.
+            The names you give them are kept with the transcript on this computer and are part of the files you download.
           </p>
           <p>
             On a computer with enough memory, <a href="https://huggingface.co/google/gemma-4-E2B-it">Gemma 4 E2B</a>,
@@ -829,7 +852,7 @@
             with English, that is 7 against 15.
           </p>
           <p>
-On a computer, all meetings stay in this browser until you remove them, or until the clean-up you chose does. A phone
+On a computer, all meetings stay in this browser, or in the folder you chose, until you remove them, or until the clean-up you chose does. A phone
             is a pocket recorder: it keeps the last 20, and older ones that you haven't sent to a computer yet. The audio is an MP3 file of about 1 MB per minute. Deleting a meeting also deletes its audio and documents.
           </p>
           <p>Built with <a href="https://github.com/huggingface/transformers.js">Transformers.js</a>. It, Cohere Transcribe, Gemma 4 and Qwen 3.5 are Apache 2.0, Nemotron 3 Diarization is OpenMDW 1.1. The sample comes from the <a href="https://groups.inf.ed.ac.uk/ami/corpus/">AMI Meeting Corpus</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, shortened and made evenly loud.
@@ -881,6 +904,16 @@ On a computer, all meetings stay in this browser until you remove them, or until
       </div>
     </form>
   </dialog>
+  <dialog id="homeDialog" aria-labelledby="homeTitle" aria-describedby="homeText">
+    <div class="stack">
+      <h2 id="homeTitle"></h2>
+      <p id="homeText" role="status"></p>
+      <progress id="homeProgress" aria-label="Moving"></progress>
+      <p id="homeHint" class="muted"></p>
+      <div id="homeButtons" class="row"></div>
+    </div>
+  </dialog>
+
   <dialog id="exportDialog" aria-labelledby="exportTitle">
     <form method="dialog">
       <h2 id="exportTitle"></h2>
@@ -989,7 +1022,7 @@ On a computer, all meetings stay in this browser until you remove them, or until
       <ul id="mergeList" class="checks"></ul>
       <ul id="mergeNotes" class="notice"></ul>
       <label class="check"><input id="mergeKeep" type="checkbox"> Keep the separate meetings too</label>
-      <p class="muted">Otherwise they are removed from this browser once they are merged, which can’t be undone. Files that you saved outside Thoth stay where they are.</p>
+      <p class="muted">Otherwise they are removed from Thoth once they are merged, which can’t be undone. Files that you saved outside Thoth stay where they are.</p>
       <div class="row">
         <button value="yes" class="primary">Merge</button>
         <button value="">Cancel</button>

@@ -72,7 +72,7 @@ async function getPart({ url, address, start, end }) {
 async function download() {
   const cache = await openModels();
   const all = partsOf(chosen);
-  const have = new Set((await cache.keys()).map(({ url }) => url));
+  const have = new Set((await cache.list()).map(({ url }) => url));
   const missing = all.filter(({ url }) => !have.has(url));
   const size = (parts) => parts.reduce((sum, { start, end }) => sum + end - start, 0);
   const total = size(all);

@@ -1,8 +1,8 @@
-// Settings and the downloaded models. All of it stays in this browser.
+// Settings and the downloaded models. These stay in this browser, unless the user chose a folder for everything.
 import { HISTORY, isOwnCache, MODEL_CACHE, SETTINGS, WRITING } from './edition.js';
 import { MODELS, storedModels } from './models.js';
-import { recordingBytes } from './recordings.js';
-
+import { openModels } from './model-files.js';
+import { forgetEverything } from './recordings.js';
 
 function read(key, fallback, storage = () => localStorage) {
   try {
@@ -12,6 +12,8 @@ function read(key, fallback, storage = () => localStorage) {
   }
 }
 
+let onSettings = () => {};
+export const watchSettings = (listener) => (onSettings = listener);
 export const loadSettings = () => read(SETTINGS, {});
 export function saveSettings(settings) {
   try {
@@ -19,6 +21,7 @@ export function saveSettings(settings) {
   } catch {
     // Storage is blocked: settings last until the page closes.
   }
+  onSettings();
 }
 
 // Remembers per tab that a summary is being written. Browsers reload a page that runs out of memory, without a warning,
@@ -45,28 +48,18 @@ export function dropOldHistory() {
 }
 
 // Per model: how much of it is stored, and whether it can be used.
-export async function modelsInStorage() {
-  if (!(await globalThis.caches?.has(MODEL_CACHE))) return storedModels([]);
-  const cache = await caches.open(MODEL_CACHE);
-  const files = (await cache.keys()).map(async (request) => {
-    const response = await cache.match(request, { ignoreVary: true });
-    return { url: request.url, bytes: Number(response?.headers.get('content-length')) || 0 };
-  });
-  return storedModels(await Promise.all(files));
-}
+export const modelsInStorage = async () => storedModels(await (await openModels()).list());
 
 export async function removeModel(key) {
-  const cache = await caches.open(MODEL_CACHE);
-  for (const request of await cache.keys()) {
-    if (request.url.includes(`/${MODELS[key].repo}/`)) await cache.delete(request, { ignoreVary: true });
-  }
+  const models = await openModels();
+  for (const { url } of await models.list()) if (url.includes(`/${MODELS[key].repo}/`)) await models.delete(url);
 }
 
-// Counted here, because Safari's own estimate stays the same for a while after something is removed.
-export async function storageUsed() {
-  let total = 2 * (localStorage.getItem(SETTINGS)?.length ?? 0);
-  total += await recordingBytes().catch(() => 0);
-  for (const name of ((await globalThis.caches?.keys()) ?? []).filter(isOwnCache)) {
+// The page itself, for use without a connection. Counted here, because Safari's own estimate stays the same for a while
+// after something is removed.
+export async function appBytes() {
+  let total = 0;
+  for (const name of ((await globalThis.caches?.keys()) ?? []).filter((name) => isOwnCache(name) && name !== MODEL_CACHE)) {
     const cache = await caches.open(name);
     for (const request of await cache.keys()) {
       const response = await cache.match(request, { ignoreVary: true });
@@ -75,4 +68,12 @@ export async function storageUsed() {
     }
   }
   return total;
+}
+
+// Everything but the page itself. Load the page again afterwards.
+export async function wipe() {
+  await forgetEverything();
+  await globalThis.caches?.delete(MODEL_CACHE);
+  dropOldHistory();
+  localStorage.removeItem(SETTINGS);
 }

@@ -1,0 +1,117 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { folderOf, modelPath, modelUrl, openShelves } from '../site/home.js';
+
+// A folder in memory, as far as Thoth uses one.
+const missing = (name) => { throw new DOMException(name, 'NotFoundError'); };
+function makeFolder() {
+  const children = new Map();
+  const at = (kind, make) => async (name, { create = false } = {}) => {
+    if (!children.has(name) && create) children.set(name, make());
+    return children.get(name)?.kind === kind ? children.get(name) : missing(name);
+  };
+  return {
+    kind: 'directory',
+    children,
+    getDirectoryHandle: at('directory', makeFolder),
+    getFileHandle: at('file', makeFile),
+    async removeEntry(name) { if (!children.delete(name)) missing(name); },
+    async* keys() { yield* [...children.keys()]; },
+    async* entries() { yield* [...children.entries()]; },
+  };
+}
+function makeFile() {
+  let content = new Blob();
+  return {
+    kind: 'file',
+    getFile: async () => content,
+    set: (value) => (content = new Blob([value])),
+    async createWritable() {
+      const parts = [];
+      return { write: async (part) => parts.push(part), close: async () => (content = new Blob(parts)) };
+    },
+  };
+}
+const names = (folder) => [...folder.children].flatMap(([name, item]) => (item.children ? names(item).map((inside) => `${name}/${inside}`) : [name])).sort();
+
+test('an item comes back as it was stored', async () => {
+  const root = makeFolder();
+  const shelves = openShelves(root);
+  await shelves.put('recordings', { id: 'r1', blob: new Blob(['sound'], { type: 'audio/mpeg' }), peaks: Float32Array.of(0, 0.5, 1), seconds: 3 });
+  const item = await shelves.get('recordings', 'r1');
+  assert.equal(await item.blob.text(), 'sound');
+  assert.equal(item.blob.type, 'audio/mpeg');
+  assert.deepEqual(item.peaks, [0, 0.5, 1]);
+  assert.deepEqual(names(root), ['recordings/r1.json', 'recordings/r1.mp3']);
+  assert.equal(await shelves.get('recordings', 'r2'), undefined);
+});
+
+test('documents are found by their meeting and removed by their own id', async () => {
+  const root = makeFolder();
+  const shelves = openShelves(root);
+  for (const [id, meeting, name] of [['a', 'm1', 'plan.docx'], ['b', 'm1', 'photo.JPG'], ['c', 'm2', 'run.exe']]) {
+    await shelves.put('documents', { id, meeting, name, blob: new Blob([id]), ...(id === 'b' && { original: new Blob(['large']) }) });
+  }
+  assert.deepEqual(names(root), ['m1.a.docx.txt', 'm1.a.json', 'm1.b-original.jpg', 'm1.b.jpg', 'm1.b.json', 'm2.c.json', 'm2.c.txt'].map((name) => `documents/${name}`));
+  assert.deepEqual((await shelves.all('documents', 'm1')).map(({ id }) => id), ['a', 'b']);
+  await shelves.remove('documents', ['b']);
+  assert.deepEqual((await shelves.all('documents')).map(({ id }) => id), ['a', 'c']);
+  assert.equal(names(root).length, 4);
+});
+
+test('only endings that Chrome does not report to Google are used', async () => {
+  const root = makeFolder();
+  const shelves = openShelves(root);
+  for (const [i, name] of ['a.docx', 'b.zip', 'c', 'd.odt', 'e.html', 'f.pdf', 'g.svg', 'h.md'].entries()) await shelves.put('documents', { id: `d${i}`, meeting: 'm', name, blob: new Blob(['x']) });
+  for (const name of names(root)) assert.match(name, /\.(json|mp3|pdf|txt|md|csv|jpe?g|png|webp|gif)$/);
+  for (const file of ['config.json', 'onnx/model.onnx', 'onnx/model.onnx_data', 'chat_template.jinja', 'tokenizer.json?part=0']) assert.match(modelPath(`https://huggingface.co/a/b/resolve/main/${file}`).at(-1), /\.(json|txt)$/);
+});
+
+test('a strange id can not leave its folder', async () => {
+  const root = makeFolder();
+  const shelves = openShelves(root);
+  await shelves.put('texts', { id: '../../x y', segments: [] });
+  assert.deepEqual(names(root), ['texts/%2e%2e%2f%2e%2e%2fx%20y.json']);
+  assert.equal((await shelves.get('texts', '../../x y')).id, '../../x y');
+});
+
+test('damaged files and second copies are named and skipped', async () => {
+  const root = makeFolder();
+  const shelves = openShelves(root);
+  for (const id of ['m1', 'm2', 'm3']) await shelves.put('meetings', { id });
+  const at = root.children.get('meetings');
+  at.children.get('m2.json').set('{"id": "m');
+  (await at.getFileHandle('m1-LAPTOP.json', { create: true })).set('{"id": "m1"}');
+  assert.deepEqual((await shelves.all('meetings')).map(({ id }) => id), ['m1', 'm3']);
+  assert.deepEqual(shelves.damaged.sort(), ['meetings/m1-LAPTOP.json', 'meetings/m2.json']);
+});
+
+test('the last of several changes at once wins', async () => {
+  const shelves = openShelves(makeFolder());
+  await Promise.all([1, 2, 3, 4].map((changed) => shelves.put('meetings', { id: 'm', changed })));
+  assert.equal((await shelves.get('meetings', 'm')).changed, 4);
+});
+
+test('a folder that is gone is not the same as a missing item', async () => {
+  const root = makeFolder();
+  const shelves = openShelves(root);
+  root.getDirectoryHandle = async (name) => missing(name);
+  root.keys = () => missing('all of it');
+  await assert.rejects(shelves.get('meetings', 'm'), { name: 'NotFoundError' });
+  await assert.rejects(shelves.all('meetings'), { name: 'NotFoundError' });
+});
+
+test('the address of a model file can be read back from its path', () => {
+  const base = 'https://huggingface.co/onnx-community/some.model-2.0/resolve';
+  for (const url of [`${base}/main/config.json`, `${base}/main/config.json?__transformersjs_cache_version=1`, `${base}/0a1b/onnx/model_q4.onnx_data?part=12`, `${base}/main/vocab.txt`]) assert.equal(modelUrl(modelPath(url)), url);
+  for (const url of ['https://huggingface.co/a/b/resolve/main/../../x', 'https://example.org/a/b/resolve/main/x', `${base}/main/`]) assert.equal(modelPath(url), undefined);
+});
+
+test('a chosen folder reads like one of the browser', async () => {
+  const file = (webkitRelativePath, content) => Object.assign(new Blob([content]), { webkitRelativePath });
+  const top = folderOf([file('Old/Thoth data/meetings/m1.json', '{"id":"m1"}'), file('Old/Thoth data/settings.json', '{"at":1}'), file('Old/other.txt', '')]);
+  const shelves = openShelves(await (await top.getDirectoryHandle('Old')).getDirectoryHandle('Thoth data'));
+  assert.deepEqual(await shelves.all('meetings'), [{ id: 'm1' }]);
+  assert.deepEqual(await shelves.all('documents'), []);
+  assert.deepEqual(await shelves.readSettings(), { at: 1 });
+});

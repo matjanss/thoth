@@ -11,6 +11,8 @@ import { mp3Writer, toMp3 } from './mp3.js';
 import { askAccess, canPick, deleteFile, fileExists, fileIn, freeName, isAllowed, listFiles, pickFolder, writeFile } from './folder.js';
 import { cutOff, deletePieces, getRecording, loadChoice, loadFolder, saveChoice, putPiece, putRecording, saveFolder } from './recordings.js';
 import * as archive from './archive.js';
+import { home } from './home.js';
+import { door } from './home-door.js';
 import { HANDHELD, IPHONE, MOBILE, SAFARI, TABLET } from './device.js';
 import { KINDS, opensAs } from './documents.js';
 import { $, download, element, icon, megabytes } from './dom.js';
@@ -20,7 +22,8 @@ import { askNames, attach, exportMeetings, importBatch, importFiles, labelsOf, l
 import * as meetings from './meetings.js';
 import { chooseFor, filesOfDrop, filesOfInput, offerDelete, setUpOriginals } from './originals.js';
 import { markdownElements } from './markdown.js';
-import { MODELS, SPEAKERS, SPEECH, SUMMARIES, summaryFits } from './models.js';
+import { SPEAKERS, SPEECH, SUMMARIES, summaryFits } from './models.js';
+import { setUpStorage, showStorage, tellDamaged } from './storage.js';
 import * as store from './store.js';
 import { DEV } from './edition.js';
 import { decimals, english, INTERFACES, LOCALE, t } from './i18n.js';
@@ -156,9 +159,6 @@ function refreshControls() {
   $('saveFirst').hidden = !current?.original;
   $('markHere').hidden = !hasText || !audio;
   $('speakers').hidden = !hasText;
-  document.querySelectorAll('#storedModels button').forEach((button) => {
-    button.disabled = busy || starting || Boolean(recording) || Boolean(live) || Boolean(writing) || modelState === 'loading';
-  });
   $('working').hidden = !busy;
   $('chooseHere').disabled = $('choose').disabled;
   $('library').hidden = !libraryOpen;
@@ -268,7 +268,7 @@ function setModel(state) {
     unknown: t('Checking for the speech models…'),
     unsupported: t('Transcription is not available in this browser.'),
     absent: t`Not downloaded yet. The one-time download is about ${chosenSpeech().size}.`,
-    stored: t('Stored in this browser. It loads when you need it.'),
+    stored: t('Stored. It loads when you need it.'),
     loading: t('Starting the speech models…'),
     ready: t`Loaded (4-bit, ${loaded?.dtype === 'q4f16' ? t('half') : t('full')} precision), ${loaded?.speakers ? t`together with ${SPEAKERS.name} for the speakers.` : t('but without the model that tells speakers apart.')}`,
   }[state];
@@ -288,22 +288,13 @@ function showModels() {
   $('summaryModel').textContent = canWrite()
     ? { true: t('Loaded.'), false: stored[$('summariser').value]?.complete ? t('Stored, and loads when you ask for a summary.') : t`Not downloaded yet. The one-time download is about ${summariser().size}.` }[Boolean(writer) && !writing?.waiting]
     : '';
-  $('storedModels').replaceChildren(
-    ...Object.keys(MODELS).filter((key) => stored[key]?.bytes).map((key) => {
-      const row = element('li', '', { className: 'row' });
-      const { bytes, complete } = stored[key];
-      const label = element('span', `${MODELS[key].name}, ${megabytes(bytes)}${complete ? '' : t(', incomplete')}`, { className: 'grow' });
-      row.append(label, element('button', t('Remove'), { type: 'button', onclick: () => removeModel(key), ariaLabel: t`Remove ${MODELS[key].name}` }));
-      return row;
-    }),
-  );
 }
 
 async function refreshStorage() {
   stored = await store.modelsInStorage().catch(() => ({}));
   showModels();
   refreshControls();
-  $('stored').textContent = megabytes(await store.storageUsed());
+  if (!$('storagePane').hidden) await showStorage();
 }
 
 async function removeModel(key) {
@@ -348,7 +339,7 @@ async function loadModel() {
   const download = modelState === 'absent';
   if (download && !(await askToDownload(
     t`Download ${chosenSpeech().name}?`,
-    t`Thoth needs this model to transcribe, and a small one to tell speakers apart. What is not here yet comes from huggingface.co and its download servers, about ${chosenSpeech().size}, and stays in this browser.`,
+    t`Thoth needs this model to transcribe, and a small one to tell speakers apart. What is not here yet comes from huggingface.co and its download servers, about ${chosenSpeech().size}, and stays on this computer.`,
   ))) return false;
   navigator.storage?.persist?.().catch(() => {});
   if (writing) showError(t('The summary stopped, because transcribing needs the memory. You can start it again afterwards.'));
@@ -639,7 +630,7 @@ async function openMeeting(id, view = 'text') {
     return false;
   }
   showError();
-  const item = await meetings.load(id);
+  const item = await meetings.load(id).catch((error) => showError(t`This meeting can’t be opened: ${error.message}`));
   if (!item) return false;
   libraryOpen = false;
   closeAudio();
@@ -695,11 +686,19 @@ async function transcribe(names = {}) {
     finish(t('Not transcribed: the speech models are not on this computer.'));
     return;
   }
-  busy = true;
-  job = {};
   const { meeting } = audio;
+  busy = true;
+  let before;
+  try {
+    before = meetings.get(meeting)?.words ? await meetings.load(meeting) : undefined;
+  } catch (error) {
+    busy = false;
+    refreshControls();
+    showError(t`This meeting can’t be opened: ${error.message}`);
+    return;
+  }
+  job = {};
   audio.begun ??= Date.now();
-  const before = meetings.get(meeting)?.words ? await meetings.load(meeting) : undefined;
   startTranscript(meeting, before?.source ?? audio.name, audio.duration, names);
   const { marks, offRecord } = before ?? (audio.marks ? audio : meetings.get(meeting) ?? {});
   Object.assign(current, { recording: audio.recording, at: audio.at, marks, offRecord, ...(before?.joined && { joined: false }) });
@@ -1656,7 +1655,6 @@ async function keepRecording(item) {
     await meetings.update(meeting, words ? { ...facts, ...(item.cutOff && { at, marks, offRecord }) } : { ...facts, source: name, duration, ...(at && { at }), ...(marks && { marks, offRecord }) });
     await meetings.countWaiting(meeting);
     await item.pieces?.remove();
-    $('stored').textContent = megabytes(await store.storageUsed());
     return true;
   } catch (error) {
     const reason = error?.name === 'QuotaExceededError' ? t('There is no room in this browser to keep this recording') : t('This browser could not keep this recording');
@@ -2973,15 +2971,16 @@ async function startWriting(job, build) {
   const model = $('summariser').value;
   const mayDownload = !stored[model]?.complete;
   if (mayDownload) {
+    // What fits in the browser says nothing about a folder.
     const { quota, usage } = (await navigator.storage?.estimate?.().catch(() => undefined)) ?? {};
     const needed = Object.values(summariser().files).reduce((sum, size) => sum + size, 0) - (stored[model]?.bytes ?? 0);
-    if (quota - usage < needed) {
+    if (!home() && quota - usage < needed) {
       showError(t`There is not enough free space in this browser for the summary model: it needs ${megabytes(needed)}.`);
       return;
     }
     if (!(await askToDownload(
       t`Download ${summariser().name}?`,
-      t`Thoth needs this model to write summaries and answer questions on this computer. It comes from huggingface.co and its download servers, about ${megabytes(needed)}, and stays in this browser.`,
+      t`Thoth needs this model to write summaries and answer questions on this computer. It comes from huggingface.co and its download servers, about ${megabytes(needed)}, and stays on this computer.`,
     ))) return;
     navigator.storage?.persist?.().catch(() => {});
   }
@@ -3400,7 +3399,18 @@ $('libraryOpen').addEventListener('click', () => toggleLibrary(true));
 $('backLabel').textContent = MOBILE ? t('Back') : t('Recordings');
 $('sendAll').addEventListener('click', () => exportMeetings(archive.withoutCopy().map(({ id }) => id)));
 
-setUpOriginals({ folder: () => folder });
+setUpOriginals({ folders: () => [folder, door.picked].filter(Boolean) });
+setUpStorage({
+  ask: askFirst,
+  showError,
+  isRunning: () => isRunning() || Boolean(writing) || modelState === 'loading',
+  isOpen: (id) => id === current?.id || isBusyWith(id),
+  removeModel,
+  readFiles(files, onRead) {
+    toggleLibrary(true);
+    return importFiles(files, onRead);
+  },
+});
 setUpLibrary({
   mobile: MOBILE,
   safari: SAFARI,
@@ -3605,6 +3615,7 @@ $('loadModel').addEventListener('click', loadModel);
 // Every tab in the settings window has a data-pane, and shows the section with that name plus "Pane".
 const settingsTabs = document.querySelectorAll('[data-pane]');
 function showPane(name) {
+  if (name === 'storage') showStorage();
   settingsTabs.forEach((tab) => {
     const chosen = tab.dataset.pane === name;
     tab.setAttribute('aria-pressed', String(chosen));
@@ -3665,6 +3676,7 @@ checkModel();
   $('keepSaved').checked = archive.options.keepSaved;
   await meetings.openMeetings(onArchive);
   if (meetings.problem()) showError(t`Thoth can’t reach its archive in this browser, so nothing is kept: ${meetings.problem().message}`);
+  tellDamaged();
   showHistory();
   folder ??= await loadFolder().catch(() => undefined);
   showFolder();

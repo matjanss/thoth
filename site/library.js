@@ -6,6 +6,7 @@ import { options } from './archive.js';
 import { guessKind, kindsFor, LARGEST, opensAs, readText } from './documents.js';
 import { $, download, element, icon, megabytes } from './dom.js';
 import { personShown, shortTime } from './format.js';
+import { home } from './home.js';
 import * as meetings from './meetings.js';
 import { countText } from './batches.js';
 import { IPHONE } from './device.js';
@@ -99,7 +100,7 @@ export function showLibrary() {
   const bytes = all.reduce((sum, meeting) => sum + (meeting.bytes ?? 0), 0);
   $('libraryFacts').textContent = all.length
     ? [several(all.length), t`${decimals(seconds / 3600, 1)} hours`, t`${megabytes(bytes)} of audio`].join(' · ')
-    : t('Everything here is kept in this browser only.');
+    : home() ? t('Everything here is kept in your folder only.') : t('Everything here is kept in this browser only.');
   const alone = archive.withoutCopy();
   $('copyNote').hidden = alone.length === 0;
   $('copyNoteText').textContent = alone.length === 1
@@ -114,7 +115,7 @@ export function showLibrary() {
     return [...(isNew ? [element('li', heading, { className: 'month' })] : []), rowOf(meeting)];
   }));
   $('noMeetings').hidden = shown.length > 0;
-  $('noMeetings').textContent = all.length ? t('No meeting fits these filters.') : t('No meetings yet. Record one, prepare one with its agenda, or add the file you saved on your phone. Did you have an archive folder? Choose it again in Settings, under Saving.');
+  $('noMeetings').textContent = all.length ? t('No meeting fits these filters.') : t('No meetings yet. Record one, prepare one with its agenda, or add the file you saved on your phone. Did you have an archive folder? Choose it again in Settings, under Saving. A folder with everything is under Storage.');
   showMarked();
   app.listChanged();
 }
@@ -503,7 +504,7 @@ const SAVED = t('Files that you saved outside Thoth stay where they are.');
 
 export async function removeMeetings(ids) {
   if (isInUse(ids)) return false;
-  if (!(await app.ask({ title: t`Delete ${quoted(ids)}?`, text: t('The recording, the transcript, the summary, the notes, the documents and the photos are removed from this browser. This can’t be undone.'), small: SAVED, yes: t('Delete') }))) return false;
+  if (!(await app.ask({ title: t`Delete ${quoted(ids)}?`, text: t('The recording, the transcript, the summary, the notes, the documents and the photos are removed from Thoth. This can’t be undone.'), small: SAVED, yes: t('Delete') }))) return false;
   await meetings.remove(ids);
   await meetings.log(t`Deleted by hand: ${several(ids.length)}`);
   return true;

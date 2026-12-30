@@ -1,7 +1,7 @@
 // How both workers run models: the runtime that this site serves itself, and the models stored in this browser.
 import './net.js'; // First, so that nothing below can use the network without permission.
 import { env } from './lib/transformers-4.4.0/transformers.min.js';
-import { MODEL_CACHE } from './edition.js';
+export { openModels } from './model-files.js';
 
 // Without these paths Transformers.js gets the runtime from jsDelivr. The service worker stores it, so no second copy.
 // Safari, and every browser on an iPhone, needs hundreds of MB more for the usual build, which can be too much for a
@@ -11,8 +11,6 @@ const BUILD = isWebKit && 'Suspending' in WebAssembly && 'promising' in WebAssem
 const RUNTIME = new URL(`./lib/onnxruntime-web-1.31.1/ort-wasm-simd-threaded.${BUILD}`, import.meta.url).href;
 env.backends.onnx.wasm.wasmPaths = { mjs: `${RUNTIME}.mjs`, wasm: `${RUNTIME}.wasm` };
 env.useWasmCache = false;
-
-export const openModels = () => caches.open(MODEL_CACHE);
 
 // Remembers the weights that are read from storage, because the graphics chip gets a copy, and browsers can be slow to
 // clean up the original.

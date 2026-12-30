@@ -551,7 +551,8 @@ with zipfile.ZipFile(sys.argv[1]) as old, zipfile.ZipFile(sys.argv[2], 'w', zipf
   await page.click('[data-pane=models]');
   await settle(page);
   await picture(page, 'settings-models', { part: '#settingsDialog', pad: 16 });
-  await page.evaluate(() => (document.getElementById('panes').scrollTop = 9999));
+  await page.click('[data-pane=storage]');
+  await settle(page);
   await picture(page, 'settings-storage', { part: '#settingsDialog', pad: 16 });
 
   // The same file in another Thoth
@@ -562,6 +563,46 @@ with zipfile.ZipFile(sys.argv[1]) as old, zipfile.ZipFile(sys.argv[2], 'w', zipf
     await other.waitForSelector('#importDialog[open]');
     await settle(other);
     await picture(other, 'add-from-file', { part: '#importDialog', pad: 24 });
+  }
+}
+
+// Where the data is
+if (wants('new-storage', 'new-storage-folder')) {
+  for (const folder of [false, true]) {
+    const { page } = await open({ height: 1000, models: !folder });
+    await page.click('#settingsOpen');
+    await page.click('[data-pane=storage]');
+    await settle(page);
+    if (folder) {
+      const devtools = await page.context().newCDPSession(page);
+      await devtools.send('Storage.overrideQuotaForOrigin', { origin: new URL(home).origin, quotaSize: 1e11 });
+      await page.click('#homeUse');
+      await Promise.all([page.waitForEvent('load'), page.click('#askYes')]);
+      await settle(page, 700);
+      // The real size, without the real contents
+      await page.evaluate(async (sizes) => {
+        const { openModels } = await import('./model-files.js');
+        const { modelPath } = await import('./home.js');
+        const models = await openModels();
+        let top = await (await navigator.storage.getDirectory()).getDirectoryHandle('Thoth meetings');
+        for await (const [name, handle] of top.entries()) if (name.startsWith('Thoth data')) top = handle;
+        for (const [url, bytes] of sizes) {
+          await models.put(url, new Response('x', { headers: { 'content-length': '1' } }));
+          const path = modelPath(url);
+          let at = await top.getDirectoryHandle('models');
+          for (const part of path.slice(0, -1)) at = await at.getDirectoryHandle(part);
+          const writer = await (await at.getFileHandle(path.at(-1))).createWritable({ keepExistingData: true });
+          await writer.truncate(bytes);
+          await writer.close();
+        }
+      }, stored);
+      await page.reload();
+      await settle(page, 700);
+      await page.click('#settingsOpen');
+      await page.click('[data-pane=storage]');
+      await settle(page, 700);
+    }
+    await picture(page, folder ? 'new-storage-folder' : 'new-storage', { part: '#settingsDialog', pad: 16 });
   }
 }
 

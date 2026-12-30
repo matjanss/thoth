@@ -10,4 +10,5 @@ export const RECORDINGS = DEV ? 'dev-thoth-recordings' : 'thoth-recordings';
 export const MEETINGS = DEV ? 'dev-thoth-meetings' : 'thoth-meetings';
 export const TAB = DEV ? 'dev-thoth-tab' : 'thoth-tab';
 export const MODEL_CACHE = DEV ? 'dev-transformers-cache' : 'transformers-cache';
+export const HOME = DEV ? 'Thoth data (dev)' : 'Thoth data'; // The folder that Thoth makes in the one the user picks
 export const isOwnCache = (name) => name.startsWith('dev-') === DEV;

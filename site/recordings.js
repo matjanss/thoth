@@ -1,11 +1,14 @@
-// The browser's database. It holds what is too large or too much for the small storage of the settings:
+// The browser's database, and the way to what is stored in general. With a folder for everything (see home.js), items go
+// there instead, and the database only holds what could not be written there yet. So what it has is always the newest.
+// The database holds what is too large or too much for the small storage of the settings:
 // - recordings: the sound as MP3, { id, tab, blob, peaks, seconds }. A meeting holds the id of its recording.
 //   Also the pieces of a running recording; see putPiece().
 // - meetings and texts: see meetings.js. The texts are apart, so that a list of meetings doesn't need all of them.
 // - documents: files that belong to a meeting, { id, meeting, name, kind, use, text, blob }. A photo also has { at, caption }.
-// - choices: the folder for saving, the key for signing and the log, because only the database can keep these.
+// - choices: the folder for everything, the folder for saving, the key for signing and the log, because only the database can keep these.
 import { t } from './i18n.js';
 import { RECORDINGS, TAB } from './edition.js';
+import { home } from './home.js';
 
 const STORE = 'recordings';
 const CHOICES = 'choices';
@@ -66,12 +69,64 @@ const lockOf = (name) => `${TAB}-${name}`;
 // that file is changed or deleted. So what comes out of a file is first read into memory.
 export const ownCopy = async (blob) => new Blob([await blob.arrayBuffer()], { type: blob.type });
 
-export const putRecording = (recording) => run('readwrite', (store) => store.put({ ...recording, tab }));
-export const getRecording = (id) => run('readonly', (store) => store.get(id));
-export const deleteRecordings = (ids) =>
+// Items of any kind, in the folder for everything or in the database. `name` is that of the store.
+
+let trouble = () => {};
+export const onTrouble = (listener) => (trouble = listener); // Called when the folder for everything can't be used
+
+const inDatabase = (name, item) => run('readwrite', (store) => store.put(item), name);
+const forget = (name, ids) =>
   run('readwrite', (store) => {
     ids.forEach((id) => store.delete(id));
-  });
+  }, name);
+
+export async function put(name, item) {
+  if (!home()) return inDatabase(name, item);
+  try {
+    await home().put(name, item);
+  } catch (error) {
+    // Nothing gets lost: it waits in the database until the folder is back.
+    const copy = { ...item };
+    for (const [key, value] of Object.entries(item)) if (value instanceof Blob) copy[key] = await ownCopy(value);
+    await inDatabase(name, copy);
+    trouble(error);
+    return;
+  }
+  await forget(name, [item.id]);
+}
+
+const orTell = (promise) => promise.catch((error) => {
+  trouble(error);
+  throw error;
+});
+export const get = async (name, id) => (await run('readonly', (store) => store.get(id), name)) ?? (home() ? orTell(home().get(name, id)) : undefined);
+
+const together = async (waiting, inFolder) => {
+  const newest = new Set(waiting.map(({ id }) => id));
+  return [...waiting, ...(home() ? await orTell(inFolder()) : []).filter(({ id }) => !newest.has(id))];
+};
+export const getAll = async (name) => together(await run('readonly', (store) => store.getAll(), name), () => home().all(name));
+export const documentsIn = async (meeting) =>
+  together(await run('readonly', (store) => store.index('meeting').getAll(meeting), 'documents'), () => home().all('documents', meeting));
+
+export async function remove(name, ids) {
+  await forget(name, ids);
+  if (home()) await orTell(home().remove(name, ids));
+}
+
+export const putRecording = (recording) => put(STORE, { ...recording, tab });
+export const getRecording = (id) => get(STORE, id);
+export const deleteRecordings = (ids) => remove(STORE, ids);
+
+// What is in the database itself, also when there is a folder for everything. Without the pieces of a running recording.
+export const waitingIds = async (name) =>
+  (await run('readonly', (store) => (name === STORE ? store.getAll() : store.getAllKeys()), name)).filter((item) => !item.of).map((item) => item.id ?? item);
+export const getWaiting = (name, id) => run('readonly', (store) => store.get(id), name);
+export const putWaiting = inDatabase;
+export const dropWaiting = forget;
+export const forgetEverything = async () => {
+  for (const name of [STORE, 'documents', 'texts', 'meetings', CHOICES]) await run('readwrite', (store) => store.clear(), name);
+};
 
 export const saveFolder = (folder) => run('readwrite', (store) => store.put(folder, 'folder'), CHOICES);
 export const loadFolder = () => run('readonly', (store) => store.get('folder'), CHOICES);
@@ -86,16 +141,24 @@ export async function saveKey(key) {
   return loadKey();
 }
 
+// Choices always stay in the browser: the key and the folders can't be anywhere else. A folder for everything gets a copy
+// of the settings among them; see home-settings.js.
+let onChoice = () => {};
+export const watchChoices = (listener) => (onChoice = listener);
 export const loadChoice = (name) => run('readonly', (store) => store.get(name), CHOICES);
-export const saveChoice = (name, value) => run('readwrite', (store) => store.put(value, name), CHOICES);
+export const saveChoice = async (name, value) => {
+  await run('readwrite', (store) => store.put(value, name), CHOICES);
+  onChoice(name);
+};
 
-export async function recordingBytes() {
-  let total = 0;
-  for (const name of [STORE, 'documents']) {
+// The number of bytes in every store of the database. Texts are counted as they would be in a file.
+export async function databaseBytes() {
+  const result = {};
+  for (const name of [STORE, 'documents', 'texts', 'meetings']) {
     const all = await run('readonly', (store) => store.getAll(), name);
-    total += all.reduce((sum, { blob }) => sum + blob.size, 0);
+    result[name] = all.reduce((sum, item) => sum + (item.blob ? item.blob.size + (item.original?.size ?? 0) : new Blob([JSON.stringify(item)]).size), 0);
   }
-  return total;
+  return result;
 }
 
 // The names of the other tabs that are open now. Asked once, before this tab takes its own lock, so that a copy of this
@@ -108,14 +171,24 @@ const openTabs = () => (others ??= (async () => {
   return new Set(held.map(({ name }) => name));
 })());
 
+// Whether Thoth is open in another tab now. Undefined if this browser can't tell.
+export async function isOpenElsewhere() {
+  if (!(await openTabs())) return undefined;
+  const { held } = await navigator.locks.query();
+  const tabs = held.map(({ name }) => name).filter((name) => name.startsWith(`${TAB}-`));
+  return tabs.some((name) => name !== lockOf(tab)) || tabs.length > 1; // A copy of this tab has the same name.
+}
+
 // Removes what no meeting refers to, such as what a crash left behind. Another open tab
 // may still be working on its own recordings. Call this once, at the start.
 export async function tidyRecordings(used) {
+  // A folder can miss a meeting for a while, such as when it is being synchronised. So nothing is removed there.
+  if (home()) return;
   const open = await openTabs();
   if (!open) return;
   const all = await run('readonly', (store) => store.getAll());
   const left = all.filter((item) => !item.of && !used.includes(item.id) && !open.has(lockOf(item.tab)));
-  if (left.length) await deleteRecordings(left.map(({ id }) => id));
+  if (left.length) await forget(STORE, left.map(({ id }) => id));
 }
 
 // A running recording is stored in pieces, so that little is lost if the browser stops the page. They are in the store of

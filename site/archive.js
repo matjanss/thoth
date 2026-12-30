@@ -2,6 +2,7 @@
 import { t } from './i18n.js';
 import { fileBase, timestamp } from './format.js';
 import { readText } from './documents.js';
+import { home } from './home.js';
 import { checksums } from './hash.js';
 import { CATEGORIES, suggestLabels } from './labels.js';
 import { isLocked, lock, unlock } from './lock.js';
@@ -218,7 +219,8 @@ export async function readFile(blob, askPassword) {
 // Copies outside this browser
 
 export const { hasCopy } = meetings;
-export const withoutCopy = () => meetings.all().filter((meeting) => meetings.kindOf(meeting) !== 'planned' && !hasCopy(meeting));
+// A folder for everything is outside the browser already.
+export const withoutCopy = () => (home() ? [] : meetings.all().filter((meeting) => meetings.kindOf(meeting) !== 'planned' && !hasCopy(meeting)));
 export async function markCopied(list) {
   for (const { id, changed } of list) {
     const now = meetings.get(id);
