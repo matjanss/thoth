@@ -183,6 +183,7 @@ export function cleanMeeting(raw) {
     previous: Array.isArray(raw.previous?.segments) ? tidy({ segments: segmentsOf(raw.previous.segments), names: namesOf(raw.previous.names), model: text(raw.previous.model, 20) }) : undefined,
     category: text(raw.category, 60), categoryBy: ['user', 'model'].includes(raw.categoryBy) ? raw.categoryBy : undefined,
     tags: Array.isArray(raw.tags) ? raw.tags.slice(0, 30).map(({ name, auto } = {}) => tidy({ name: text(name, 40), auto: flag(auto) })).filter(({ name }) => name) : undefined,
+    parked: list(raw.parked, 50)?.map((point) => tidy({ text: text(point?.text, 500), done: moment(point?.done), by: text(point?.by, 100) })).filter((point) => point.text),
     notes: text(raw.notes, 20000), keep: flag(raw.keep), anonymised: moment(raw.anonymised),
     documents: (Array.isArray(raw.documents) ? raw.documents : []).slice(0, 500).filter((file) => typeof file?.name === 'string' && typeof file.file === 'string')
       .map(({ name, kind, use, file, added, at, caption }) => tidy({

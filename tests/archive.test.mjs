@@ -69,6 +69,7 @@ test('takes people out of the text, the subtitles, the summary and the title', (
   const meeting = {
     title: 'Gesprek met Anna', names: { 0: 'Anna de Vries', 1: 'Bram', 2: 'Anna de Vries' }, tags: [{ name: 'anna' }, { name: 'budget' }],
     summary: { text: 'Bram belt Jan (jan@bedrijf.nl) voor Anna’s plan.' },
+    parked: [{ text: 'Jan vraagt Anna', done: 3, by: 'b' }],
     segments: [
       { text: 'Dag Anna de Vries, bel Jan op 06-1234 5678.', words, speaker: 1, start: 0, end: 9 },
       { text: 'Doe ik, Bram. IBAN is NL91 ABNA 0417 1643 00.', speaker: 0, start: 9, end: 12 },
@@ -84,6 +85,7 @@ test('takes people out of the text, the subtitles, the summary and the title', (
   assert.equal(clean.segments[2].speaker, 0, 'speakers with one name stay one person');
   assert.equal(clean.summary.text, 'Speaker 2 belt Person A ([e-mail address]) voor Speaker 1’s plan.');
   assert.equal(clean.title, 'Gesprek met Speaker 1');
+  assert.deepEqual(clean.parked, [{ text: 'Person A vraagt Speaker 1', done: 3, by: 'b' }]);
   assert.deepEqual(clean.tags, [{ name: 'budget' }]);
   assert.doesNotMatch(JSON.stringify(clean), /Anna|Bram|Jan|Vries/i);
 });

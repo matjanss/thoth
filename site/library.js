@@ -5,6 +5,7 @@ import { guessKind, kindsFor, LARGEST, opensAs, readText } from './documents.js'
 import { $, download, element, icon, megabytes } from './dom.js';
 import { shortTime } from './format.js';
 import * as meetings from './meetings.js';
+import { pointsFor, showPoints } from './open-points.js';
 import { isPicture, placeInMeeting, readPhoto } from './photos.js';
 import { PLANS } from './privacy.js';
 import { noteTaken } from './receipt.js';
@@ -244,8 +245,13 @@ export async function showDetails() {
   if (kind === 'transcript' && meeting.recording) danger.append(button('Remove audio', () => removeSound([id])));
   danger.append(button('Delete', () => removeMeetings([id]), 'bin'));
 
+  const open = pointsFor(meeting);
+  const points = element('ul', '', { className: 'points' });
+  showPoints(points, meeting, open);
+
   box.replaceChildren(
     field('Title', title), pair, main, tagsOf(meeting),
+    ...(open.length ? [part('Parked in earlier meetings', [points])] : []),
     part('Documents and photos', documentList(meeting, files)),
     field('Notes', notes),
     ...(meeting.recording || meeting.origin ? [part('Authenticity', authenticity(meeting))] : []),

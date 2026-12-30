@@ -123,6 +123,7 @@ export function withoutPeople(meeting, others = []) {
     })),
     ...(meeting.summary && { summary: { ...meeting.summary, text: inText(meeting.summary.text) } }),
     ...(meeting.title && { title: inText(meeting.title) }),
+    ...(meeting.parked && { parked: meeting.parked.map((point) => ({ ...point, text: inText(point.text) })) }),
     // The first version and the answers to questions would lead back to the names.
     original: undefined,
     answers: undefined,
@@ -133,7 +134,7 @@ export function withoutPeople(meeting, others = []) {
   };
 }
 
-export const allTexts = ({ segments = [], summary, title, notes, marks = [] }) => [...segments.map(({ text }) => text), summary?.text, title, notes, ...marks.map(({ note }) => note)].filter(Boolean);
+export const allTexts = ({ segments = [], summary, title, notes, marks = [], parked = [] }) => [...segments.map(({ text }) => text), summary?.text, title, notes, ...marks.map(({ note }) => note), ...parked.map((point) => point.text)].filter(Boolean);
 
 // Cleaning up
 

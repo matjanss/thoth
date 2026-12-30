@@ -272,6 +272,31 @@ main > .alert, #working, #cleanNote, #importNote { margin: 1rem 1.75rem 0; }
 #summaryFiles { display: grid; gap: 0.5rem; overflow-wrap: anywhere; }
 #noText { display: grid; gap: 0.6rem; justify-items: start; margin-top: 0.9rem; }
 
+#summaryView:has(#summaryMap:not([hidden])) { max-width: none; }
+#summaryView:has(#summaryMap:not([hidden])) > :not(#summaryResult) { max-width: 46rem; }
+
+#summaryBy { flex-basis: 14rem; }
+
+/* Mind map */
+#summaryMap { margin-top: 0.75rem; padding: 0.5rem; overflow-x: auto; border: 1px solid var(--line); border-radius: 12px; }
+#summaryMap svg { display: block; margin: auto; max-width: 100%; height: auto; font-family: inherit; }
+#summaryMap path { fill: none; stroke: var(--who); stroke-width: 2; }
+#summaryMap rect { fill: none; }
+#summaryMap text { fill: var(--text); }
+#summaryMap .level0 rect { fill: var(--side); }
+#summaryMap .level0 text { fill: #fff; }
+#summaryMap .level1 rect { fill: var(--who); }
+#summaryMap .level1 text { fill: light-dark(#fff, #0d1a18); }
+
+/* What was parked in earlier meetings */
+#openPoints { margin-top: 0.9rem; }
+#openPoints summary { cursor: pointer; font-weight: 650; }
+#openPoints .points { margin-block: 0.6rem; }
+.points { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.5rem; max-height: 14rem; overflow-y: auto; }
+.points .check { align-items: flex-start; overflow-wrap: anywhere; }
+.points input { width: 1.125rem; height: 1.125rem; margin: 0.15rem 0 0; flex: none; accent-color: var(--accent); }
+.points label:has(:checked) > span { text-decoration: line-through; color: var(--muted); }
+
 /* Questions */
 #askView { max-width: 46rem; overflow-y: auto; padding: 1rem 0.25rem 1.5rem; margin-left: -0.25rem; }
 #askForm { display: grid; gap: 0.8rem; }

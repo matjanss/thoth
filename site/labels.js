@@ -91,7 +91,7 @@ const cosine = (a, b) => {
 };
 
 // The title without dates and numbers, so that the meetings of a series are the same.
-const seriesOf = (title) => plain(title ?? '').replace(/\p{N}+|\b(jan|feb|mar|maart|apr|mei|may|jun|jul|aug|sep|okt|oct|nov|dec)\p{L}*/gu, ' ').replace(/[^\p{L}]+/gu, ' ').trim();
+export const seriesOf = (title) => plain(title ?? '').replace(/\p{N}+|\b(jan|feb|mar|maart|apr|mei|may|jun|jul|aug|sep|okt|oct|nov|dec)\p{L}*/gu, ' ').replace(/[^\p{L}]+/gu, ' ').trim();
 
 // `about` is text that counts more than what was said: the title and the agenda. `others` are the other meetings.
 // Gives { category, tags }, of which the category can be missing: none is better than a wrong one.
