@@ -18,7 +18,7 @@ import { KINDS, opensAs } from './documents.js';
 import { $, download, element, icon, megabytes } from './dom.js';
 import { holdsMeetings } from './package.js';
 import { labelRequest, readLabels } from './labels.js';
-import { askNames, attach, exportMeetings, importBatch, importFiles, labelsOf, lengthOf, listedMeetings, moment, openLibrary, prepareMeeting, refreshLibrary, removeMeetings, removeSound, setUpLibrary, showDetails, showOptions } from './library.js';
+import { askNames, attach, exportMeetings, importBatch, importFiles, labelsOf, lengthOf, listedMeetings, moment, offerFolderPlan, openLibrary, prepareMeeting, refreshLibrary, removeMeetings, removeSound, setUpLibrary, showDetails, showOptions } from './library.js';
 import * as meetings from './meetings.js';
 import { chooseFor, filesOfDrop, filesOfInput, offerDelete, setUpOriginals } from './originals.js';
 import { markdownElements } from './markdown.js';
@@ -31,7 +31,7 @@ import { addToList, correctSegments, lessonFrom, readList, reword } from './word
 import { lengthText, momentsOf, momentText, turnsBefore } from './moments.js';
 import { agendaOf } from './agenda.js';
 import { askElsewhere, askRequest, findTimes } from './ask.js';
-import { askAllRequest, findPassages, findSources, nameless, newestSummaries, passagesOf, readWords, searchRequest, wordsOfQuestion } from './ask-all.js';
+import { askAllRequest, findPassages, findSources, hideEverywhere, newestSummaries, passagesOf, readWords, searchRequest, wordsOfQuestion } from './ask-all.js';
 import { changeRequest, cleanChange, IDEAS } from './change.js';
 import { closeDesk, followMeeting, openDesk, pauseDesk } from './desk.js';
 import { fillIn, linesOf } from './notes.js';
@@ -42,7 +42,7 @@ import { canFloat, openFloating } from './floating.js';
 import { dateText, measured, openMinutes, WORDS } from './minutes.js';
 import { countText, isEmpty } from './batches.js';
 import { isPicture, photosOf, photoType, readPhoto, readTime } from './photos.js';
-import { hideNamesIn, summaryRequest, WRITERS } from './summary.js';
+import { hiderFor, summaryRequest, WRITERS } from './summary.js';
 import { chosenKind, chosenLevel, setUpKinds, showChoices, showSummarySettings } from './kinds.js';
 import { summaryBlocks, summarySheets, transcriptBlocks, transcriptSheets } from './exports.js';
 import { toMm, toOpml } from './map-files.js';
@@ -50,6 +50,8 @@ import { canDraw, drawMap, mapPicture, mapPoints } from './mindmap.js';
 import { toOds, toOdt } from './opendocument.js';
 import { readBrief, showBrief } from './open-points.js';
 import { keepTicks, parkedIn } from './parked.js';
+import { namesLeft } from './privacy.js';
+import { openGuard, startWorker } from './trusted.js';
 
 startWatching();
 
@@ -317,7 +319,7 @@ function changeSpeech() {
 
 function getWorker() {
   if (worker) return worker;
-  worker = new Worker('./worker.js', { type: 'module' });
+  worker = startWorker('./worker.js', { type: 'module' });
   worker.onmessage = ({ data }) => handlers[data.type](data);
   worker.onerror = (event) => {
     handlers.error({ text: event.message || t('the speech engine did not start. Check your connection.') });
@@ -2598,13 +2600,40 @@ $('folderRetry').addEventListener('click', async () => {
 
 // Summary
 
+const hidesNames = () => $('hideNames').checked;
+const namesAlwaysOut = () => archive.splitNames(archive.options.others);
+
+// Asks before something goes to an outside service in which there still seem to be names. `texts` are what goes along, without
+// the names that Thoth knows.
+async function mayGoOut(texts) {
+  const left = hidesNames() ? namesLeft(texts.filter(Boolean)) : [];
+  if (!left.length) return true;
+  const more = left.length > SHOWN_NAMES ? t` and ${left.length - SHOWN_NAMES} more` : '';
+  return askFirst({
+    title: t('There may still be names in this text'),
+    text: t`Thoth replaces the names it knows. These words look like names too, and stay in the text: ${left.slice(0, SHOWN_NAMES).join(', ')}${more}.`,
+    small: t('This is a guess: some may not be names, and others can be missing. To take a name out, add it to “Names that are always taken out” in Settings, under Privacy.'),
+    yes: t('Go on'),
+  });
+}
+const SHOWN_NAMES = 12;
+
+// The texts about the open meeting that go along, as they go out
+function textsOut(...more) {
+  const { notes, noted } = chosenKind().id === 'filled' ? meetings.get(current.id) ?? {} : {};
+  const documents = [...files.filter(({ use, text }) => use && text), ...typedAgenda()].flatMap(({ name, text }) => [name, text]);
+  const hide = hiderFor(current, namesAlwaysOut());
+  return [...current.segments.map(({ text }) => text), ...(more.length ? more : [...documents, $('own').value, ...[chosenKind(), chosenLevel()].map((item) => (item.own || item.changed) && item.text), notes, ...(noted ?? []).map(({ text }) => text)])].filter(Boolean).map(hide);
+}
+
 const buildRequest = () =>
   summaryRequest(current, {
     kind: chosenKind(),
     level: chosenLevel(),
     language: $('notes').value,
     times: $('times').checked,
-    hideNames: $('hideNames').checked && $('writer').value !== 'device',
+    hideNames: hidesNames() && $('writer').value !== 'device',
+    others: namesAlwaysOut(),
     brief: $('writer').value === 'device',
     own: $('own').value,
     documents: [...files.filter(({ use, text }) => use && text), ...typedAgenda()],
@@ -2614,7 +2643,7 @@ const buildRequest = () =>
 
 // The agenda that the user typed counts as a document, unless there is one already.
 function typedAgenda() {
-  const agenda = meetings.get(current.id)?.agenda;
+  const agenda = meetings.get(current?.id)?.agenda;
   return agenda && !files.some(({ kind, use, text }) => kind === 'agenda' && use && text) ? [{ kind: 'agenda', name: 'Agenda', text: agenda }] : [];
 }
 
@@ -2647,13 +2676,15 @@ function showFiles() {
     return label;
   }));
   $('summaryFilesHint').textContent = $('writer').value === 'external'
-    ? t('Their text goes along with the transcript, also with any names in it.')
+    ? (hidesNames() ? t('Their text goes along with the transcript. The names you gave are replaced there too.') : t('Their text goes along with the transcript, also with any names in it.'))
     : t('A template decides the headings, and the summary follows the order of an agenda.');
 }
 
 const TYPE_THIS = t('“Follow the instructions in this file.”');
 
-function saveRequest() {
+async function saveRequest() {
+  const { id } = current;
+  if (!(await mayGoOut(textsOut())) || current?.id !== id) return;
   download(buildRequest(), `${$('hideNames').checked && archive.options.titles ? t('Meeting') : fileName(current)}-to-summarise.md`);
   noteTaken(current.id, t('Downloaded the transcript for an external AI service'));
 }
@@ -2664,6 +2695,7 @@ function showSummaryRecap() {
   $('summaryRecap').textContent = [
     $('times').checked && chosenKind().times !== false && t('times'),
     used && (used === 1 ? t('1 document') : t`${used} documents`),
+    typedAgenda().length > 0 && t('your agenda'),
     $('own').value.trim() && t('your own instructions'),
   ].filter(Boolean).join(', ');
 }
@@ -2672,7 +2704,7 @@ function showSummaryOptions() {
   const onDevice = $('writer').value === 'device';
   const external = $('writer').value === 'external';
   document.querySelectorAll('.summaryOption').forEach((node) => (node.hidden = !onDevice && !external));
-  $('externalWarning').hidden = !external;
+  $('externalWarning').hidden = $('clipboardHint').hidden = !external;
   $('timesLabel').hidden = chosenKind().times === false;
   $('hideNamesLabel').hidden = !external; // Nothing leaves this computer.
   $('hideNamesHint').hidden = !external || !$('hideNames').checked;
@@ -3013,7 +3045,7 @@ async function startWriting(job, build) {
   setModel('unknown');
   checkModel();
   if (!writer) {
-    writer = new Worker('./writer.js', { type: 'module' });
+    writer = startWorker('./writer.js', { type: 'module' });
     writer.onmessage = ({ data }) => (data.type === 'contact' ? noteContact(data) : writing && writerHandlers[data.type](data));
     writer.onerror = (event) => writing && writerHandlers.error({ text: event.message || t('it did not start') });
   }
@@ -3107,7 +3139,9 @@ $('askForm').addEventListener('submit', async (event) => {
     return;
   }
   try {
-    await navigator.clipboard.writeText(askElsewhere(current, question, $('hideNames').checked));
+    const { id } = current;
+    if (!(await mayGoOut(textsOut(question))) || current?.id !== id) return;
+    await navigator.clipboard.writeText(askElsewhere(current, question, hidesNames(), namesAlwaysOut()));
     noteTaken(current.id, t('Copied the transcript for an external AI service'));
     $('askHint').textContent = t('Copied. Thoth sends nothing itself: paste it where you want.');
   } catch {
@@ -3124,12 +3158,14 @@ const askable = () => listedMeetings().filter(({ words }) => words);
 // First the model thinks of words to search for, then Thoth searches, and then the model reads what was found.
 const askAll = (question) => startWriting({ all: true, question, finding: true, ids: askable().map(({ id }) => id) }, () => ({ request: searchRequest(question) }));
 
-async function passagesFor(question, ids, more, hideNames) {
+async function passagesFor(question, ids, more, change = (meeting) => meeting) {
   const list = [];
   for (const id of ids) {
     const found = await meetings.load(id).catch(() => undefined);
     const meeting = found && { ...found, title: meetings.titleOf(found) };
-    if (meeting) list.push({ id, title: hideNames ? hideNamesIn(meeting.title, meeting.names) : meeting.title, when: meetings.timeOf(meeting), passages: passagesOf(hideNames ? nameless(meeting) : meeting) });
+    if (!meeting) continue;
+    const shown = change(meeting);
+    list.push({ id, title: shown.title, when: meetings.timeOf(meeting), passages: passagesOf(shown) });
   }
   const words = wordsOfQuestion(question);
   const found = findPassages(list, words, more);
@@ -3229,15 +3265,19 @@ $('askAllForm').addEventListener('submit', async (event) => {
     if (writing) $('askAllQuestion').value = '';
     return;
   }
-  const found = await passagesFor(question, askable().map(({ id }) => id), [], $('hideNames').checked);
+  const hidden = hidesNames() ? hideEverywhere(meetings.all(), namesAlwaysOut()) : undefined;
+  // The search is in the same words as the passages, so also without names.
+  const asked = hidden ? hidden.hide(question) : question;
+  const found = await passagesFor(asked, askable().map(({ id }) => id), [], hidden?.meeting);
   if (!found.length) {
     $('askAllHint').textContent = t('Nothing in these meetings fits this question. Try other words.');
     return;
   }
   try {
-    await navigator.clipboard.writeText(askAllRequest(question, found));
+    if (!(await mayGoOut([asked, ...found.flatMap(({ title, passages }) => [title, ...passages.map(({ text }) => text)])]))) return;
+    await navigator.clipboard.writeText(askAllRequest(asked, found));
     for (const { id } of found) await noteTaken(id, t('Copied passages for an external AI service'));
-    $('askAllHint').textContent = t`Copied, with passages from ${found.length === 1 ? t('1 meeting') : t`${found.length} meetings`}. Thoth sends nothing itself: paste it where you want.` + ($('hideNames').checked ? t(' The names you gave to speakers are replaced, as set on the Summary tab.') : '');
+    $('askAllHint').textContent = t`Copied, with passages from ${found.length === 1 ? t('1 meeting') : t`${found.length} meetings`}. Thoth sends nothing itself: paste it where you want.` + ($('hideNames').checked ? t(' The names you gave to speakers are replaced by Person A, B and so on, as set on the Summary tab.') : '');
   } catch {
     showError('The browser did not allow copying.');
   }
@@ -3331,6 +3371,8 @@ $('summarise').addEventListener('click', async () => {
     return;
   }
   showError();
+  const { id } = current;
+  if (!(await mayGoOut(textsOut())) || current?.id !== id) return;
   try {
     await navigator.clipboard.writeText(buildRequest());
     noteTaken(current.id, t('Copied the transcript for an external AI service'));
@@ -3668,7 +3710,7 @@ if (DEV) {
   document.title = `Thoth dev: ${document.title.split(': ')[1]}`;
   $('devLabel').hidden = false;
 }
-navigator.serviceWorker?.register('./sw.js').catch(() => {});
+openGuard();
 if (!canPick()) $('autoSave').querySelector('[value=folder]').remove();
 $('autoSave').value = MOBILE ? '' : settings.autoSave ?? '';
 if ($('autoSave').selectedIndex < 0) $('autoSave').value = '';
@@ -3713,4 +3755,5 @@ checkModel();
     if (broken.length) showError(t`Thoth can’t read all sound or documents of ${broken.map((meeting) => `“${meetings.titleOf(meeting)}”`).join(', ')} any more, because the file they came from was moved, changed or deleted. If you still have that file, delete the meeting here and add the file again.`);
   }).catch(() => {});
   setInterval(cleanUp, 15 * 60 * 1000);
+  if (!MOBILE && (await offerFolderPlan())) await cleanUp();
 })();

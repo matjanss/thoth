@@ -2,7 +2,8 @@
 // that fit the question, and the model reads only those. The search is by words, which the model may add to.
 import { findTimes, languageOf } from './ask.js';
 import { shortTime, speakerName } from './format.js';
-import { hideNamesIn, withoutNames } from './summary.js';
+import { english } from './i18n.js';
+import { nameHider } from './privacy.js';
 import { isCommon, plain } from './labels.js';
 
 const PASSAGE = 110; // Words
@@ -12,11 +13,22 @@ const ROOM = 3200; // Words for the model to read
 
 const count = (text) => text.match(/\S+/g)?.length ?? 0;
 
-// A meeting without the names that the user gave to speakers, for an outside service
-export const nameless = (meeting) => ({
-  ...withoutNames(meeting),
-  ...(meeting.summary && { summary: { text: hideNamesIn(meeting.summary.text, meeting.names) } }),
-});
+// For an outside service. The same person can be Speaker 1 in one meeting and Speaker 2 in the next, so here everybody with a
+// name becomes Person A, B and so on, in all meetings and in the question. `meetings` are those that can go along.
+export function hideEverywhere(meetings, others = []) {
+  const everybody = [...new Set([...meetings.flatMap(({ names }) => Object.values(names ?? {})), ...others])].filter((name) => name?.trim());
+  const hide = nameHider([], everybody, english);
+  return {
+    hide,
+    meeting: (meeting) => ({
+      ...meeting,
+      title: hide(meeting.title ?? ''),
+      names: Object.fromEntries(Object.entries(meeting.names ?? {}).map(([speaker, name]) => [speaker, hide(name)])),
+      segments: (meeting.segments ?? []).map((segment) => ({ ...segment, text: hide(segment.text) })),
+      ...(meeting.summary && { summary: { text: hide(meeting.summary.text) } }),
+    }),
+  };
+}
 
 // Cuts a meeting into passages: [{ at, text }], where parts of the summary have no time.
 export function passagesOf({ segments = [], names, summary }) {

@@ -1,5 +1,6 @@
 // The models that Thoth can use, all from Hugging Face. `size` includes the speaker model and depends on the
-// weights that fit the graphics chip. `files` are the parts that have to be stored for the model to work.
+// weights that fit the graphics chip. `files` are the parts that have to be stored for the model to work. `revision` fixes the
+// version, so that nobody can change what a user downloads later.
 import { t } from './i18n.js';
 
 export const SPEECH = {
@@ -8,6 +9,7 @@ export const SPEECH = {
     label: t('Nano: smaller and faster'),
     hint: t('A good choice for most laptops.'),
     repo: 'onnx-community/cohere-transcribe-2.0-nano-ONNX',
+    revision: '772ddbc4c50b683b944afd58dc48e1bbc9040797',
     size: t('450 to 630 MB'),
     files: [/\/encoder_model_\w+\.onnx_data$/, /\/decoder_model_\w+\.onnx_data$/],
   },
@@ -16,6 +18,7 @@ export const SPEECH = {
     label: t('Full: more accurate, slower'),
     hint: t('Makes fewer mistakes, above all when Dutch and English are mixed or people sit far from the microphone. It is a download of about 1.7 to 2.4 GB, needs a laptop with plenty of memory, and takes about two to three times as long as Nano.'),
     repo: 'onnx-community/cohere-transcribe-2.0-ONNX',
+    revision: '03597dd031704c6ca168d70cfe7026176dd952b5',
     size: t('1.7 to 2.4 GB'),
     files: [/\/encoder_model_\w+\.onnx_data$/, /\/encoder_model_\w+\.onnx_data_1$/, /\/decoder_model_\w+\.onnx_data$/],
   },
@@ -23,9 +26,13 @@ export const SPEECH = {
 export const SPEAKERS = {
   name: 'Nemotron 3 Diarization',
   repo: 'onnx-community/Nemotron-3-Diarization-ONNX',
+  revision: '353b6f8ad2cac3580e982d7fbdf0a010786b0406',
   files: [/\/model_\w+\.onnx_data$/],
 };
-// These write the summary. Each version is fixed, so that the sizes are known and a download can go on where it stopped.
+// Before the versions were fixed, the files were stored under the name of the newest one. These are still good.
+export const olderAddress = (address) => address.replace(/\/resolve\/[0-9a-f]{40}\//, '/resolve/main/');
+
+// These write the summary. The sizes are known, so a download can go on where it stopped.
 // `memory` is in GB, `buffer` is the largest piece that the graphics chip has to hold, `ends` are the tokens after which
 // the answer is finished, and `memories` names what the model remembers of the text, given its configuration.
 const layers = (from, to, names) => Array.from({ length: to - from }, (_, i) => names(from + i)).flat();
@@ -140,7 +147,7 @@ export function storedModels(files) {
       const own = files.filter(({ url }) => url.includes(`/${model.repo}/`));
       return [key, {
         bytes: own.reduce((sum, { bytes }) => sum + bytes, 0),
-        complete: model.revision
+        complete: !Array.isArray(model.files)
           ? partsOf(model).every((part) => own.some(({ url }) => url === part.url))
           : model.files.every((name) => own.some(({ url }) => name.test(url))),
       }];

@@ -2,6 +2,7 @@ import { english, t } from './i18n.js';
 import { around } from './moments.js';
 import { mainLanguage, shortTime, speakerName, toMarkdown } from './format.js';
 import { notesText } from './notes.js';
+import { nameHider } from './privacy.js';
 import { ACTION_TABLE } from './summary-kinds.js';
 
 // Who writes the summary. Thoth never contacts an external service: the user copies or uploads the text there.
@@ -87,11 +88,12 @@ export function withoutNames({ segments, names, date, marks, offRecord }) {
   return { date, offRecord, marks: marks?.map(({ at }) => ({ at })), segments: segments.map((s) => (s.speaker === undefined ? s : { ...s, speaker: same(s.speaker) })) };
 }
 
-// The names that the user gave, taken out of something the user typed. Also when only the first name is used.
-export function hideNamesIn(text, names = {}) {
-  const forms = Object.entries(names).filter(([, name]) => name).flatMap(([speaker, name]) => [name, name.split(/\s+/)[0]].filter((form) => form.length > 1).map((form) => [form, `Speaker ${Number(speaker) + 1}`]));
-  return forms.sort((a, b) => b[0].length - a[0].length)
-    .reduce((result, [form, shown]) => result.replace(new RegExp(`(?<![\\p{L}\\p{N}])${form.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}\\p{N}])`, 'giu'), shown), text);
+// Makes the function that takes the names that the user gave to speakers, and those in `others`, out of any text that goes along.
+// The numbers are those of withoutNames().
+export function hiderFor({ segments = [], names = {} }, others = []) {
+  const first = new Map();
+  for (const speaker of [...segments.map((segment) => segment.speaker), ...Object.keys(names).map(Number)]) if (names[speaker] && !first.has(names[speaker])) first.set(names[speaker], speaker);
+  return nameHider([...first].map(([name, speaker]) => [name, speakerName(speaker, {}, english)]), others, english);
 }
 
 const LONGEST = 60; // Seconds of one speaker that get a single time
@@ -133,16 +135,17 @@ export function summaryRequest(transcript, options) {
   const shown = options.hideNames ? withoutNames(transcript) : transcript;
   const language = options.language || mainLanguage(shown.segments);
   const marked = Boolean(shown.marks?.length);
-  const own = (text) => (options.hideNames ? hideNamesIn(text, transcript.names) : text);
-  return [
+  const request = [
     instructions({ ...options, marked }, language),
     ...(options.documents ?? []).map((file) => documentText(file, options.brief)),
     ...(marked ? [markedText(shown)] : []),
-    ...(options.kind.id === 'filled' ? [notesText(own(options.notes ?? ''), options.noted?.map((line) => ({ ...line, text: own(line.text) })), options.brief)] : []),
+    ...(options.kind.id === 'filled' ? [notesText(options.notes ?? '', options.noted, options.brief)] : []),
     options.brief ? briefly(shown, options.times && options.kind.times !== false) : toMarkdown(shown, english),
     '# End of transcript',
     '',
     `${taskOf(options.kind)}. ${language ? `Write in ${languageName(language)} and follow` : 'Follow'} the instructions at the top.`,
     '',
   ].join('\n');
+  // Everything at once, so that no part can be forgotten: the agenda, documents and the user's own words too.
+  return options.hideNames ? hiderFor(transcript, options.others)(request) : request;
 }

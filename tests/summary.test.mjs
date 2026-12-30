@@ -41,10 +41,13 @@ test('language, times and own instructions', () => {
   assert.match(summaryRequest(transcript, { ...options, kind: kindOf('email') }), /Leave out the times/);
 });
 
-test('hidden names leave only what was said aloud', () => {
+test('hidden names are gone everywhere, also from what was said', () => {
   const request = summaryRequest(transcript, { ...options, hideNames: true });
   assert.doesNotMatch(request, /Anna|Vries|\*\*Bram/);
-  assert.match(request, /Hoi Bram/);
+  assert.match(request, /Hoi Speaker 2/);
+  const all = summaryRequest(transcript, { ...options, hideNames: true, others: ['Karel Visser'], own: 'Vraag ANNA', documents: [{ kind: 'agenda', name: 'Bram', text: 'Annas plan, met visser' }], notes: 'bram belt', kind: kindOf('filled') });
+  assert.doesNotMatch(all, /anna|bram|vries|karel/i);
+  assert.match(all, /Speaker 1’s plan/);
   assert.match(request, /Speakers: Speaker 1, Speaker 2\n/);
   assert.match(request, /\*\*Speaker 1:\*\* Mooi/);
   assert.equal(transcript.segments[2].speaker, 2);

@@ -305,10 +305,10 @@ const stored = [
 ];
 
 const contexts = [];
-async function open({ models = true, filled = true, ready = true, settings = {}, dark = false, width = 1360, height = 850, gpu = true, phone = false } = {}) {
+async function open({ models = true, filled = true, ready = true, settings = {}, dark = false, width = 1360, height = 850, gpu = true, phone = false, bypassCSP = false } = {}) {
   const context = await browser.newContext({
     viewport: { width, height }, deviceScaleFactor: 2, locale: 'en-GB', timezoneId: 'Europe/Amsterdam', colorScheme: dark ? 'dark' : 'light',
-    permissions: ['microphone', 'clipboard-read', 'clipboard-write'], acceptDownloads: true,
+    permissions: ['microphone', 'clipboard-read', 'clipboard-write'], acceptDownloads: true, bypassCSP,
     ...(phone && { userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.0 Mobile/15E148 Safari/604.1', isMobile: true, hasTouch: true }),
   });
   contexts.push(context);
@@ -878,7 +878,7 @@ if (wants('off-record')) {
 
 // The header of the front page on GitHub
 if (wants('header')) {
-  const { page } = await open({ models: false, filled: false, width: 1280, height: 440 });
+  const { page } = await open({ models: false, filled: false, width: 1280, height: 440, bypassCSP: true });
   await page.evaluate(() => {
     const art = document.querySelector('.art').outerHTML;
     document.body.innerHTML = `<div id="header"><div><p class="name"><img src="icon.svg" width="84" height="84" alt="">Thoth</p><p class="line1">Your meeting,<br>written down.</p><p class="line2">All local. No cloud. Nothing to install.</p></div>${art}</div>`;

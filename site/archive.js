@@ -187,11 +187,11 @@ export async function pack(ids, { sound = true, documents = true, share = false,
     const meeting = await meetings.load(id);
     if (!meeting) continue;
     const recording = sound && meeting.recording ? await getRecording(meeting.recording) : undefined;
-    const own = await meetingFiles(share ? toShare(meeting) : meeting, { sound: recording, documents: documents ? await meetings.documentsOf(id) : [], signer: options.signer, plain: !options.titles });
+    const own = await meetingFiles(share ? toShare(meeting, options) : meeting, { sound: recording, documents: documents ? await meetings.documentsOf(id) : [], signer: options.signer, plain: !options.titles });
     name = packageName(meeting);
     let folder = name;
-    for (let i = 2; folders.has(folder); i++) folder = `${name} (${i})`;
-    folders.add(folder);
+    for (let i = 2; folders.has(folder.toLowerCase()); i++) folder = `${name} (${i})`;
+    folders.add(folder.toLowerCase());
     files.push(...own.map((file) => (ids.length > 1 ? { ...file, name: `${folder}/${file.name}` } : file)));
   }
   const zip = await makeZip(files);
@@ -262,20 +262,29 @@ export async function holds(id, { sound, documents }) {
   return Boolean(meetings.get(id)) && meetings.holds(id, documents);
 }
 
+// Over a meeting that is here already, the text, the names and the summary come from the file. What the file doesn't have stays
+// as it is, such as the user's own notes or the sound. Unless the names were taken out in the file, because these can hold them.
 export async function add({ meeting, sound, documents, seal, check }) {
   const { id, when, created, changed, title, titleBy, category, categoryBy, tags, notes, keep, anonymised, parked, ticked, agenda, planned, noted, follows, ...rest } = meeting;
   const before = meetings.get(id);
-  let recording = null;
-  if (sound) {
+  const own = before && (before.anonymised || !meeting.anonymised) ? await meetings.load(id) : undefined;
+  const kept = (values) => Object.fromEntries(Object.entries(values).map(([key, value]) => [key, value ?? own?.[key]]));
+  const { previous, original, answers, fun, summary, marks } = rest;
+  const had = own?.recording && (await getRecording(own.recording));
+  // The same sound doesn't have to be stored again, and the one here has its own signature.
+  const isNew = Boolean(sound) && had?.blob.size !== sound.blob.size;
+  let recording = own?.recording ?? null;
+  if (isNew) {
     recording = crypto.randomUUID();
     await putRecording({ id: recording, blob: await ownCopy(sound.blob), peaks: sound.peaks, seconds: sound.seconds });
   }
-  for (const file of before ? await meetings.documentsOf(id) : []) await meetings.removeDocument(file.id);
-  await meetings.save({ id, ...rest, recording }, {
-    when, created, title, titleBy, category, categoryBy, tags, notes, keep, anonymised, parked, ticked, agenda, planned, noted, follows, seal,
-    bytes: sound?.blob.size, documents: [], photos: undefined, origin: { state: check.state, by: check.by, code: check.code, at: check.at },
+  for (const file of before ? await meetings.documentsOf(id) : []) if (!own || documents.some(({ name }) => name === file.name)) await meetings.removeDocument(file.id);
+  await meetings.save({ id, ...rest, ...kept({ previous, original, answers, fun, summary }), ...(own && !rest.segments.length && { segments: own.segments, names: own.names }), recording }, {
+    when, created, anonymised, ...kept({ title, titleBy, category, categoryBy, tags, notes, keep, parked, ticked, agenda, planned, noted, follows, marks }),
+    seal: isNew || !had ? seal : own.seal, bytes: isNew ? sound.blob.size : had?.blob.size, documents: [], photos: undefined, origin: { state: check.state, by: check.by, code: check.code, at: check.at },
   });
   for (const file of documents) await meetings.putDocument({ ...file, text: await readText(file.blob, file.name), id: crypto.randomUUID(), meeting: id });
+  if (own) await meetings.countDocuments(id);
   if (before?.recording) await meetings.dropRecordings([before.recording]);
   if (options.labels && !category && !anonymised) await label(id);
   await meetings.update(id, { changed }); // The time of the change itself, so that merging again sees no difference.

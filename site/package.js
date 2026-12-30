@@ -13,6 +13,9 @@ import { makeZip, readZip } from './zip.js';
 
 const FORMAT = 'thoth-meeting';
 const SIGNATURE = 'signature/';
+const GUIDE = 'how-to-check.txt';
+// What can be there besides the files that were signed. Files from before 2027 have a guide that wasn't.
+const UNSIGNED = new Set([GUIDE, ...['recording', 'contents'].flatMap((name) => [`${name}.txt`, `${name}.sig`, `${name}-key.pem`])].map((name) => SIGNATURE + name));
 const HOW = `How to check these signatures
 
 In Thoth: open Recordings, choose "Check a file" and pick the ZIP file.
@@ -36,7 +39,16 @@ const json = (value) => new Blob([JSON.stringify(value)], { type: 'application/j
 // What someone else gets of a meeting: what was said and what came out of it. The user's notes, marks, questions and tags
 // stay out, and so do earlier versions of the text. A list of what goes along, so that anything new stays out by itself.
 const SHARED = ['id', 'title', 'titleBy', 'source', 'date', 'duration', 'elapsed', 'model', 'live', 'batch', 'joined', 'at', 'when', 'created', 'changed', 'names', 'segments', 'summary', 'offRecord', 'anonymised', 'seal'];
-export const toShare = (meeting) => Object.fromEntries(SHARED.filter((key) => meeting[key] !== undefined).map((key) => [key, meeting[key]]));
+// The name of a file that was opened can say more than its title, and is also in the seal of its sound. So these stay out too, unless
+// the user wants names of files to tell what they hold.
+const OWN_SOURCE = /^(?:Meeting|Planned meeting|Sample|(?:Recording|Call|Photos) \d.*)$/;
+export function toShare(meeting, { titles = false } = {}) {
+  const shared = Object.fromEntries(SHARED.filter((key) => meeting[key] !== undefined).map((key) => [key, meeting[key]]));
+  if (titles) return shared;
+  if (shared.source !== undefined && !OWN_SOURCE.test(shared.source)) shared.source = 'Meeting';
+  if (shared.seal && readSeal(shared.seal).facts.File) delete shared.seal;
+  return shared;
+}
 
 // The files of one meeting. `sound` is its recording as { blob, peaks, seconds, sha256 }, if it goes along. A browser can
 // also send the names of files inside a ZIP to its maker (measured in Chromium 159). With `plain`, those files get a name
@@ -62,11 +74,12 @@ export async function meetingFiles(meeting, { sound, documents = [], signer, pla
   files.push(...about.map(({ file }, i) => ({ name: file, blob: documents[i].blob })));
   const { recording, terms, unsaved, saved, copied, origin, bytes, soundRemoved, receipt, words, people, language, photos: captions, ...facts } = meeting;
   files.push({ name: 'meeting.json', blob: json({ format: FORMAT, version: 1, ...facts, documents: about, ...(sound && { sound: { peaks: [...sound.peaks], seconds: sound.seconds } }) }) });
+  files.push({ name: `${SIGNATURE}${GUIDE}`, blob: new Blob([HOW]) });
   for (const file of files) Object.assign(file, await checksums(file.blob));
   if (seal && sound) files.push(...sealFiles('recording', seal));
   try {
     const contents = await makeSeal({ What: 'the contents of a meeting', Meeting: id, 'Signed by': signer }, files);
-    files.push(...sealFiles('contents', contents), { name: `${SIGNATURE}how-to-check.txt`, blob: new Blob([HOW]) });
+    files.push(...sealFiles('contents', contents));
   } catch {
     // This browser can't keep a key, for example in a private window. The files go without a signature.
   }
@@ -96,14 +109,19 @@ export const holdsMeetings = async (blob) => {
 export async function readPackage(blob) {
   const files = await readZip(blob);
   const found = [];
+  const bases = [];
   for (const name of files.keys()) {
     if (!isMeeting(name)) continue;
     const base = name.slice(0, -'meeting.json'.length);
+    bases.push(base);
     const get = async (file) => (files.has(base + file) ? files.get(base + file)() : undefined);
     const own = [...files.keys()].filter((file) => file.startsWith(base)).map((file) => file.slice(base.length));
     found.push(await readMeeting(get, own));
   }
   if (!found.length) throw new Error(t('This ZIP file holds no meetings from Thoth.'));
+  // Something next to the folders of the meetings belongs to none of them, so no signature covers it.
+  const loose = [...files.keys()].filter((name) => !bases.some((base) => name.startsWith(base)));
+  if (loose.length) for (const { check } of found) if (check.state !== 'unsigned') Object.assign(check, { state: 'changed', files: [...check.files, ...loose] });
   return found;
 }
 
@@ -149,7 +167,7 @@ export async function checkFiles(seal, get, own) {
     if (!file || (await checksums(file)).sha256 !== sum) wrong.push(name);
   }
   // Something that was added is a change too.
-  for (const name of own) if (!files.has(name) && !name.startsWith(SIGNATURE)) wrong.push(name);
+  for (const name of own) if (!files.has(name) && !UNSIGNED.has(name)) wrong.push(name);
   return { ...about, code: await codeOf(seal.key), state: wrong.length ? 'changed' : 'same', files: wrong };
 }
 

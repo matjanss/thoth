@@ -11,12 +11,13 @@ import {
 import { diarize, isQuiet, speakerFinder } from './diarize.js';
 import { dropEcho, joinTurns, planParts, splitPauses } from './calls.js';
 import { splitTurns } from './format.js';
-import { SPEAKERS, SPEECH } from './models.js';
+import { olderAddress, SPEAKERS, SPEECH } from './models.js';
 
 // The browser's own storage, as Transformers.js uses it by default.
 useStorage(
   async (address) => {
-    const response = await (await openModels()).match(address);
+    const models = await openModels();
+    const response = (await models.match(address)) ?? (await models.match(olderAddress(address)));
     if (response && /\.onnx_data/.test(address)) {
       response.arrayBuffer = async () => keepTrack(await Response.prototype.arrayBuffer.call(response));
     }
@@ -43,11 +44,12 @@ async function create(speech, dtype, download) {
   };
   // Without a callback, stored weights are read in one go, and `customCache` can keep track of them.
   const options = { device: 'webgpu', dtype, ...(download && { progress_callback }) };
-  const loadSpeech = () => pipeline('automatic-speech-recognition', SPEECH[speech].repo, options);
+  const loadSpeech = () => pipeline('automatic-speech-recognition', SPEECH[speech].repo, { ...options, revision: SPEECH[speech].revision });
   // Transformers.js doesn't know this model, but can load and run it when it is described as a custom one.
   const loadSpeakers = () =>
     PreTrainedModel.from_pretrained(SPEAKERS.repo, {
       ...options,
+      revision: SPEAKERS.revision,
       config: { model_type: 'custom', 'transformers.js_config': { use_external_data_format: true } },
     }).catch((error) => {
       console.warn('No speaker labels:', error);

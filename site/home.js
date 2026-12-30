@@ -6,6 +6,7 @@
 // - settings.json: a copy of the settings; see home-settings.js
 import { HOME } from './edition.js';
 import { writeFile } from './folder.js';
+import { cleanItem } from './shelf-items.js';
 
 export const SHELVES = ['recordings', 'documents', 'texts', 'meetings']; // In the order in which they are copied: a meeting comes after what it refers to.
 const AT_ONCE = 32; // Files that are read at the same time
@@ -80,7 +81,7 @@ export function openShelves(root) {
       item[key] = content.slice(0, content.size, value.type);
       read.set(item[key], value.$file);
     }
-    return item;
+    return cleanItem(shelf, item);
   }
 
   // The names of the .json files, without reading them

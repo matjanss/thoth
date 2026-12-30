@@ -111,7 +111,7 @@ test('a chosen folder reads like one of the browser', async () => {
   const file = (webkitRelativePath, content) => Object.assign(new Blob([content]), { webkitRelativePath });
   const top = folderOf([file('Old/Thoth data/meetings/m1.json', '{"id":"m1"}'), file('Old/Thoth data/settings.json', '{"at":1}'), file('Old/other.txt', '')]);
   const shelves = openShelves(await (await top.getDirectoryHandle('Old')).getDirectoryHandle('Thoth data'));
-  assert.deepEqual(await shelves.all('meetings'), [{ id: 'm1' }]);
+  assert.deepEqual(await shelves.all('meetings'), [{ id: 'm1', source: 'Meeting', created: 0, changed: 0 }]);
   assert.deepEqual(await shelves.all('documents'), []);
   assert.deepEqual(await shelves.readSettings(), { at: 1 });
 });

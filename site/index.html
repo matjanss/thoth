@@ -6,7 +6,7 @@
   <!-- Spelling checks, predictions and translations of a browser can send the text to its maker, so they are off. See also start.js. -->
   <meta name="google" content="notranslate">
   <!-- The browser itself refuses every other address. The workers aren't covered by this; net.js and sw.js guard them. -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' blob:; connect-src 'self'; media-src blob:; worker-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' blob:; connect-src 'self'; media-src blob:; worker-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'; trusted-types thoth">
   <meta name="referrer" content="no-referrer">
   <meta http-equiv="x-dns-prefetch-control" content="off">
   <meta name="theme-color" content="#0d3835">
@@ -477,8 +477,9 @@
             </label>
           </div>
           <p id="externalWarning" class="alert" role="alert" hidden><strong>Information may leak.</strong> An external AI service is run by another company. Whatever you paste or upload there leaves this computer, and that company may store it, read it or use it. Check first that you may share this meeting.</p>
+          <p id="clipboardHint" class="muted" hidden>Windows and macOS can share what you copy with your other devices, if you switched that on.</p>
           <label id="hideNamesLabel" class="check"><input id="hideNames" class="switch" type="checkbox"> Replace the names I gave with Speaker 1, Speaker 2 and so on</label>
-          <p id="hideNamesHint" class="muted">Names that people say aloud stay in the transcript.</p>
+          <p id="hideNamesHint" class="muted">Also where people say them aloud, and in the documents, the agenda and your own instructions. Thoth doesn't know every other name, such as that of a customer. It shows what still looks like one before you go on.</p>
           <details id="summaryMore" class="fold summaryOption">
             <summary>More options <span id="summaryRecap" class="muted"></span></summary>
             <div>
@@ -757,6 +758,8 @@
           <div class="setting">
             <label class="field">Remove personal data <select id="plan"></select></label>
             <p class="muted">For privacy rules such as the GDPR, which wants personal data kept no longer than needed but names no number of days: your organisation decides that. Thoth cleans up while it is open, so also when you next open it.</p>
+            <label class="field">Names that are always taken out <input id="planOthers" maxlength="5000" autocomplete="off" placeholder="For example: Anna de Vries, Bram Jansen"></label>
+            <p class="muted">When Thoth removes the names from a meeting, and when it replaces the names for an external AI service.</p>
             <div id="planCustom" hidden>
               <div class="pair">
                 <label class="field">Audio, after days <input id="planSound" type="number" min="0" max="3650" step="1" placeholder="Never"></label>
@@ -764,7 +767,6 @@
                 <label class="field">Everything, after days <input id="planAll" type="number" min="1" max="3650" step="1" placeholder="Never"></label>
               </div>
               <p class="muted">Counted from the date of the meeting. Empty is never, and 0 is as soon as you close the meeting. With the names, the audio, the documents and the photos go too, because a voice also tells who someone is. A recording that has no transcript yet keeps its audio. Meetings marked “Keep” are left alone.</p>
-              <label class="field">Names that are always taken out <input id="planOthers" maxlength="5000" autocomplete="off" placeholder="For example: Anna de Vries, Bram Jansen"></label>
               <label class="check"><input id="planGuess" class="switch" type="checkbox"> Also take out other words that look like a name</label>
               <p class="muted">Taken out are the names you gave the speakers, the names above, e-mail addresses, phone numbers and account numbers. Finding other names is a guess: some can stay, and a place or product can go. So the result is pseudonymous, not certainly anonymous: what someone says can still show who they are.</p>
               <label class="check"><input id="planFiles" class="switch" type="checkbox"> When everything goes, also remove the file that Thoth saved in your folder</label>
@@ -1016,7 +1018,17 @@ On a computer, all meetings stay in this browser, or in the folder you chose, un
     <form method="dialog">
       <h2 id="importTitle"></h2>
       <ul id="importList" class="checks"></ul>
-      <label id="trustRow" class="check"><input id="trust" class="switch" type="checkbox"> <span id="trustText"></span></label>
+      <div id="importHaveRow">
+        <label class="field">Meetings you already have <select id="importHave">
+          <option value="copy">Add as a separate copy</option>
+          <option value="replace">Replace with the one in the file</option>
+        </select></label>
+        <p id="importHaveHint" class="muted"></p>
+      </div>
+      <div id="trustRow">
+        <div id="trustList"></div>
+        <p class="muted">Only confirm a key that is the same as under “Signing” in the settings of the Thoth that made the file. The name next to it is what that Thoth calls itself.</p>
+      </div>
       <div class="row">
         <button id="importYes" value="yes" class="primary">Add</button>
         <button id="importNo" value="no">Cancel</button>

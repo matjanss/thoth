@@ -1,6 +1,7 @@
 // Takes names and other traces of people out of a meeting, and works out when a meeting has to be cleaned up.
 import { t } from './i18n.js';
 import { speakerName } from './format.js';
+import { isCommon } from './labels.js';
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -21,8 +22,40 @@ const PATTERNS = [
 ];
 
 const escape = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+// Names, and descriptions of a speaker, that are also words, in English or Dutch. Without a capital they are left alone.
+const WORDS = new Set(`will mark rose grace hope may june april bill rob jack frank pat sue dick faith joy dawn ivy lily daisy pearl ruby amber iris olive max art gene grant chase drew
+wade miles rich penny summer autumn guy ray don dean earl baker cook smith white black brown green gray young long king price stone wood hill banks bell day rice park
+wit witte zwart bruin groen jong groot klein lang kort bos berg dijk bakker visser smit mulder boer koning prins beer vos wolf haan mus bloem boom molen veld kok
+kuiper dekker schipper jager post brink bol vink tak pen roos iris merel fleur jet mies bas wil teun pot linde heide klant customer client interviewer voorzitter chair chairman host guest gast manager directeur director leverancier supplier baas boss collega
+colleague dokter doctor patient kandidaat candidate moderator notulist docent teacher student sales support team marketing finance speaker spreker`.split(/\s+/));
+const PARTICLES = new Set('van von der den de het ten ter te the and en und y et la le les el al di da du do dos del della bin ibn mr mrs ms dr'.split(' '));
+
+const withoutAccents = (text) => text.normalize('NFD').replace(/\p{M}/gu, '').normalize('NFC');
 // The parts of a name that can stand for the whole.
-const partsOfName = (name) => name.split(/\s+/).filter((part) => /^\p{Lu}/u.test(part) && part.length >= 3);
+const partsOfName = (name) => {
+  const parts = name.split(/[\s,()/&]+/).filter((part) => /^\p{L}/u.test(part) && !/^\p{L}\.?$/u.test(part) && !PARTICLES.has(part.toLowerCase().replace(/\.$/, '')));
+  // Somebody who types a name without capitals. A description, such as "someone from sales", is no name.
+  if (/\p{Lu}/u.test(name)) return parts.filter((part) => /^\p{Lu}/u.test(part));
+  return parts.length <= 2 ? parts.filter((part) => part.length >= 3 && !isCommon(part) && !WORDS.has(part.toLowerCase())) : [];
+};
+
+// The ways in which a name can be written: with or without capitals, accents and hyphen
+function waysToWrite(name) {
+  const tidy = name.normalize('NFC').trim().replace(/\s+/g, ' ');
+  const lower = tidy.toLowerCase();
+  const isWord = lower.split(' ').every((part) => isCommon(part) || WORDS.has(part));
+  const ways = [tidy];
+  if (/-\p{L}/u.test(tidy)) ways.push(tidy.replaceAll('-', ' '));
+  if (tidy.length >= 3) {
+    for (const way of [...ways]) {
+      ways.push(way.toUpperCase());
+      if (!isWord) ways.push(way.toLowerCase());
+      if (!/\p{Lu}/u.test(way)) ways.push(way.replace(/(?<!\p{L})\p{L}/gu, (first) => first.toUpperCase()));
+    }
+  }
+  return new Set([...ways, ...ways.map(withoutAccents)]);
+}
 
 // What looks like the name of a person in the texts, for the user to check: [{ name, count }], most frequent first.
 // Finding names without a language model is a guess, both ways.
@@ -48,27 +81,53 @@ export function guessNames(texts, given = []) {
 
 const letter = (i) => (i < 26 ? '' : letter(Math.floor(i / 26) - 1)) + String.fromCharCode(65 + (i % 26));
 
-// Makes the function that replaces every name. The same person gets the same replacement in the whole meeting.
-function replacer(speakers, others) {
-  const shown = new Map();
+// Finds every name in a text. `speakers` is a list of [name, what is shown instead], and the names in `others` become Person A,
+// B and so on. Gives { find, by } for replace(), or undefined without names. The same person gets the same replacement.
+function nameRule(speakers, others, say = t) {
+  const shown = new Map(); // Every way to write a name
   const add = (name, text) => {
-    for (const form of [name, ...partsOfName(name)]) if (form.trim() && !shown.has(form)) shown.set(form, text);
+    for (const form of [name, ...partsOfName(name)]) {
+      if (form.trim().length > 1) for (const way of waysToWrite(form)) if (!shown.has(way)) shown.set(way, text);
+    }
   };
-  for (const [name, text] of speakers) add(name, text);
+  for (const [name, text] of [...speakers].sort((a, b) => b[0].length - a[0].length)) add(name, text);
   let count = 0;
   for (const name of [...others].sort((a, b) => b.length - a.length)) {
-    if (shown.has(name)) continue;
-    const known = partsOfName(name).map((part) => shown.get(part)).find(Boolean);
-    add(name, known ?? t`Person ${letter(count++)}`);
+    if (shown.has(name.normalize('NFC'))) continue;
+    const known = partsOfName(name).map((part) => shown.get(part.normalize('NFC'))).find(Boolean);
+    add(name, known ?? say`Person ${letter(count++)}`);
   }
+  if (!shown.size) return undefined;
   const forms = [...shown.keys()].sort((a, b) => b.length - a.length);
-  const names = forms.length ? new RegExp(`(?<![\\p{L}\\p{N}])(?:${forms.map(escape).join('|')})(?![\\p{L}\\p{N}])`, 'gu') : undefined;
-  const rules = [...PATTERNS.map(({ find, shown: text }) => [find, () => text]), ...(names ? [[names, (name) => shown.get(name)]] : [])];
+  const any = (list) => list.map((form) => escape(form).replaceAll(' ', '\\s+')).join('|') || '(?!)';
+  // Of a double name, such as Jan-Willem, both halves go. Behind a name can be an s: Anna's, Annas. After two letters that
+  // would be another word too often.
+  const find = new RegExp(`(?<![\\p{L}\\p{N}])(?:\\p{Lu}[\\p{Ll}\\p{M}]+-)*(?:(?<long>${any(forms.filter((form) => form.length > 2))})(?:-\\p{Lu}[\\p{Ll}\\p{M}]+)*(?<s>[’'´]?[sS])?|(?<short>${any(forms.filter((form) => form.length === 2))})(?<apart>[’'´][sS])?)(?![\\p{L}\\p{N}])`, 'gu');
+  const by = (...match) => {
+    const { long, short, s, apart } = match.at(-1);
+    return `${shown.get((long ?? short).replace(/\s+/g, ' '))}${s || apart ? '’s' : ''}`;
+  };
+  return { find, by };
+}
 
-  const inText = (text) => rules.reduce((result, [find, by]) => result.replace(find, by), text ?? '');
+// Makes the function that takes names out of a text that goes to somebody else. See nameRule().
+export function nameHider(speakers, others, say) {
+  const rule = nameRule(speakers.filter(([name]) => !/^(?:Speaker|Person) \w+$/.test(name)), others, say);
+  return (text) => (rule ? text.normalize('NFC').replace(rule.find, rule.by) : text);
+}
+
+// What may still be a name after that: [name], the most frequent first.
+export const namesLeft = (texts) => guessNames(texts.map((text) => text.replace(/(?<!\p{L})\p{Lu}\p{L}* (?:\d+|[A-Z]{1,2}): /gu, '. ').replace(/\b(?:Speaker \d+|Person [A-Z]{1,2})\b/g, 'x'))).map(({ name }) => name);
+
+// Makes the function that replaces every name in a meeting.
+function replacer(speakers, others) {
+  const names = nameRule(speakers, others);
+  const rules = [...PATTERNS.map(({ find, shown: text }) => [find, () => text]), ...(names ? [[names.find, names.by]] : [])];
+
+  const inText = (text) => rules.reduce((result, [find, by]) => result.replace(find, by), (text ?? '').normalize('NFC'));
   // The timed words that make the subtitles. A name of two words becomes one word.
   const inWords = (words) => {
-    let list = words;
+    let list = words.map((word) => ({ ...word, text: word.text.normalize('NFC') }));
     for (const [find, by] of rules) {
       const starts = [];
       let text = '';
@@ -134,7 +193,7 @@ export function withoutPeople(meeting, others = []) {
     ...(meeting.notes && { notes: inText(meeting.notes) }),
     ...(meeting.agenda && { agenda: inText(meeting.agenda) }),
     ...(meeting.ticked && { ticked: meeting.ticked.map((tick) => ({ ...tick, text: inText(tick.text) })) }),
-    ...(meeting.tags && { tags: meeting.tags.filter(({ name }) => inText(name) === name && ![...first.keys(), ...others].some((other) => other.toLowerCase().split(/\s+/).includes(name.toLowerCase()))) }),
+    ...(meeting.tags && { tags: meeting.tags.filter(({ name }) => inText(name) === name.normalize('NFC') && ![...first.keys(), ...others].some((other) => other.toLowerCase().split(/\s+/).includes(name.toLowerCase()))) }),
   };
 }
 

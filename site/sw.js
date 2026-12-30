@@ -5,7 +5,7 @@ const FOLDER = new URL('./', location.href).pathname;
 const PREFIX = FOLDER.endsWith('/dev/') ? 'dev-thoth-' : 'thoth-';
 const APP = PREFIX + 'thoth-app-dev'.slice(6);
 const LIBRARIES = `${PREFIX}lib`;
-const FILES = ['./', 'style.css', 'start.js', 'app.js', 'i18n.js', 'lang/nl.js', 'lang/de.js', 'lang/es.js', 'lang/fr.js', 'lang/it.js', 'archive.js', 'device.js', 'documents.js', 'dom.js', 'hash.js', 'labels.js', 'library.js', 'lock.js', 'meetings.js', 'package.js', 'privacy.js', 'seal.js', 'zip.js', 'audio.js', 'calls.js', 'live.js', 'folder.js', 'home.js', 'home-door.js', 'home-settings.js', 'model-files.js', 'moving.js', 'storage.js', 'mp3.js', 'mp3-worker.js', 'recordings.js', 'tap.js', 'format.js', 'models.js', 'speakers.js', 'store.js', 'summary.js', 'summary-kinds.js', 'worker.js', 'writer.js', 'engine.js', 'markdown.js', 'net.js', 'diarize.js', 'edition.js', 'words.js', 'moments.js', 'ask.js', 'outline.js', 'parked.js', 'open-points.js', 'notes.js', 'agenda.js', 'desk.js', 'brief.js', 'change.js', 'ask-all.js', 'kinds.js', 'mindmap.js', 'extras.js', 'fun.js', 'quiet.js', 'price.json', 'witness.js', 'receipt.js', 'floating.js', 'photos.js', 'batches.js', 'place-batch.js', 'merge.js', 'merge-meetings.js', 'originals.js', 'minutes.js', 'word.js', 'opendocument.js', 'exports.js', 'map-files.js', 'xml.js', 'icon.svg', 'fonts/latin.woff2', 'fonts/latin-ext.woff2', 'manifest.webmanifest'];
+const FILES = ['./', 'style.css', 'start.js', 'app.js', 'i18n.js', 'lang/nl.js', 'lang/de.js', 'lang/es.js', 'lang/fr.js', 'lang/it.js', 'archive.js', 'device.js', 'documents.js', 'dom.js', 'hash.js', 'labels.js', 'library.js', 'lock.js', 'meetings.js', 'package.js', 'privacy.js', 'seal.js', 'zip.js', 'audio.js', 'calls.js', 'live.js', 'folder.js', 'home.js', 'home-door.js', 'home-settings.js', 'model-files.js', 'moving.js', 'storage.js', 'mp3.js', 'mp3-worker.js', 'recordings.js', 'tap.js', 'format.js', 'models.js', 'speakers.js', 'store.js', 'summary.js', 'summary-kinds.js', 'worker.js', 'writer.js', 'engine.js', 'markdown.js', 'net.js', 'shut.js', 'trusted.js', 'shelf-items.js', 'diarize.js', 'edition.js', 'words.js', 'moments.js', 'ask.js', 'outline.js', 'parked.js', 'open-points.js', 'notes.js', 'agenda.js', 'desk.js', 'brief.js', 'change.js', 'ask-all.js', 'kinds.js', 'mindmap.js', 'extras.js', 'fun.js', 'quiet.js', 'price.json', 'witness.js', 'receipt.js', 'floating.js', 'photos.js', 'batches.js', 'place-batch.js', 'merge.js', 'merge-meetings.js', 'originals.js', 'minutes.js', 'word.js', 'opendocument.js', 'exports.js', 'map-files.js', 'xml.js', 'icon.svg', 'fonts/latin.woff2', 'fonts/latin-ext.woff2', 'manifest.webmanifest'];
 
 // First needed when a recording starts, which can be without a connection. The other libraries come with the models.
 const MP3 = ['WasmMediaEncoder.min.js', 'mp3.wasm'].map((file) => `lib/wasm-media-encoders-0.7.0/${file}`);
@@ -31,7 +31,8 @@ const stored = async (store, request, options) => (await caches.open(store)).mat
 
 // GitHub Pages can't send rules along with a file, so they are added here. A worker doesn't follow the rule in index.html,
 // and that one can't forbid other sites to show Thoth inside a page of theirs.
-const MODEL_SITES = 'https://huggingface.co https://*.hf.co';
+// All models are in one folder there. The files themselves come from other addresses, to which that site refers.
+const MODEL_SITES = 'https://huggingface.co/onnx-community/ https://*.hf.co';
 const workerRule = (sites) => `default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self' blob: ${sites}`;
 const ruleFor = ({ mode, url }) => {
   const [, name] = /\/(worker|writer|mp3-worker)\.js$/.exec(new URL(url).pathname) ?? [];

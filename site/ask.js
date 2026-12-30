@@ -1,6 +1,6 @@
 // Questions about a meeting, as a text for the language model.
 import { english } from './i18n.js';
-import { briefly, withoutNames } from './summary.js';
+import { briefly, hiderFor, withoutNames } from './summary.js';
 import { speakerName, toMarkdown } from './format.js';
 
 const RULES = `# Instructions
@@ -33,8 +33,10 @@ export function askRequest(transcript, question) {
 }
 
 // The same for an external service, with the usual form of the transcript.
-export const askElsewhere = (transcript, question, hideNames) =>
-  [RULES.replace('[12:34]', '[00:12:34]'), toMarkdown(hideNames ? withoutNames(transcript) : transcript, english), '# End of transcript\n', questionText(question)].join('\n');
+export function askElsewhere(transcript, question, hideNames, others = []) {
+  const request = [RULES.replace('[12:34]', '[00:12:34]'), toMarkdown(hideNames ? withoutNames(transcript) : transcript, english), '# End of transcript\n', questionText(question)].join('\n');
+  return hideNames ? hiderFor(transcript, others)(request) : request;
+}
 
 // Cuts an answer at the times in it: [{ text, at }], where `at` is in seconds.
 export function findTimes(text) {

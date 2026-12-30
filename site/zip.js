@@ -58,6 +58,7 @@ export async function readZip(blob) {
   const start = tail.getUint32(end + 16, true);
   const directory = await bytesOf(blob, start, start + tail.getUint32(end + 12, true));
   const files = new Map();
+  const names = new Set();
   try {
     for (let i = 0, at = 0; i < tail.getUint16(end + 10, true); i++) {
       if (directory.getUint32(at, true) !== 0x02014b50) throw damaged();
@@ -69,8 +70,15 @@ export async function readZip(blob) {
       const name = new TextDecoder().decode(new Uint8Array(directory.buffer, at + 46, nameLength)).replaceAll('\\', '/');
       at += 46 + nameLength + directory.getUint16(at + 30, true) + directory.getUint16(at + 32, true);
       if (name.endsWith('/')) continue;
+      // Programs differ in which of the two they show, so nobody could say what is in the file.
+      const same = name.normalize('NFC').toLowerCase();
+      if (names.has(same)) throw new Error(t`This ZIP file holds “${name}” twice, so it can’t be trusted.`);
+      names.add(same);
       files.set(name, async () => {
         const local = await bytesOf(blob, header, header + 30);
+        // The name stands in two places. Some programs go by this one.
+        const own = new TextDecoder().decode(await blob.slice(header + 30, header + 30 + local.getUint16(26, true)).arrayBuffer()).replaceAll('\\', '/');
+        if (own !== name) throw damaged();
         const data = header + 30 + local.getUint16(26, true) + local.getUint16(28, true);
         const content = blob.slice(data, data + packed);
         if (content.size !== packed) throw damaged();

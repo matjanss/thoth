@@ -11,6 +11,16 @@ try {
 } catch {
   // This browser doesn't tell.
 }
+importScripts('./shut.js');
+// Nothing here needs another site.
+const browserFetch = self.fetch.bind(self);
+for (let at = self; at; at = Object.getPrototypeOf(at)) {
+  if (at !== self && !Object.hasOwn(at, 'fetch')) continue;
+  Object.defineProperty(at, 'fetch', { value: async (address, options) => {
+    if (new URL(address.url ?? address, location.href).origin !== location.origin) throw new TypeError('No permission');
+    return browserFetch(address, options);
+  } });
+}
 importScripts(`${FOLDER}WasmMediaEncoder.min.js`);
 
 const loading = self.WasmMediaEncoder.createEncoder('audio/mpeg', new URL(`${FOLDER}mp3.wasm`, location.href).href);

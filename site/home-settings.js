@@ -1,6 +1,7 @@
 // The settings always stay in the browser too, because the page needs them before it can reach a folder. The folder for
 // everything holds a copy, so that another browser, or this one after it was wiped, can take them over. The newest counts.
 import { home } from './home.js';
+import { PLANS } from './privacy.js';
 import { loadChoice, saveChoice, watchChoices } from './recordings.js';
 import { loadSettings, saveSettings, watchSettings } from './store.js';
 
@@ -25,14 +26,30 @@ const ITEM = { id: text, name: text, task: text, text, headings: flag, times: fl
 const isItem = (value) => isObject(value) && text(value.id) && text(value.name) && Object.keys(pick(value, ITEM)).length === Object.keys(value).length;
 const isChange = (value) => value === null || (isObject(value) && Object.keys(pick(value, ITEM)).length === Object.keys(value).length);
 const listOf = (fits) => (value) => Array.isArray(value) && value.every(fits);
+const days = (value) => typeof value === 'string' && /^\d{0,4}$/.test(value);
 const OPTIONS = {
-  plan: text, sound: text, names: text, all: text, others: text, signer: text,
+  plan: (value) => value === 'custom' || Object.hasOwn(PLANS, value), sound: days, names: days, all: days, others: text, signer: text,
   guess: flag, files: flag, labels: flag, keepSaved: flag, titles: flag,
   categories: listOf((value) => isObject(value) && text(value.name) && text(value.words)),
   kinds: listOf(isItem), levels: listOf(isItem),
   builtIn: (value) => isObject(value) && Object.values(value).every((part) => isObject(part) && Object.values(part).every(isChange)),
 };
-export const cleanOptions = (found) => pick(found, OPTIONS);
+export function cleanOptions(found) {
+  const { sound, names, all, ...options } = pick(found, OPTIONS);
+  if (!options.plan) return options;
+  // What a plan does has to be what its name says.
+  const rules = options.plan === 'custom' ? { sound: sound ?? '', names: names ?? '', all: all ?? '' } : PLANS[options.plan];
+  return { ...options, sound: rules.sound, names: rules.names, all: rules.all };
+}
+// What can remove meetings, with what counts for somebody who chose nothing. Anyone who can write in the folder can change these,
+// so they only count once the user agrees; see offerFolderPlan() in library.js.
+const REMOVING = { plan: 'off', sound: '', names: '', all: '', files: false, keepSaved: true };
+export function splitPlan(found, own = {}) {
+  const here = { ...REMOVING, ...pick(own, Object.fromEntries(Object.keys(REMOVING).map((key) => [key, () => true]))) };
+  const there = Object.fromEntries(Object.keys(REMOVING).filter((key) => key in found).map((key) => [key, found[key]]));
+  const differs = Object.entries(there).some(([key, value]) => value !== here[key]);
+  return { options: { ...found, ...here }, plan: differs ? there : undefined };
+}
 export const cleanSettings = (found) => Object.fromEntries(Object.entries(found).filter(([, value]) => ['string', 'number', 'boolean'].includes(typeof value)));
 const isSame = (a, b) => ['settings', ...COPIED].every((name) => JSON.stringify(a[name]) === JSON.stringify(b[name]));
 
@@ -46,7 +63,12 @@ export async function writeSettings() {
 export async function takeSettings(found) {
   const before = await collect();
   if (isObject(found.settings)) saveSettings(cleanSettings(found.settings));
-  if (isObject(found.options)) await saveChoice('options', { ...cleanOptions(found.options), trusted: (await loadChoice('options'))?.trusted ?? {} });
+  if (isObject(found.options)) {
+    const own = (await loadChoice('options')) ?? {};
+    const { options, plan } = splitPlan(cleanOptions(found.options), own);
+    await saveChoice('planThere', plan);
+    await saveChoice('options', { ...options, trusted: own.trusted ?? {} });
+  }
   const lines = new Map([...(Array.isArray(found.log) ? found.log : []), ...(before.log ?? [])].filter((line) => Number.isFinite(line?.at) && typeof line.text === 'string').map((line) => [`${line.at} ${line.text}`, line]));
   if (lines.size) await saveChoice('log', [...lines.values()].sort((a, b) => b.at - a.at).slice(0, LOG));
   await saveChoice('homeAt', found.at);

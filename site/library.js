@@ -18,6 +18,7 @@ import { lastTime, pointsFor } from './open-points.js';
 import { isPicture, placeInBatch, placeInMeeting, readPhoto } from './photos.js';
 import { PLANS } from './privacy.js';
 import { noteTaken } from './receipt.js';
+import { loadChoice, saveChoice } from './recordings.js';
 import { ownPem, codeOf, readSeal } from './seal.js';
 
 let app; // What this needs of the rest of Thoth; see the call in app.js
@@ -741,25 +742,39 @@ async function importMeetings(items, onRead) {
     if (check.state === 'same' && !check.who) unknown.set(check.code, check.by);
     const item = element('li', '');
     item.dataset.state = check.state;
-    const facts = [moment(meetings.timeOf(meeting)), sound ? t`${shortTime(meeting.duration)} of audio` : t('without audio'), documents.length && (documents.length === 1 ? t('1 document or photo') : t`${documents.length} documents and photos`), { new: '', newer: t('replaces the older version here'), same: t('already here, skipped'), double: t('also in another of these files, skipped') }[action]];
+    const facts = [moment(meetings.timeOf(meeting)), sound ? t`${shortTime(meeting.duration)} of audio` : t('without audio'), documents.length && (documents.length === 1 ? t('1 document or photo') : t`${documents.length} documents and photos`), { new: '', newer: t('you already have this meeting, and the one in the file is newer'), same: t('already here, skipped'), double: t('also in another of these files, skipped') }[action]];
     item.append(element('strong', meetings.titleOf(meeting)), element('span', facts.filter(Boolean).join(' · '), { className: 'muted' }), element('span', describe(check), { className: 'check-result' }));
     return item;
   }));
   $('trustRow').hidden = unknown.size === 0;
-  $('trust').checked = false;
-  $('trustText').textContent = unknown.size === 1
-    ? t`I recognise this key: ${[...unknown.keys()][0]}. It is the same as under “Signing” in the settings of the Thoth that made the file.`
-    : t`I recognise these keys: ${[...unknown.keys()].join('; ')}.`;
+  $('trustList').replaceChildren(...[...unknown].map(([code, by]) => {
+    const label = element('label', '', { className: 'check' });
+    label.append(element('input', '', { type: 'checkbox', className: 'switch', value: code }), element('span', by ? t`I recognise this key: ${code}. It calls itself “${by}”.` : t`I recognise this key: ${code}.`));
+    return label;
+  }));
+  const known = wanted.filter(({ action }) => action === 'newer');
+  const isOwn = ({ check }) => check.state === 'same' && check.who === t('this browser');
+  $('importHaveRow').hidden = known.length === 0;
+  $('importHave').value = known.every(isOwn) ? 'replace' : 'copy';
+  const cleaned = known.some(({ meeting }) => meeting.anonymised && !meetings.get(meeting.id)?.anonymised);
+  $('importHave').onchange = () => ($('importHaveHint').textContent = $('importHave').value === 'copy'
+    ? t('Your own meeting stays as it is.')
+    : t('The text, the names and the summary then come from the file, and your own corrections to them are gone. What the file doesn’t have stays, such as your notes, the audio and your documents.')
+      + (cleaned ? t(' But where the names were taken out in the file, these go as well, because they can hold names.') : ''));
+  $('importHave').onchange();
   $('importYes').hidden = wanted.length === 0;
   $('importNo').textContent = wanted.length ? t('Cancel') : t('Close');
   $('importDialog').returnValue = '';
   $('importDialog').showModal();
   const yes = await new Promise((resolve) => ($('importDialog').onclose = () => resolve($('importDialog').returnValue === 'yes')));
-  if ($('trust').checked) await archive.setOptions({ trusted: { ...options.trusted, ...Object.fromEntries([...unknown].map(([code, by]) => [code, by || t('a Thoth that you confirmed')])) } });
+  const confirmed = new Set([...$('trustList').querySelectorAll('input:checked')].map(({ value }) => value));
+  if (confirmed.size) await archive.setOptions({ trusted: { ...options.trusted, ...Object.fromEntries([...unknown].filter(([code]) => confirmed.has(code)).map(([code, by]) => [code, by || t('a Thoth that you confirmed')])) } });
   if (!yes) return;
+  const apart = $('importHave').value === 'copy';
   let count = 0;
   try {
     for (const item of wanted) {
+      if (apart && item.action === 'newer') item.meeting = { ...item.meeting, id: crypto.randomUUID(), title: t`${meetings.titleOf(item.meeting)} (copy)` };
       if (app.isBusyWith(item.meeting.id)) continue;
       if (wanted.length > 1) app.note(t`Adding meeting ${count + 1} of ${wanted.length}…`);
       await archive.add(item);
@@ -858,6 +873,34 @@ async function changePlan(changes) {
   if (agreed) await archive.setOptions(changes);
   if (agreed) await app.cleanUp();
   await showOptions();
+}
+
+// The clean-up settings of a folder can remove meetings, and anyone who can write in it can have changed them. So they only
+// count once the user has seen them. Resolves to whether they are in use now.
+export async function offerFolderPlan() {
+  const there = await loadChoice('planThere').catch(() => undefined);
+  if (!there) return false;
+  const now = { ...options, ...there };
+  const days = (label, value) => `${label}: ${value === '' ? t('Never') : value}`;
+  const what = [
+    ...(now.plan === 'off' ? [PLANS.off.name] : [days(t('Audio, after days'), now.sound), days(t('Names, after days'), now.names), days(t('Everything, after days'), now.all)]),
+    now.files && t('When everything goes, also remove the file that Thoth saved in your folder'),
+    !now.keepSaved && t('Meetings leave Thoth once they are saved in your archive folder'),
+  ].filter(Boolean).join('. ');
+  const before = { ...options };
+  Object.assign(options, there);
+  const due = now.plan === 'off' ? '' : archive.cleanupNow();
+  Object.assign(options, before);
+  const agreed = await app.ask({
+    title: t('Use the clean-up settings of the folder?'),
+    text: t`The folder has other settings for removing personal data than you have here. ${what}.`,
+    small: due ? t`With these settings, this happens right away: ${due}. It can’t be undone.` : t('Until you agree, your own settings stay.'),
+    yes: t('Use them'),
+  });
+  await saveChoice('planThere', undefined);
+  await archive.setOptions(agreed ? there : {}); // Also without a change, so that the folder gets what counts now.
+  if ($('settingsDialog').open) await showOptions();
+  return agreed;
 }
 
 export function setUpLibrary(hooks) {

@@ -2,13 +2,14 @@
 import { t } from './i18n.js';
 import { mix } from './calls.js';
 import { noteContact } from './receipt.js';
+import { startWorker } from './trusted.js';
 
 const PIECE = 60; // Seconds of finished sound to hand over at a time
 
 // `onPiece` gets what is new every few seconds: { blob, seconds }, with the length of everything so far. The pieces one after
 // the other are the MP3.
 export function mp3Writer(rate, onPiece) {
-  const worker = new Worker('./mp3-worker.js');
+  const worker = startWorker('./mp3-worker.js');
   let count = 0;
   let onAdded;
   let ended = false;

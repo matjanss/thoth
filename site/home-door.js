@@ -137,7 +137,7 @@ export async function chooseHome(ask, about) {
     title: t`Keep everything in “${picked.name}”?`,
     text: [
       about,
-      there && (there.length === 1 ? t('That folder already has data of Thoth, with 1 meeting. It is put together with what is here, and the settings in the folder are used.') : t`That folder already has data of Thoth, with ${there.length} meetings. It is put together with what is here, and the settings in the folder are used.`),
+      there && (there.length === 1 ? t('That folder already has data of Thoth, with 1 meeting. It is put together with what is here, and the settings in the folder are used. Thoth asks before it uses the ones for cleaning up.') : t`That folder already has data of Thoth, with ${there.length} meetings. It is put together with what is here, and the settings in the folder are used. Thoth asks before it uses the ones for cleaning up.`),
     ].filter(Boolean).join(' '),
     small: t('In the folder, these are ordinary files: everyone who can open the folder can read them. If it is synchronised, for example with OneDrive or iCloud, they leave this computer.'),
     yes: t('Move everything'),

@@ -27,6 +27,13 @@ The code and `site/index.html` hold the English texts. Each file in `site/lang` 
 
 `site/summary-kinds.js` holds the built-in kinds and detail levels, and what the user's changes do to them. `site/summary.js` makes the request for the model out of a kind, a level and the fixed rules. `site/kinds.js` is the part in the settings. Of a changed built-in kind, Thoth stores only the fields that differ, so the other fields follow later versions.
 
+## Rules that keep data in
+
+- **A new worker** starts with `startWorker()` from `site/trusted.js`, and its address goes in the list there. It loads `net.js` or `shut.js` first, and needs a rule in `site/sw.js`.
+- **A new model** goes in `site/models.js` with a fixed revision. `net.js` refuses every address that isn't in it.
+- **Text that leaves through the clipboard** goes through `nameHider()` in `site/privacy.js` and `mayGoOut()` in `site/app.js`.
+- **A new field of a meeting** gets its form in `site/shelf-items.js`, so that a damaged or foreign file in a folder can't break the page. If others may see it, add it to `toShare()` in `site/package.js` too.
+
 ## Publish
 
 There are two versions on one site:
