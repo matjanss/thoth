@@ -128,13 +128,16 @@ export function withoutPeople(meeting, others = []) {
     original: undefined,
     answers: undefined,
     fun: undefined,
+    noted: undefined,
     ...(meeting.marks && { marks: meeting.marks.map((mark) => (mark.note ? { ...mark, note: inText(mark.note) } : mark)) }),
     ...(meeting.notes && { notes: inText(meeting.notes) }),
+    ...(meeting.agenda && { agenda: inText(meeting.agenda) }),
+    ...(meeting.ticked && { ticked: meeting.ticked.map((tick) => ({ ...tick, text: inText(tick.text) })) }),
     ...(meeting.tags && { tags: meeting.tags.filter(({ name }) => inText(name) === name && ![...first.keys(), ...others].some((other) => other.toLowerCase().split(/\s+/).includes(name.toLowerCase()))) }),
   };
 }
 
-export const allTexts = ({ segments = [], summary, title, notes, marks = [], parked = [] }) => [...segments.map(({ text }) => text), summary?.text, title, notes, ...marks.map(({ note }) => note), ...parked.map((point) => point.text)].filter(Boolean);
+export const allTexts = ({ segments = [], summary, title, notes, agenda, marks = [], parked = [] }) => [...segments.map(({ text }) => text), summary?.text, title, notes, agenda, ...marks.map(({ note }) => note), ...parked.map((point) => point.text)].filter(Boolean);
 
 // Cleaning up
 

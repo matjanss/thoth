@@ -30,12 +30,20 @@ const isSameSeries = (a, b) => {
   return plain(a.title).trim() === plain(b.title).trim() || (series.length > 3 && series === seriesOf(b.title));
 };
 
+// The meetings before this one in its series, the last one first. They have the same title, or the user said which meeting
+// this one follows, and then the series of that one counts too.
+export function earlierOf(meeting, others, timeOf, seen = new Set()) {
+  const before = others.filter((other) => other.id !== meeting.id && !seen.has(other.id) && timeOf(other) < timeOf(meeting) && (other.id === meeting.follows || isSameSeries(other, meeting)));
+  for (const { id } of before) seen.add(id);
+  const from = before.find(({ id }) => id === meeting.follows);
+  return [...before, ...(from ? earlierOf(from, others, timeOf, seen) : [])].sort((a, b) => timeOf(b) - timeOf(a));
+}
+
 // What is still open for a meeting, the last meeting first: [{ from, index, point }]. A point that was ticked off in this
 // meeting stays in its list, so that the tick can be taken back.
 export function openPoints(meeting, others, timeOf) {
-  const earlier = others.filter((other) => other.id !== meeting.id && other.parked?.length && timeOf(other) < timeOf(meeting) && isSameSeries(other, meeting));
   const seen = new Set();
-  return earlier.sort((a, b) => timeOf(b) - timeOf(a)).flatMap((from) => from.parked.map((point, index) => ({ from, index, point }))).filter(({ point }) => {
+  return earlierOf(meeting, others, timeOf).flatMap((from) => (from.parked ?? []).map((point, index) => ({ from, index, point }))).filter(({ point }) => {
     const key = plain(point.text);
     if (seen.has(key)) return false;
     seen.add(key);

@@ -1,5 +1,6 @@
 import { around } from './moments.js';
 import { mainLanguage, shortTime, speakerName, toMarkdown } from './format.js';
+import { notesText } from './notes.js';
 
 // Who writes the summary. Thoth never contacts an external service: the user copies or uploads the text there.
 export const WRITERS = {
@@ -42,6 +43,15 @@ export const STYLES = {
         'Open questions: what was raised but not settled, and by whom, except what was parked.',
         `${PARKED}. Say who put it off.`,
       ],
+    },
+  },
+  filled: { // Only offered for a meeting with notes of the user
+    name: 'My rough notes, filled in',
+    task: 'Complete the rough notes that the user typed in this meeting with what was said',
+    format: {
+      short: 'Write one short sentence for each note.',
+      normal: 'Write one to three short points for each note, with the reasons that were given.',
+      full: 'Write for each note every point of substance, with who made it and who agreed or objected.',
     },
   },
   actions: {
@@ -228,6 +238,7 @@ function instructions({ style, kind, detail, times, own, brief, documents = [], 
   const form = has('template'); // Then the template says which sections there are.
   const sections = form ? undefined : standard;
   const wishes = own?.trim();
+  const filled = style === 'filled' && !kind;
   const parked = sections?.[detail].some((section) => section.startsWith(PARKED));
   return [
     '# Instructions',
@@ -238,6 +249,19 @@ function instructions({ style, kind, detail, times, own, brief, documents = [], 
     '',
     ...(sections ? [...sections[detail].map((section, i) => `${i + 1}. ${section}`), ''] : []),
     ...(kind ? [`The user calls this “${kind.name}”, and wants this in it:`, '', kind.text, ''] : []),
+    ...(filled ? [
+      'The lines under "Rough notes" say what the user wants to have in the notes:',
+      '',
+      ...(brief
+        ? ['- Go through them one by one, in their order. Start each with a heading that is only ## and its number, such as "## 1". Don\'t repeat the note itself.']
+        : ['- Go through them one by one, in their order. Start each with a heading: ## and the note, word for word as the user typed it, without the time in front of it.']),
+      '- Under the heading, write what was said about it. The user knows their own note, so add what it leaves out: what was meant, numbers, names, reasons and what came out of it.',
+      '- A time in front of a note is when the user typed it. What it is about was mostly said shortly before that.',
+      `- If nothing was said about a note, write only "${language === 'nl' ? 'Niet besproken.' : 'Not discussed.'}" under it.`,
+      `- After the last note, add the heading "## ${language === 'nl' ? 'Ook besproken' : 'Also discussed'}" with at most five important points that no note is about.`,
+      `- End with the heading "## ${language === 'nl' ? 'Actiepunten' : 'Action items'}" and ${ACTION_TABLE}.`,
+      '',
+    ] : []),
     ...(wishes ? ['The user also asks for the following. Where it differs from the format above, do what the user asks:', '', wishes, ''] : []),
     'Rules:',
     '',
@@ -272,6 +296,13 @@ export function withoutNames({ segments, names, date, marks, offRecord }) {
     return first.get(name);
   };
   return { date, offRecord, marks: marks?.map(({ at }) => ({ at })), segments: segments.map((s) => (s.speaker === undefined ? s : { ...s, speaker: same(s.speaker) })) };
+}
+
+// The names that the user gave, taken out of something the user typed. Also when only the first name is used.
+export function hideNamesIn(text, names = {}) {
+  const forms = Object.entries(names).filter(([, name]) => name).flatMap(([speaker, name]) => [name, name.split(/\s+/)[0]].filter((form) => form.length > 1).map((form) => [form, `Speaker ${Number(speaker) + 1}`]));
+  return forms.sort((a, b) => b[0].length - a[0].length)
+    .reduce((result, [form, shown]) => result.replace(new RegExp(`(?<![\\p{L}\\p{N}])${form.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}\\p{N}])`, 'giu'), shown), text);
 }
 
 const LONGEST = 60; // Seconds of one speaker that get a single time
@@ -313,10 +344,12 @@ export function summaryRequest(transcript, options) {
   const shown = options.hideNames ? withoutNames(transcript) : transcript;
   const language = options.language || mainLanguage(shown.segments);
   const marked = Boolean(shown.marks?.length);
+  const own = (text) => (options.hideNames ? hideNamesIn(text, transcript.names) : text);
   return [
     instructions({ ...options, marked }, language),
     ...(options.documents ?? []).map((file) => documentText(file, options.brief)),
     ...(marked ? [markedText(shown)] : []),
+    ...(options.style === 'filled' && !options.kind ? [notesText(own(options.notes ?? ''), options.noted?.map((line) => ({ ...line, text: own(line.text) })), options.brief)] : []),
     options.brief ? briefly(shown, options.times && options.style !== 'email') : toMarkdown(shown),
     '# End of transcript',
     '',

@@ -148,7 +148,7 @@ export const countDocuments = async (meeting) => {
 // Searching
 
 const factsText = (meeting) =>
-  plain([titleOf(meeting), meeting.source, meeting.category, ...(meeting.tags ?? []).map(({ name }) => name), ...(meeting.people ?? []), ...(meeting.documents ?? []), ...(meeting.photos ?? []), meeting.notes].filter(Boolean).join('\n'));
+  plain([titleOf(meeting), meeting.source, meeting.category, ...(meeting.tags ?? []).map(({ name }) => name), ...(meeting.people ?? []), ...(meeting.documents ?? []), ...(meeting.photos ?? []), meeting.agenda, meeting.notes].filter(Boolean).join('\n'));
 
 // The meetings in which all `words` occur, as a Map from id to a passage with the first of them that is in the text.
 export async function search(query, isStale = () => false) {

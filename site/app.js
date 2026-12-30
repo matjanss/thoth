@@ -16,7 +16,7 @@ import { KINDS, opensAs } from './documents.js';
 import { $, download, element, icon, megabytes } from './dom.js';
 import { holdsMeetings } from './package.js';
 import { labelRequest, readLabels } from './labels.js';
-import { askNames, attach, exportMeetings, importFiles, labelsOf, lengthOf, moment, openLibrary, refreshLibrary, removeMeetings, removeSound, setUpLibrary, showDetails, showOptions } from './library.js';
+import { askNames, attach, exportMeetings, importFiles, labelsOf, lengthOf, listedMeetings, moment, openLibrary, prepareMeeting, refreshLibrary, removeMeetings, removeSound, setUpLibrary, showDetails, showOptions } from './library.js';
 import * as meetings from './meetings.js';
 import { markdownElements } from './markdown.js';
 import { MODELS, SPEAKERS, SPEECH, SUMMARIES, summaryFits } from './models.js';
@@ -24,7 +24,12 @@ import * as store from './store.js';
 import { DEV } from './edition.js';
 import { addToList, correctSegments, lessonFrom, readList, reword } from './words.js';
 import { lengthText, momentsOf, momentText, turnsBefore } from './moments.js';
+import { agendaOf } from './agenda.js';
 import { askElsewhere, askRequest, findTimes } from './ask.js';
+import { askAllRequest, findPassages, findSources, newestSummaries, passagesOf, readWords, searchRequest, wordsOfQuestion } from './ask-all.js';
+import { changeRequest, cleanChange, IDEAS } from './change.js';
+import { closeDesk, followMeeting, openDesk, pauseDesk } from './desk.js';
+import { fillIn, linesOf } from './notes.js';
 import { PHRASES, playBingo, priceOf, readPhrases, UNITS } from './extras.js';
 import { cleanHaiku, cookies, DIRECTNESS, haikuRequest, readSaid, saidRequest, saidTable, syllables } from './fun.js';
 import { PAUSE, silenceMeter, WARN } from './quiet.js';
@@ -37,7 +42,7 @@ import { summaryBlocks, summarySheets, transcriptBlocks, transcriptSheets } from
 import { toMm, toOpml } from './map-files.js';
 import { canDraw, drawMap, mapPicture, mapPoints } from './mindmap.js';
 import { toOds, toOdt } from './opendocument.js';
-import { showPoints } from './open-points.js';
+import { readBrief, showBrief } from './open-points.js';
 import { keepTicks, parkedIn } from './parked.js';
 
 startWatching();
@@ -113,7 +118,8 @@ const RECENT = 6; // Meetings in the side panel of a computer
 let device; // What this computer has for writing summaries; see summaryFits()
 let writer; // The worker that does it
 let writing; // The summary being written: { id, text, waiting }, about the transcript with that id. `waiting` lasts until
-// the model is on this computer. With `question` it is an answer, and with `labels` a title and tags.
+// the model is on this computer. With `question` it is an answer, with `labels` a title and tags, with `change` another
+// version of the summary, and with `all` an answer about all meetings, which has no `id`.
 
 function showError(text = '') {
   $('error').textContent = text;
@@ -134,6 +140,9 @@ function refreshControls() {
   document.querySelectorAll('#summarise, #saveRequest').forEach((button) => (button.disabled = !hasText));
   if ($('writer').value === 'device' && (writing || recording || starting)) $('summarise').disabled = true;
   $('askGo').disabled = !hasText || Boolean(writing) || Boolean(recording) || starting;
+  $('changeGo').disabled = !hasText || Boolean(writing) || Boolean(recording) || starting;
+  $('askAllGo').disabled = Boolean(writing) || isRunning() || !askable().length;
+  $('desk').hidden = MOBILE || !recording;
   $('loadModel').disabled = $('summariser').disabled = Boolean(writing);
   document.querySelectorAll('#history button, #clearHistory, #sendAll').forEach((button) => (button.disabled = busy || Boolean(live)));
   document.querySelectorAll('#transcript :is(.edit, .remove, input)').forEach((node) => (node.disabled = busy || Boolean(live)));
@@ -171,6 +180,7 @@ function refreshControls() {
   $('rename').hidden = !meeting;
   $('more').hidden = !idle;
   $('again').hidden = !hasText || !audio || !supported;
+  $('prepareNext').hidden = !hasText;
   $('phoneActions').hidden = !idle || kind === 'planned';
   $('transcribeHere').hidden = kind !== 'recording' || !supported;
   $('transcribeHere').disabled = !audio;
@@ -576,6 +586,7 @@ function showTranscript(item) {
   showFacts('');
   showNames();
   showHistory();
+  offerNotes(true);
   showSummary();
   showAnswers();
   showFun();
@@ -1126,6 +1137,7 @@ function goOff(on, quiet) {
     session.offRecord.push(offNow());
     session.off = session.quiet = undefined;
     session.silence.reset(recorded);
+    pauseDesk();
     noteQuiet('');
     if (live) showMoments();
   }
@@ -1362,7 +1374,8 @@ function showRecorder() {
   $('off').setAttribute('aria-pressed', String(isOff));
   $('dock').classList.toggle('off', isOff);
   const quietly = $('quietNote').textContent && (session.quiet ? 'Paused, because nobody talked.' : 'Nobody has talked for 5 minutes.');
-  const text = quietly ? quietly : isOff ? `Off the record for ${shortTime(recorded - session.off)}. Thoth hears nothing.` : [length && `${length} marked`, $('price').checked && priceAt(recorded)].filter(Boolean).join(' · ') || 'Recording';
+  const { nudge, line } = session.desk;
+  const text = quietly ? quietly : isOff ? `Off the record for ${shortTime(recorded - session.off)}. Thoth hears nothing.` : nudge ? nudge : [line, length && `${length} marked`, $('price').checked && priceAt(recorded)].filter(Boolean).join(' · ') || 'Recording';
   showListening(isOff, session.quiet);
   floating?.show({ clock, isOff, text });
 }
@@ -1862,6 +1875,7 @@ async function startRecorder() {
       drawWaveform();
       if (live) showLive();
       checkSilence(levels);
+      if (!MOBILE && session) session.desk = followMeeting(levels, recorded, 60 * Number($('talk').value));
       checkLimit();
     };
     const onSound = (blocks, rate) => {
@@ -1873,7 +1887,8 @@ async function startRecorder() {
     };
     recording = await startRecording(source, { onLevel, onMicLost, onSound });
 
-    session = { marks: [], offRecord: [], off: undefined, meeting, silence: silenceMeter(), photos: 0, adding: Promise.resolve() };
+    session = { marks: [], offRecord: [], off: undefined, meeting, silence: silenceMeter(), photos: 0, adding: Promise.resolve(), desk: {} };
+    if (!MOBILE) await prepareDesk(meeting);
     if (recording.tapped && $('live').checked && !MOBILE) startLive(`${source === 'mic' ? 'Recording' : 'Call'} ${new Date().toLocaleString()}`, meeting);
     else if ($('live').checked && !MOBILE) showError('This browser could not show the text while recording. The recording is transcribed when it ends.');
   } catch (error) {
@@ -1901,6 +1916,8 @@ async function startRecorder() {
   if (session.off !== undefined) session.offRecord.push(offNow());
   const { marks, offRecord, adding } = session;
   session = pressed = undefined;
+  closeDesk();
+  keepNotes(meeting);
   noteQuiet('');
   $('dock').classList.remove('off');
   showListening(false);
@@ -1929,6 +1946,22 @@ async function startRecorder() {
     if (!worker) await checkModel();
     openAudio(mic, name, { call, sound, at, meeting, begun, marks, offRecord });
   }
+}
+
+// What the user types during the recording is kept with the meeting as soon as the archive has it.
+const typed = new Map(); // From the id of a meeting to its { notes, noted }
+function keepNotes(id) {
+  const notes = typed.get(id);
+  if (!notes || !meetings.get(id)) return;
+  typed.delete(id); // First, because this function is called again for every change in the archive.
+  meetings.update(id, notes).catch(() => showError('This browser could not save your notes. Copy them before you close the page.'));
+}
+
+async function prepareDesk(id) {
+  const meeting = meetings.get(id);
+  const documents = meeting ? await meetings.documentsOf(id).catch(() => []) : [];
+  openDesk({ agenda: agendaOf(meeting, documents), total: meeting?.planned ? meeting.planned * 60 : limit, notes: meeting?.notes, noted: meeting?.noted, keep: (notes) => typed.set(id, notes) });
+  if (meeting) showDetails(); // The notes are in one place at a time.
 }
 
 // Subtitles
@@ -2004,12 +2037,13 @@ function showTools() {
     $(`${view}View`).hidden = view !== chosen;
     $(`${view}Tab`).setAttribute('aria-pressed', String(view === chosen));
   }
-  const hasSummary = chosen === 'summary' && !$('summaryResult').hidden && !(writing && writing.id === current?.id && !writing.labels);
+  const hasSummary = chosen === 'summary' && Boolean(current?.summary?.text) && !$('summaryResult').hidden && !(writing && writing.id === current?.id && !writing.labels);
   $('undo').hidden = chosen !== 'text' || busy || Boolean(live) || earlier.length === 0;
   $('copy').hidden = !(hasSummary || (chosen === 'text' && current?.segments.length));
   $('mapToggle').hidden = !hasSummary || !canDraw(current.summary.text);
   $('summaryNew').hidden = !hasSummary || Boolean(writing);
-  $('openPoints').hidden = !$('openPointsList').children.length || !(chosen === 'details' || recording);
+  $('summaryUndo').hidden = !hasSummary || Boolean(writing) || !summariesBefore.get(current?.id)?.length;
+  $('openPoints').hidden = !$('brief').children.length || !(chosen === 'details' || recording);
 }
 for (const view of ['text', 'cue', 'summary', 'ask', 'details', 'fun']) $(`${view}Tab`).addEventListener('click', () => showTab(view));
 
@@ -2094,6 +2128,11 @@ for (const [id, act] of [
     act(current.id);
   });
 }
+
+$('prepareNext').addEventListener('click', () => {
+  $('more').open = false;
+  prepareMeeting(meetings.get(current.id));
+});
 
 // A menu closes with Escape and with a click anywhere else.
 for (const menu of document.querySelectorAll('.menu')) {
@@ -2357,8 +2396,29 @@ const buildRequest = () =>
     hideNames: $('hideNames').checked && $('writer').value !== 'device',
     brief: $('writer').value === 'device',
     own: $('own').value,
-    documents: files.filter(({ use, text }) => use && text),
+    documents: [...files.filter(({ use, text }) => use && text), ...typedAgenda()],
+    notes: meetings.get(current.id)?.notes,
+    noted: meetings.get(current.id)?.noted,
   });
+
+// The agenda that the user typed counts as a document, unless there is one already.
+function typedAgenda() {
+  const agenda = meetings.get(current.id)?.agenda;
+  return agenda && !files.some(({ kind, use, text }) => kind === 'agenda' && use && text) ? [{ kind: 'agenda', name: 'Agenda', text: agenda }] : [];
+}
+
+// The kind of summary that fills in the user's notes is only there if there are any. With `fresh`, it is also chosen
+// for a meeting in which the user typed notes, without changing the kind that Thoth remembers.
+function offerNotes(fresh) {
+  const { notes, noted } = meetings.get(current?.id) ?? {};
+  const has = linesOf(notes).length > 0;
+  const option = $('style').querySelector('[value=filled]');
+  option.hidden = option.disabled = !has;
+  const before = $('style').value;
+  if (before === 'filled' && (!has || fresh)) listKinds(store.loadSettings().style ?? 'notes');
+  if (has && fresh && noted?.some(({ at }) => at !== undefined) && !current.summary) $('style').value = 'filled';
+  if ($('style').value !== before) showSummaryOptions();
+}
 
 function showFiles() {
   showSummaryRecap();
@@ -2460,6 +2520,7 @@ function showWriters() {
   }[fits()];
   showSummaryOptions();
   showAsk();
+  showAskAll();
   showFun();
   showModels();
 }
@@ -2478,6 +2539,7 @@ function endWriting() {
   writing = undefined;
   showSummary();
   showAnswers();
+  showAskAll();
   showFun();
   showModels();
   refreshControls();
@@ -2486,13 +2548,14 @@ function endWriting() {
 
 // The summary of the transcript on screen, also while it is being written.
 function showSummary() {
-  const own = Boolean(writing) && writing.id === current?.id && !writing.question;
+  const own = Boolean(writing) && writing.id === current?.id && !writing.question && !writing.all;
   const fresh = own && !writing.labels; // While it chooses a title and tags, the summary is there already.
-  const text = fresh && writing.text ? writing.text : current?.summary?.text;
+  const text = fresh && writing.text ? (writing.lines ? fillIn(writing.text, writing.lines) : writing.text) : current?.summary?.text;
   $('summaryWork').hidden = !own;
   $('summaryResult').hidden = !text || (choosing && !fresh);
   $('summaryForm').hidden = own || (Boolean(text) && !choosing);
   $('summaryCancel').hidden = !choosing;
+  $('changeForm').hidden = own || !canWrite();
   const { by, date, cut, seconds } = current?.summary ?? {};
   $('summaryBy').textContent = fresh ? '' : `Written on this computer by ${by}${seconds ? ` in ${shortTime(seconds)} min` : ''}, ${date}.${cut ? ' It stopped early.' : ''}`;
   $('summaryText').replaceChildren(...(fresh ? markdownElements(text ?? '') : answerText(text ?? '')));
@@ -2547,19 +2610,27 @@ document.querySelectorAll('[data-map]').forEach((button) => {
   });
 });
 
-// What was parked in earlier meetings with the same title. Open at first for a meeting that still has to begin.
-let pointsOf; // The meeting that the list is for
-function showOpenPoints() {
+// The brief: what came out of earlier meetings of the same series. Open at first for a meeting that still has to begin.
+let briefFor; // The meeting that the brief is for
+async function showOpenPoints() {
   const meeting = meetings.get(current?.id);
-  const left = showPoints($('openPointsList'), meeting);
+  const brief = meeting && (await readBrief(meeting));
+  if (meeting?.id !== current?.id) return;
+  const left = brief ? showBrief($('brief'), meeting, brief, (id) => openMeeting(id, 'summary')) : ($('brief').replaceChildren(), {});
   showTools();
-  $('openPointsTitle').textContent = left ? `${left} ${left === 1 ? 'point' : 'points'} parked in earlier meetings` : 'Everything parked in earlier meetings is settled';
-  if (pointsOf === meeting?.id) return;
-  pointsOf = meeting?.id;
+  $('openPointsTitle').textContent = ['From earlier meetings', left.actions && `${left.actions} open ${left.actions === 1 ? 'action' : 'actions'}`, left.points && `${left.points} parked`].filter(Boolean).join(' · ');
+  if (briefFor === meeting?.id) return;
+  briefFor = meeting?.id;
   $('openPoints').open = Boolean(meeting) && meetings.kindOf(meeting) !== 'transcript';
 }
 
-async function keepSummary({ id, text, started, labels, question, fun }, cut) {
+async function keepSummary({ id, text: written, started, labels, question, fun, all, change, lines, style, language }, cut) {
+  if (all) return; // Only on screen; see continueAll()
+  if (change && cut) {
+    if (current?.id === id) showError('The summary stays as it was, because the new version was not finished.');
+    return;
+  }
+  const text = change ? cleanChange(written) : lines ? fillIn(written, lines, { complete: !cut, language }) : written;
   if (fun) {
     if (!cut) await keepFun(id, fun, text); // Half a haiku is no haiku.
     return;
@@ -2571,14 +2642,26 @@ async function keepSummary({ id, text, started, labels, question, fun }, cut) {
   if (question) {
     const answer = { question, text: text.trim(), by: summariser().name, date: new Date().toLocaleString(), cut };
     item.answers = [answer, ...(item.answers ?? [])];
-  } else item.summary = { text: text.trim(), by: summariser().name, date: new Date().toLocaleString(), cut, seconds: started && (performance.now() - started) / 1000 };
+  } else {
+    if (item.summary) summariesBefore.set(id, [...(summariesBefore.get(id) ?? []), item.summary].slice(-10));
+    item.summary = { text: text.trim(), by: summariser().name, date: new Date().toLocaleString(), cut, seconds: started && (performance.now() - started) / 1000, style: change ? item.summary?.style : style };
+  }
   const parked = question ? undefined : parkedIn(item.summary.text);
   const extra = parked && { parked: keepTicks(parked, meetings.get(id)?.parked) };
   if (meetings.get(id)) await meetings.save(item, extra).catch(() => showError('This browser could not save what the model wrote. Copy it before you close the page.'));
 }
 
+// The versions before a change, until the page closes. Not kept longer, because they can hold what the user took out.
+const summariesBefore = new Map();
+$('summaryUndo').addEventListener('click', () => {
+  current.summary = summariesBefore.get(current.id).pop();
+  const parked = parkedIn(current.summary.text);
+  meetings.save(current, parked && { parked: keepTicks(parked, meetings.get(current.id)?.parked) }).catch(() => showError('This browser could not save the summary.'));
+  showSummary();
+});
+
 const step = (text, progress) => {
-  const place = writing?.fun ? 'fun' : writing?.question ? 'ask' : 'summary';
+  const place = writing?.all ? 'askAll' : writing?.fun ? 'fun' : writing?.question ? 'ask' : 'summary';
   $(`${place}Step`).textContent = text;
   if (progress === undefined) $(`${place}Progress`).removeAttribute('value');
   else $(`${place}Progress`).value = progress;
@@ -2598,7 +2681,7 @@ const writerHandlers = {
     writing.waiting = false;
     writing.started ??= performance.now();
     store.setWriting(true);
-    if (!writing.labels) step(done < 1 ? 'Reading the transcript…' : writing.question ? 'Writing the answer…' : 'Writing the summary…', done < 1 ? done : undefined);
+    if (!writing.labels) step(done < 1 ? (writing.all ? 'Reading what was found…' : writing.change ? 'Reading…' : 'Reading the transcript…') : writing.finding ? 'Choosing words to search for…' : writing.question ? 'Writing the answer…' : 'Writing the summary…', done < 1 ? done : undefined);
   },
   text({ text }) {
     writing.text += text;
@@ -2607,13 +2690,18 @@ const writerHandlers = {
     requestAnimationFrame(() => {
       if (!writing) return;
       writing.drawing = false;
-      if (writing.fun) showFun();
+      if (writing.all) showAskAll();
+      else if (writing.fun) showFun();
       else if (writing.question) showAnswers();
       else showSummary();
     });
   },
   async done({ stopped, cut }) {
-    const { id, text, labels, question, begun } = writing;
+    const { id, text, labels, question, begun, all, change, lines } = writing;
+    if (all) {
+      await continueAll(stopped, cut);
+      return;
+    }
     if (labels) {
       const found = !stopped && readLabels(text, archive.options.categories);
       if (found) await archive.applyLabels(id, found, {}, 'model');
@@ -2622,7 +2710,7 @@ const writerHandlers = {
     }
     await keepSummary(writing, stopped || cut);
     if (!writing) return;
-    if (question || stopped || cut || !archive.options.labels || !meetings.get(id)) {
+    if (question || change || stopped || cut || !archive.options.labels || !meetings.get(id)) {
       endWriting();
       return;
     }
@@ -2631,7 +2719,7 @@ const writerHandlers = {
     writing = { id, text: '', labels: true, begun };
     step('Choosing a title, a category and tags…');
     showSummary();
-    writer.postMessage({ type: 'write', model: $('summariser').value, request: labelRequest(text, categories, $('notes').value || meetings.get(id).language), mayDownload: false });
+    writer.postMessage({ type: 'write', model: $('summariser').value, request: labelRequest(lines ? fillIn(text, lines) : text, categories, $('notes').value || meetings.get(id).language), mayDownload: false });
   },
   tooLong() {
     const { question } = writing;
@@ -2640,12 +2728,17 @@ const writerHandlers = {
   },
   // Part of the stored model is gone, for example because the browser made room. Starting again asks the user.
   async missing() {
-    const { id, question, fun } = writing;
+    const { id, question, fun, all, change } = writing;
     dropWriter();
     await refreshStorage();
+    if (all) {
+      askAll(question);
+      return;
+    }
     if (id !== current?.id) return;
     if (fun) makeFun(fun);
     else if (question) ask(question);
+    else if (change) changeSummary(change);
     else writeSummary();
   },
   error({ text }) {
@@ -2660,14 +2753,29 @@ const writerHandlers = {
   },
 };
 
-const writeSummary = () => startWriting({}, () => ({ request: buildRequest() }));
+const writeSummary = () => {
+  const style = $('style').value;
+  const { notes } = meetings.get(current.id) ?? {};
+  return startWriting({ style, ...(style === 'filled' && { lines: linesOf(notes), language: $('notes').value || mainLanguage(current.segments) }) }, () => ({ request: buildRequest() }));
+};
+const changeSummary = (wish) => startWriting({ change: wish }, () => ({ request: changeRequest(current, wish, $('changeTranscript').checked) }));
+$('changeIdeas').append(...IDEAS.map((idea) => new Option(idea)));
+$('changeForm').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const wish = $('change').value.trim();
+  if (!wish || $('changeGo').disabled) return;
+  await changeSummary(wish);
+  if (!writing) return;
+  $('change').value = '';
+  $('changeTranscript').checked = false;
+});
 
 // `job` is added to `writing`, and `build` gives what the worker needs.
 async function startWriting(job, build) {
   showError();
   if (writing) return;
   const begun = Date.now();
-  const { id } = current;
+  const id = job.all ? undefined : current.id;
   const model = $('summariser').value;
   const mayDownload = !stored[model]?.complete;
   if (mayDownload) {
@@ -2683,7 +2791,7 @@ async function startWriting(job, build) {
     ))) return;
     navigator.storage?.persist?.().catch(() => {});
   }
-  if (current?.id !== id || writing || busy || recording) return; // Something else began in the meantime.
+  if ((!job.all && current?.id !== id) || writing || busy || recording) return; // Something else began in the meantime.
   // The speech models make room in memory, and load again when they are needed.
   dropWorker();
   setModel('unknown');
@@ -2694,15 +2802,16 @@ async function startWriting(job, build) {
     writer.onerror = (event) => writing && writerHandlers.error({ text: event.message || 'it did not start' });
   }
   writing = { id, text: '', waiting: true, begun, ...job };
-  if (!job.question) choosing = false;
+  if (!job.question && !job.change) choosing = false;
   step('Starting the summary model…');
   writer.postMessage({ type: 'write', model, mayDownload, ...build() });
   showSummary();
   showAnswers();
+  showAskAll();
   showFun();
   refreshControls();
   updateWakeLock();
-  $(job.fun ? 'funWork' : job.question ? 'askWork' : 'summaryWork').scrollIntoView({ block: 'nearest' });
+  $(job.all ? 'askAllWork' : job.fun ? 'funWork' : job.question ? 'askWork' : 'summaryWork').scrollIntoView({ block: 'nearest' });
 }
 
 // Questions
@@ -2720,30 +2829,34 @@ function showAsk() {
 
 // Markdown, with buttons for the times in it.
 function answerText(text) {
-  const nodes = markdownElements(text);
+  return withButtons(markdownElements(text), (piece) => {
+    const parts = findTimes(piece).map(({ text: part, at }) => {
+      if (at === undefined || !audio || at > audio.duration) return part;
+      return element('button', part, { type: 'button', className: 'jump', title: 'Listen from here', onclick: () => playFrom(at) });
+    });
+    // A button needs no brackets around it.
+    for (let i = 1; i < parts.length - 1; i++) {
+      if (typeof parts[i] === 'string' || !/\[$/.test(parts[i - 1]) || !/^\]/.test(parts[i + 1])) continue;
+      parts[i - 1] = parts[i - 1].slice(0, -1);
+      parts[i + 1] = parts[i + 1].slice(1);
+    }
+    return parts;
+  });
+}
+
+// Replaces every piece of text in `nodes` by what `cut` makes of it.
+function withButtons(nodes, cut) {
   for (const node of nodes) {
     const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
     const texts = [];
     while (walker.nextNode()) texts.push(walker.currentNode);
-    for (const piece of texts) {
-      const parts = findTimes(piece.data).map(({ text: part, at }) => {
-        if (at === undefined || !audio || at > audio.duration) return part;
-        return element('button', part, { type: 'button', className: 'jump', title: 'Listen from here', onclick: () => playFrom(at) });
-      });
-      // A button needs no brackets around it.
-      for (let i = 1; i < parts.length - 1; i++) {
-        if (typeof parts[i] === 'string' || !/\[$/.test(parts[i - 1]) || !/^\]/.test(parts[i + 1])) continue;
-        parts[i - 1] = parts[i - 1].slice(0, -1);
-        parts[i + 1] = parts[i + 1].slice(1);
-      }
-      piece.replaceWith(...parts);
-    }
+    for (const piece of texts) piece.replaceWith(...cut(piece.data));
   }
   return nodes;
 }
 
 function showAnswers() {
-  const own = Boolean(writing?.question) && !writing.fun && writing.id === current?.id;
+  const own = Boolean(writing?.question) && !writing.fun && !writing.all && writing.id === current?.id;
   $('askWork').hidden = !own;
   const cards = (current?.answers ?? []).map((answer) => {
     const card = element('article', '');
@@ -2781,6 +2894,133 @@ $('askForm').addEventListener('submit', async (event) => {
     await navigator.clipboard.writeText(askElsewhere(current, question, $('hideNames').checked));
     noteTaken(current.id, 'Copied the transcript for an external AI service');
     $('askHint').textContent = 'Copied. Thoth sends nothing itself: paste it where you want.';
+  } catch {
+    showError('The browser did not allow copying.');
+  }
+});
+
+// Questions about all meetings, or those that the filters leave. The answers stay on screen until the page closes: kept
+// longer, they would tell about meetings that were deleted or lost their names.
+
+let allAnswers = []; // [{ question, text, sources, by, date, cut }]
+const askable = () => listedMeetings().filter(({ words }) => words);
+
+// First the model thinks of words to search for, then Thoth searches, and then the model reads what was found.
+const askAll = (question) => startWriting({ all: true, question, finding: true, ids: askable().map(({ id }) => id) }, () => ({ request: searchRequest(question) }));
+
+async function passagesFor(question, ids, more) {
+  const list = [];
+  for (const id of ids) {
+    const meeting = await meetings.load(id).catch(() => undefined);
+    if (meeting) list.push({ id, title: meetings.titleOf(meeting), when: meetings.timeOf(meeting), passages: passagesOf(meeting) });
+  }
+  const words = wordsOfQuestion(question);
+  const found = findPassages(list, words, more);
+  return found.length || words.length ? found : newestSummaries(list);
+}
+
+async function continueAll(stopped, cut) {
+  const own = writing;
+  const { question, text, finding, ids, sources } = own;
+  if (finding && !stopped) {
+    step('Searching your meetings…');
+    const found = await passagesFor(question, ids, readWords(text));
+    if (writing !== own) return; // Stopped in the meantime
+    if (found.length) {
+      Object.assign(writing, { finding: false, text: '', sources: found.map(({ passages, ...source }) => ({ ...source, anonymised: meetings.get(source.id)?.anonymised })) });
+      writer.postMessage({ type: 'write', model: $('summariser').value, mayDownload: false, request: askAllRequest(question, found) });
+      return;
+    }
+    allAnswers.unshift({ question, text: 'Nothing in these meetings fits this question. Try other words.', sources: [] });
+  } else if (!finding && text.trim()) allAnswers.unshift({ question, text: text.trim(), sources, by: summariser().name, cut: stopped || cut });
+  endWriting();
+}
+
+async function openAt(id, at) {
+  if (!(await openMeeting(id, at === undefined ? 'summary' : 'text')) || at === undefined) return;
+  const index = current.segments.findLastIndex(({ start }) => start <= at + 1);
+  paragraphs()[index]?.scrollIntoView({ block: 'center' });
+  paragraphs()[index]?.querySelector('.listen').focus({ preventScroll: true });
+  if (audio) player.currentTime = at;
+}
+
+const sourceName = ({ title, when }) => `${title}, ${new Date(when).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}`;
+
+function allAnswerCard({ question, text, sources, by, cut }, remove) {
+  const card = element('article', '');
+  const row = element('div', '', { className: 'row' });
+  row.append(element('h3', question, { className: 'grow' }));
+  if (remove) {
+    const button = element('button', '', { type: 'button', className: 'quiet', title: 'Delete', ariaLabel: 'Delete this answer', onclick: remove });
+    button.append(icon('bin'));
+    row.append(button);
+  }
+  const known = sources.filter(({ id }) => meetings.get(id));
+  const used = new Set();
+  const nodes = withButtons(markdownElements(text), (piece) => findSources(piece, known).map(({ text: part, number, at }) => {
+    if (number === undefined) return part;
+    used.add(number);
+    const source = known.find((one) => one.number === number);
+    return element('button', part, { type: 'button', className: 'jump source', title: sourceName(source), onclick: () => openAt(source.id, at) });
+  }));
+  card.append(row, ...nodes);
+  if (used.size) {
+    const list = element('ul', '', { className: 'sources' });
+    list.append(...known.filter(({ number }) => used.has(number)).map((source) => {
+      const item = element('li', `${source.number} `);
+      item.append(element('button', sourceName(source), { type: 'button', className: 'jump', onclick: () => openAt(source.id) }));
+      return item;
+    }));
+    card.append(list);
+  }
+  if (by) card.append(element('p', `${by}.${cut ? ' It stopped early.' : ''}`, { className: 'muted' }));
+  return card;
+}
+
+function showAskAll() {
+  const here = canWrite();
+  const count = askable().length;
+  const own = Boolean(writing?.all);
+  $('askAllWarning').hidden = here;
+  $('askAllGo').textContent = here ? 'Ask' : 'Copy question and passages';
+  $('askAllGo').disabled = Boolean(writing) || isRunning() || !count;
+  $('askAllScope').textContent = count === 0 ? 'The list below has no meeting with a transcript.' : count === 1 ? 'Asks the 1 meeting with a transcript in the list below.' : `Asks the ${count} meetings with a transcript in the list below. Filter the list to ask fewer.`;
+  $('askAllHint').textContent = here
+    ? `Thoth searches for passages that fit, and ${summariser().name} reads only those, on this computer. So it can miss something that was said in other words. Click a source to check it. Answers disappear when you close Thoth.`
+    : 'Thoth searches for passages that fit, and copies them with your question. Paste them into the service of your choice. Thoth sends nothing itself.';
+  $('askAllWork').hidden = !own;
+  $('allAnswers').replaceChildren(
+    ...(own && !writing.finding ? [allAnswerCard({ ...writing, by: undefined })] : []),
+    ...allAnswers.map((answer) => allAnswerCard(answer, () => {
+      allAnswers = allAnswers.filter((other) => other !== answer);
+      showAskAll();
+    })),
+  );
+}
+$('askAllOpen').addEventListener('click', () => {
+  $('askAll').hidden = !$('askAll').hidden;
+  $('askAllOpen').setAttribute('aria-expanded', String(!$('askAll').hidden));
+  showAskAll();
+  if (!$('askAll').hidden) $('askAllQuestion').focus();
+});
+$('askAllForm').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const question = $('askAllQuestion').value.trim();
+  if (!question || $('askAllGo').disabled) return;
+  if (canWrite()) {
+    await askAll(question);
+    if (writing) $('askAllQuestion').value = '';
+    return;
+  }
+  const found = await passagesFor(question, askable().map(({ id }) => id), []);
+  if (!found.length) {
+    $('askAllHint').textContent = 'Nothing in these meetings fits this question. Try other words.';
+    return;
+  }
+  try {
+    await navigator.clipboard.writeText(askAllRequest(question, found));
+    for (const { id } of found) await noteTaken(id, 'Copied passages for an external AI service');
+    $('askAllHint').textContent = `Copied, with passages from ${found.length === 1 ? '1 meeting' : `${found.length} meetings`}. Thoth sends nothing itself: paste it where you want.`;
   } catch {
     showError('The browser did not allow copying.');
   }
@@ -2849,7 +3089,7 @@ $('cookieGo').addEventListener('click', () => {
   $('cookieText').replaceChildren(...(text ? [element('span', text), ...answerText(`[${shortTime(at)}]`)] : ['Empty. Nobody said anything wise.']));
 });
 
-for (const id of ['summaryStop', 'askStop', 'funStop']) $(id).addEventListener('click', () => {
+for (const id of ['summaryStop', 'askStop', 'funStop', 'askAllStop']) $(id).addEventListener('click', () => {
   if (writing.text || writing.labels) {
     step('Stopping…');
     writer.postMessage({ type: 'stop' }); // Keeps what is written, and the model.
@@ -2914,6 +3154,12 @@ function showHistory() {
 
 // Something in the archive changed, here or in another tab.
 function onArchive(ids) {
+  for (const id of ids) {
+    keepNotes(id);
+    if (!meetings.get(id) || meetings.get(id).anonymised) summariesBefore.delete(id);
+  }
+  // An answer about a meeting that is gone, or that lost its names, goes too.
+  allAnswers = allAnswers.filter(({ sources }) => sources.every((source) => meetings.get(source.id) && Boolean(meetings.get(source.id).anonymised) === Boolean(source.anonymised)));
   showHistory();
   refreshLibrary(ids);
   if (ids.includes(current?.id) && !$('details').contains(document.activeElement)) showDetails(current.id);
@@ -2925,6 +3171,7 @@ function onArchive(ids) {
     else {
       if (meeting && !meeting.recording && audio?.recording === current.recording && meeting.soundRemoved) closeAudio();
       showFacts();
+      offerNotes();
       showMap(); // It has the title in the middle.
       readDocuments();
       refreshControls();
@@ -2984,6 +3231,8 @@ setUpLibrary({
   documentsChanged: (id) => id === current?.id && readDocuments(),
   rename: renameMeeting,
   isRunning,
+  isRecording: (id) => session?.meeting === id,
+  listChanged: showAskAll,
   transcriptFacts,
   receipt: (id) => (meetings.get(id)?.receipt?.from ? { text: headline(meetings.get(id).receipt), open: openReceipt } : undefined),
 });
@@ -3074,6 +3323,8 @@ for (const id of ['haiku', 'said', 'fortune']) {
   $(id).addEventListener('change', showFun);
 }
 $('quiet').checked = settings.quiet !== false;
+$('talk').value = settings.talk ?? '';
+if ($('talk').selectedIndex < 0) $('talk').value = '';
 showBingo();
 $('openFile').checked = settings.openFile === true;
 const showOpenFile = () => ($('choose').hidden = $('chooseHere').hidden = !$('openFile').checked);
@@ -3083,10 +3334,10 @@ for (const id of ['limit', 'limitMinutes']) $(id).addEventListener('change', set
 setLimit();
 
 const PHONE_SETTINGS = ['speech', 'language', 'mode', 'limit', 'limitMinutes', 'quiet'];
-const SETTINGS = MOBILE ? PHONE_SETTINGS : ['speech', 'language', 'mode', 'source', 'limit', 'limitMinutes', 'live', 'openFile', 'autoSave', 'deviceSummary', 'summariser', 'writer', 'style', 'detail', 'notes', 'times', 'hideNames', 'own', 'words', 'bingo', 'phrases', 'price', 'people', 'rate', 'unit', 'quiet', 'haiku', 'said', 'fortune', 'directness'];
+const SETTINGS = MOBILE ? PHONE_SETTINGS : ['speech', 'language', 'mode', 'source', 'limit', 'limitMinutes', 'live', 'openFile', 'autoSave', 'deviceSummary', 'summariser', 'writer', 'style', 'detail', 'notes', 'times', 'hideNames', 'own', 'words', 'bingo', 'phrases', 'price', 'people', 'rate', 'unit', 'quiet', 'talk', 'haiku', 'said', 'fortune', 'directness'];
 for (const id of SETTINGS) {
   $(id).addEventListener('change', () =>
-    store.saveSettings({ ...store.loadSettings(), ...Object.fromEntries(SETTINGS.map((name) => [name, $(name).type === 'checkbox' ? $(name).checked : $(name).value])) }),
+    store.saveSettings({ ...store.loadSettings(), ...Object.fromEntries(SETTINGS.filter((name) => name !== 'style' || $('style').value !== 'filled').map((name) => [name, $(name).type === 'checkbox' ? $(name).checked : $(name).value])) }),
   );
 }
 $('deviceSummary').addEventListener('change', showWriters);

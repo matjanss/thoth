@@ -108,10 +108,10 @@ export async function removeNames(id, others) {
   const { previous, seal, recording, ...clean } = withoutPeople(meeting, others);
   for (const file of await meetings.documentsOf(id)) await meetings.removeDocument(file.id);
   const { terms } = suggestLabels({ ...clean, names: {} });
-  const { title, notes, tags, parked } = clean;
+  const { title, notes, agenda, noted, tags, parked, ticked } = clean;
   // The name of an opened file can hold a person. Its own title stays, without the names.
   await meetings.save({ ...clean, source: 'Meeting', recording: null }, {
-    title, notes, tags, parked, terms, anonymised: Date.now(), seal: undefined, origin: undefined, documents: [], photos: undefined, bytes: undefined,
+    title, notes, agenda, noted, tags, parked, ticked, terms, anonymised: Date.now(), seal: undefined, origin: undefined, documents: [], photos: undefined, bytes: undefined,
   });
   await meetings.dropRecordings([recording]);
 }
@@ -226,7 +226,7 @@ export async function markCopied(list) {
 }
 
 export async function add({ meeting, sound, documents, seal, check }) {
-  const { id, when, created, changed, title, titleBy, category, categoryBy, tags, notes, keep, anonymised, parked, ...rest } = meeting;
+  const { id, when, created, changed, title, titleBy, category, categoryBy, tags, notes, keep, anonymised, parked, ticked, agenda, planned, noted, follows, ...rest } = meeting;
   const before = meetings.get(id);
   let recording = null;
   if (sound) {
@@ -235,7 +235,7 @@ export async function add({ meeting, sound, documents, seal, check }) {
   }
   for (const file of before ? await meetings.documentsOf(id) : []) await meetings.removeDocument(file.id);
   await meetings.save({ id, ...rest, recording }, {
-    when, created, title, titleBy, category, categoryBy, tags, notes, keep, anonymised, parked, seal,
+    when, created, title, titleBy, category, categoryBy, tags, notes, keep, anonymised, parked, ticked, agenda, planned, noted, follows, seal,
     bytes: sound?.blob.size, documents: [], photos: undefined, origin: { state: check.state, by: check.by, code: check.code, at: check.at },
   });
   for (const file of documents) await meetings.putDocument({ ...file, text: await readText(file.blob, file.name), id: crypto.randomUUID(), meeting: id });

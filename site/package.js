@@ -162,7 +162,7 @@ export function cleanMeeting(raw) {
     track: ['mic', 'call', 'all'].includes(item?.track) ? item.track : undefined,
   }));
   const namesOf = (names) => Object.fromEntries(Object.entries(names ?? {}).filter(([key, name]) => /^\d{1,2}$/.test(key) && typeof name === 'string').map(([key, name]) => [key, name.slice(0, 60)]));
-  const summaryOf = (summary) => (typeof summary?.text === 'string' ? tidy({ text: summary.text, by: text(summary.by) ?? 'a language model', date: text(summary.date) ?? '', cut: flag(summary.cut), seconds: number(summary.seconds) }) : undefined);
+  const summaryOf = (summary) => (typeof summary?.text === 'string' ? tidy({ text: summary.text, by: text(summary.by) ?? 'a language model', date: text(summary.date) ?? '', cut: flag(summary.cut), seconds: number(summary.seconds), style: text(summary.style, 20) }) : undefined);
   const funOf = (fun) => {
     const entries = ['haiku', 'said'].filter((key) => typeof fun?.[key]?.text === 'string').map((key) => [key, { text: fun[key].text.slice(0, 5000), by: text(fun[key].by) ?? 'a language model', date: text(fun[key].date) ?? '' }]);
     return entries.length ? Object.fromEntries(entries) : undefined;
@@ -184,6 +184,9 @@ export function cleanMeeting(raw) {
     category: text(raw.category, 60), categoryBy: ['user', 'model'].includes(raw.categoryBy) ? raw.categoryBy : undefined,
     tags: Array.isArray(raw.tags) ? raw.tags.slice(0, 30).map(({ name, auto } = {}) => tidy({ name: text(name, 40), auto: flag(auto) })).filter(({ name }) => name) : undefined,
     parked: list(raw.parked, 50)?.map((point) => tidy({ text: text(point?.text, 500), done: moment(point?.done), by: text(point?.by, 100) })).filter((point) => point.text),
+    ticked: list(raw.ticked, 500)?.map((tick) => tidy({ text: text(tick?.text, 500), done: moment(tick?.done), by: text(tick?.by, 100) })).filter((tick) => tick.text),
+    agenda: text(raw.agenda, 5000), planned: number(raw.planned), follows: text(raw.follows, 100),
+    noted: list(raw.noted, 100)?.map((line) => tidy({ text: text(line?.text, 1000), at: number(line?.at) })).filter((line) => line.text),
     notes: text(raw.notes, 20000), keep: flag(raw.keep), anonymised: moment(raw.anonymised),
     documents: (Array.isArray(raw.documents) ? raw.documents : []).slice(0, 500).filter((file) => typeof file?.name === 'string' && typeof file.file === 'string')
       .map(({ name, kind, use, file, added, at, caption }) => tidy({

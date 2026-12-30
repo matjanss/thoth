@@ -35,6 +35,7 @@
     <symbol id="i-ear" viewBox="0 0 24 24"><path d="M9 5.6A3 3 0 0 1 15 6v5M15 14a3 3 0 0 1-6-.5V9M5.5 11.5a6.5 6.5 0 0 0 10.6 5M12 18v3M4 4l16 16"/></symbol>
     <symbol id="i-map" viewBox="0 0 24 24"><rect x="3.5" y="9.5" width="6" height="5" rx="1.5"/><rect x="15" y="4" width="5.5" height="4.5" rx="1.5"/><rect x="15" y="15.5" width="5.5" height="4.5" rx="1.5"/><path d="M9.5 12c3.5 0 2-5.7 5.5-5.7M9.5 12c3.5 0 2 5.7 5.5 5.7"/></symbol>
     <symbol id="i-pen" viewBox="0 0 24 24"><path d="M5 19l1-4L16 5l3 3L9 18zM14 7l3 3"/></symbol>
+    <symbol id="i-ask" viewBox="0 0 24 24"><path d="M4.5 6.5a1 1 0 0 1 1-1h13a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H12l-4 3.5v-3.5H5.5a1 1 0 0 1-1-1z"/><path d="M10 9.5a2 2 0 1 1 2.6 1.9c-.4.2-.6.4-.6.9M12 14.2v.1"/></symbol>
     <symbol id="i-float" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="2"/><rect x="12" y="12" width="5.5" height="4.5" rx="1" fill="currentColor"/></symbol>
     <symbol id="i-photo" viewBox="0 0 24 24"><rect x="4" y="5.5" width="16" height="13" rx="2"/><circle cx="9" cy="10" r="1.5"/><path d="m5 17 4.5-4 3 2.5L16 12l4 4"/></symbol>
     <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5.5" y="10.5" width="13" height="9" rx="2"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/></symbol>
@@ -175,6 +176,7 @@
           <p id="libraryFacts" class="muted"></p>
         </div>
         <div class="row">
+          <button id="askAllOpen" type="button" aria-expanded="false" aria-controls="askAll"><svg class="icon" aria-hidden="true"><use href="#i-ask"/></svg>Ask all meetings</button>
           <button id="importOpen" type="button" title="A file with meetings from Thoth, such as the one you made on your phone">Add from file</button>
           <button id="prepare" type="button">Prepare a meeting</button>
           <input id="importFile" type="file" accept=".zip,.thoth" multiple hidden>
@@ -183,6 +185,25 @@
       <div id="copyNote" class="notice" hidden>
         <span id="copyNoteText" class="grow"></span>
         <button id="copyAll" type="button">Save a copy</button>
+      </div>
+      <div id="askAll" hidden>
+        <form id="askAllForm">
+          <label class="field">Your question about these meetings
+            <input id="askAllQuestion" maxlength="500" placeholder="For example: what did we agree about the budget?" autocomplete="off">
+          </label>
+          <p id="askAllWarning" class="alert" hidden><strong>Information may leak.</strong> This computer can't answer questions itself, so you would paste parts of your meetings into an external AI service. That company may store them, read them or use them. Check first that you may share them.</p>
+          <div class="row">
+            <button id="askAllGo" class="primary"></button>
+            <span id="askAllScope" class="muted grow"></span>
+          </div>
+        </form>
+        <div id="askAllWork" class="work" hidden>
+          <p id="askAllStep" class="grow" role="status"></p>
+          <button id="askAllStop" type="button"><svg class="icon" aria-hidden="true"><use href="#i-stop"/></svg>Stop</button>
+          <progress id="askAllProgress" max="1" aria-label="Progress of the answer"></progress>
+        </div>
+        <div id="allAnswers" class="answers"></div>
+        <p id="askAllHint" class="muted"></p>
       </div>
       <div class="filters">
         <input id="search" type="search" placeholder="Search in everything" aria-label="Search" autocomplete="off">
@@ -275,6 +296,7 @@
           <details id="more" class="menu">
             <summary>More<svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg></summary>
             <div>
+              <button id="prepareNext" type="button" data-computer>Prepare the next meeting</button>
               <button id="again" type="button">Transcribe again</button>
               <button id="removeNames" type="button">Remove names…</button>
               <button id="removeSound" type="button">Remove audio…</button>
@@ -300,6 +322,7 @@
         <button id="funTab" data-computer type="button" aria-pressed="false" hidden>Fun</button>
         <div class="tools">
           <button id="undo" type="button" class="quiet" hidden><svg class="icon" aria-hidden="true"><use href="#i-undo"/></svg>Undo correction</button>
+          <button id="summaryUndo" type="button" class="quiet" data-computer hidden><svg class="icon" aria-hidden="true"><use href="#i-undo"/></svg>Undo change</button>
           <button id="mapToggle" data-computer type="button" class="quiet" hidden><svg class="icon" aria-hidden="true"><use href="#i-map"/></svg><span id="mapToggleLabel">Mind map</span></button>
           <button id="summaryNew" data-computer type="button" class="quiet" hidden><svg class="icon" aria-hidden="true"><use href="#i-pen"/></svg>New summary</button>
           <button id="copy" type="button" class="quiet"><svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg><span id="copyLabel">Copy</span></button>
@@ -319,8 +342,7 @@
 
       <details id="openPoints" class="notice" hidden>
         <summary id="openPointsTitle"></summary>
-        <ul id="openPointsList" class="points"></ul>
-        <p class="muted">Tick what is settled. It then doesn't come back in the next meeting.</p>
+        <div id="brief"></div>
       </details>
 
       <div id="textView" class="view">
@@ -371,7 +393,7 @@
           <button id="askStop" type="button"><svg class="icon" aria-hidden="true"><use href="#i-stop"/></svg>Stop</button>
           <progress id="askProgress" max="1" aria-label="Progress of the answer"></progress>
         </div>
-        <div id="answers"></div>
+        <div id="answers" class="answers"></div>
       </div>
 
       <div id="detailsView" class="view" hidden>
@@ -464,6 +486,14 @@
           <progress id="summaryProgress" max="1" aria-label="Progress of the summary"></progress>
         </div>
         <section id="summaryResult" aria-label="Summary" hidden>
+          <form id="changeForm" data-computer hidden>
+            <div class="row">
+              <input id="change" class="grow" maxlength="500" list="changeIdeas" placeholder="Change this summary: shorter, more formal, in Dutch…" aria-label="How to change this summary" autocomplete="off">
+              <button id="changeGo">Change</button>
+            </div>
+            <datalist id="changeIdeas"></datalist>
+            <label class="check"><input id="changeTranscript" class="switch" type="checkbox"> Read the transcript again, for something that isn't in the summary. That takes longer.</label>
+          </form>
           <div id="summaryText" dir="auto"></div>
           <div id="summaryMap" tabindex="0" role="region" aria-label="Mind map" hidden></div>
           <p id="summaryBy" class="muted"></p>
@@ -471,6 +501,21 @@
       </div>
     </section>
   </main>
+
+  <section id="desk" aria-label="During the meeting" data-computer hidden>
+    <p id="nudge" class="notice" role="status" hidden></p>
+    <div id="agendaPanel" hidden>
+      <div class="row">
+        <h2 class="grow">Agenda</h2>
+        <span id="agendaClock" class="muted"></span>
+      </div>
+      <ol id="agendaList"></ol>
+      <button id="agendaNext" type="button">Next point</button>
+    </div>
+    <h2 id="notepadTitle">My notes</h2>
+    <textarea id="notepad" maxlength="20000" aria-labelledby="notepadTitle" placeholder="A few words per line are enough"></textarea>
+    <p class="muted">Afterwards, Thoth can fill in your lines with what was said. Choose “My rough notes, filled in” as the kind of summary.</p>
+  </section>
 
   <footer id="dock" aria-label="Player" hidden>
     <audio id="audio"></audio>
@@ -535,6 +580,17 @@
           <div class="setting">
             <label class="check"><input id="quiet" class="switch" type="checkbox"> Notice when nobody talks</label>
             <p class="muted">After 5 minutes of silence Thoth warns you, and after 10 minutes it pauses the recording. It only goes on when you say so, so a forgotten recording doesn't pick up the next conversation.</p>
+          </div>
+          <div class="setting" data-computer>
+            <label class="field">Say so when my side of a call talks without a break
+              <select id="talk">
+                <option value="">Off</option>
+                <option value="3">After 3 minutes</option>
+                <option value="6">After 6 minutes</option>
+                <option value="10">After 10 minutes</option>
+              </select>
+            </label>
+            <p class="muted">Only while you record a call, because Thoth then hears your microphone and the others apart. Everybody at your microphone counts as one. It counts seconds, doesn't listen to the words, and keeps nothing.</p>
           </div>
           <div class="setting" data-computer>
             <label class="check"><input id="openFile" class="switch" type="checkbox"> Show the “Open a file” button</label>

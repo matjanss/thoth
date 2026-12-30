@@ -6,7 +6,8 @@ import { guessKind, kindsFor, LARGEST, opensAs, readText } from './documents.js'
 import { $, download, element, icon, megabytes } from './dom.js';
 import { shortTime } from './format.js';
 import * as meetings from './meetings.js';
-import { pointsFor } from './open-points.js';
+import { agendaOf } from './agenda.js';
+import { lastTime, pointsFor } from './open-points.js';
 import { isPicture, placeInMeeting, readPhoto } from './photos.js';
 import { PLANS } from './privacy.js';
 import { noteTaken } from './receipt.js';
@@ -107,7 +108,9 @@ export function showLibrary() {
   $('noMeetings').hidden = shown.length > 0;
   $('noMeetings').textContent = all.length ? 'No meeting fits these filters.' : 'No meetings yet. Record one, prepare one with its agenda, or add the file you saved on your phone. Did you have an archive folder? Choose it again in Settings, under Saving.';
   showMarked();
+  app.listChanged();
 }
+export const listedMeetings = () => shown;
 
 const peopleOf = ({ people = [] }, most) => people.slice(0, most).join(', ') + (people.length > most ? '…' : '');
 
@@ -284,6 +287,18 @@ export async function showDetails(open = detailed) {
   const tags = element('div', 'Tags', { className: 'field' });
   tags.append(tagsOf(meeting));
 
+  // The agenda, for the meeting that is planned. Afterwards only if there was one.
+  const agenda = element('textarea', '', { rows: 5, value: agendaOf(meeting, files) ?? '', maxLength: 5000, placeholder: 'One point per line, with the minutes if you like: Budget 10 min', ariaLabel: 'Agenda' });
+  agenda.onchange = () => change({ agenda: agenda.value.trim() });
+  const planned = element('input', '', { type: 'number', min: 1, max: 1440, step: 1, value: meeting.planned ?? '' });
+  planned.onchange = () => change({ planned: Math.min(1440, Math.max(0, Math.round(Number(planned.value)))) || undefined });
+  const follows = element('select', '');
+  const before = meetings.all().filter((other) => other.id !== id && meetings.kindOf(other) !== 'planned' && meetings.timeOf(other) < meetings.timeOf(meeting));
+  const last = lastTime({ ...meeting, follows: undefined });
+  follows.append(new Option(last ? `Same title: ${moment(meetings.timeOf(last))}` : 'None with this title', ''), ...before.slice(0, 100).map((other) => new Option(`${meetings.titleOf(other)}, ${moment(meetings.timeOf(other))}`, other.id)));
+  follows.value = before.some((other) => other.id === meeting.follows) ? meeting.follows : '';
+  follows.onchange = () => change({ follows: follows.value || undefined });
+
   const notes = element('textarea', '', { rows: 4, value: meeting.notes ?? '', maxLength: 20000 });
   notes.onchange = () => change({ notes: notes.value.trim() || undefined });
 
@@ -294,7 +309,14 @@ export async function showDetails(open = detailed) {
   const receipt = app.receipt(id);
 
   const main = element('div', '');
-  main.append(pair, tags, part('Documents and photos', documentList(meeting, files)), part('Notes', [notes]));
+  const plan = element('div', '', { className: 'pair' });
+  plan.append(field('Length of the meeting in minutes', planned), field('Follows on from', follows));
+  const isNoting = app.isRecording(id); // Then the agenda and the notes are next to it.
+  main.append(
+    pair, ...(kind === 'planned' ? [plan] : []), tags,
+    ...(!isNoting && (kind === 'planned' || meeting.agenda) ? [part('Agenda', [agenda, ...(kind === 'planned' ? [element('p', 'While you record, Thoth shows where you are and when the time for a point is over. An agenda among the documents is filled in here.', { className: 'muted' })] : [])])] : []),
+    part('Documents and photos', documentList(meeting, files)), ...(isNoting ? [] : [part('Notes', [notes])]),
+  );
   notes.ariaLabel = 'Notes';
   const more = element('div', '');
   const made = [...app.transcriptFacts(), ['Audio', meeting.recording && megabytes(meeting.bytes ?? 0)]];
@@ -769,15 +791,7 @@ export function setUpLibrary(hooks) {
     showLibrary();
   });
   $('copyAll').addEventListener('click', () => app.copy(copyAll));
-  $('prepare').addEventListener('click', async () => {
-    if (app.isRunning()) {
-      app.showError('Thoth is still working on another meeting. Wait until it is done, or stop it first.');
-      return;
-    }
-    const id = crypto.randomUUID();
-    await meetings.save({ id, source: 'Planned meeting', date: '', duration: 0, segments: [] }, { when: Date.now() });
-    if (await app.open(id)) app.rename();
-  });
+  $('prepare').addEventListener('click', () => prepareMeeting());
   $('importOpen').addEventListener('click', () => $('importFile').click());
   for (const [id, act] of [['importFile', importFiles], ['checkFile', ([file]) => file && checkFile(file)]]) {
     $(id).addEventListener('change', () => {
@@ -818,6 +832,20 @@ export function setUpLibrary(hooks) {
     await showOptions();
     if (!kept) $('storageState').textContent += ' It refused just now. It often agrees after you have used Thoth more, or installed it as an app.';
   });
+}
+
+// With `last`, the next meeting of the same series.
+export async function prepareMeeting(last) {
+  if (app.isRunning()) {
+    app.showError('Thoth is still working on another meeting. Wait until it is done, or stop it first.');
+    return;
+  }
+  const id = crypto.randomUUID();
+  await meetings.save({ id, source: 'Planned meeting', date: '', duration: 0, segments: [] }, {
+    when: Date.now(),
+    ...(last && { title: meetings.titleOf(last), follows: last.id, category: last.category, categoryBy: last.categoryBy, tags: last.tags?.filter(({ auto }) => !auto), planned: last.planned }),
+  });
+  if (await app.open(id)) app.rename();
 }
 
 export function openLibrary(id) {

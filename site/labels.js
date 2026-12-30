@@ -45,6 +45,8 @@ maandag dinsdag woensdag donderdag vrijdag zaterdag zondag monday tuesday wednes
 january february march may june july august october drie vier vijf zes zeven acht negen tien twintig honderd duizend four five six seven eight nine ten twenty hundred thousand
 `).split(/\s+/).filter(Boolean));
 
+export const isCommon = (word) => EMPTY.has(plain(word));
+
 const WORD = /\p{L}[\p{L}\p{N}]*(?:[-’'][\p{L}\p{N}]+)*/gu;
 
 // How often the telling words occur: [[word, count, how it is written]], most telling first. Only for Dutch and English.

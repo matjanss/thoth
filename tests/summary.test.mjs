@@ -25,7 +25,7 @@ test('every style and level of detail gives its own complete request', () => {
       requests.add(request);
     }
   }
-  assert.equal(requests.size, 30);
+  assert.equal(requests.size, 33);
 });
 
 test('language, times and own instructions', () => {
