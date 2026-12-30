@@ -702,7 +702,7 @@ async function transcribe(names = {}) {
   const before = meetings.get(meeting)?.words ? await meetings.load(meeting) : undefined;
   startTranscript(meeting, before?.source ?? audio.name, audio.duration, names);
   const { marks, offRecord } = before ?? (audio.marks ? audio : meetings.get(meeting) ?? {});
-  Object.assign(current, { recording: audio.recording, at: audio.at, marks, offRecord });
+  Object.assign(current, { recording: audio.recording, at: audio.at, marks, offRecord, ...(before?.joined && { joined: false }) });
   showMoments();
   if (before) {
     current.again = before;
@@ -1749,7 +1749,7 @@ $('speed').addEventListener('change', () => {
 });
 // The same audio gives the same speaker numbers, so the names still fit. Except for a call that was written while
 // recording: its parts were in another order, so its speakers can be numbered differently.
-// Nor for a call from the history, of which the two sides are now one.
+// Nor for a meeting that was merged, of which the speakers got new numbers, or a call from the history, of which the two sides are now one.
 async function transcribeAgain() {
   const wasCall = current?.segments.some((segment) => segment.track);
   if (!audio.tracks) {
@@ -1769,10 +1769,11 @@ async function transcribeAgain() {
   }
   audio.dropped = false;
   if (audio.mp3 && !meetings.get(audio.meeting)?.recording) await keepRecording(audio); // The meeting can have been deleted.
-  transcribe(wasCall && (current.live || !audio.tracks.call) ? {} : { ...current?.names });
+  transcribe(current?.joined || (wasCall && (current.live || !audio.tracks.call)) ? {} : { ...current?.names });
 }
 // Recordings that were added without a transcript, such as from a phone. They wait until Thoth and the user are free.
 let toTranscribe = [];
+const wholeAgain = new Set(); // Merged meetings of which only a part has a transcript
 let nextCheck;
 async function transcribeNext() {
   clearTimeout(nextCheck);
@@ -1781,7 +1782,8 @@ async function transcribeNext() {
   if (!isInUse) {
     const id = toTranscribe.shift();
     const meeting = meetings.get(id);
-    if (meeting && meetings.kindOf(meeting) === 'recording' && (await openMeeting(id)) && audio?.meeting === id) await transcribeAgain();
+    const isWaiting = wholeAgain.delete(id) || (meeting && meetings.kindOf(meeting) === 'recording');
+    if (meeting && isWaiting && (await openMeeting(id)) && audio?.meeting === id) await transcribeAgain();
   }
   if (toTranscribe.length) nextCheck = setTimeout(transcribeNext, 2000);
 }
@@ -3426,6 +3428,14 @@ setUpLibrary({
   documentsChanged: (id) => id === current?.id && readDocuments(),
   rename: renameMeeting,
   isRunning,
+  canTranscribe: () => !MOBILE && modelState !== 'unsupported',
+  async merged(id, again) {
+    if ($('autoSave').value === 'folder' && !again) saveToFolder([id]);
+    if (again) {
+      wholeAgain.add(id);
+      this.transcribe([id]);
+    } else if (!isRunning()) await openMeeting(id);
+  },
   transcribe(ids) {
     if (MOBILE || modelState === 'unsupported') return;
     toTranscribe.push(...ids);

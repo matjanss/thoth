@@ -12,7 +12,7 @@ import { dropOldHistory, oldHistory } from './store.js';
 const ON_PHONE = 20; // Meetings that a phone keeps, because it has little room. What was never sent stays as well.
 const LOG = 200; // Lines
 // What a transcript on screen says about its meeting. Everything else is only changed by update().
-const OWN = ['source', 'date', 'duration', 'names', 'elapsed', 'model', 'recording', 'at', 'live', 'marks', 'offRecord', 'batch', 'heads'];
+const OWN = ['source', 'date', 'duration', 'names', 'elapsed', 'model', 'recording', 'at', 'live', 'marks', 'offRecord', 'batch', 'heads', 'joined'];
 
 const cache = new Map();
 const channel = 'BroadcastChannel' in globalThis ? new BroadcastChannel(MEETINGS) : undefined;

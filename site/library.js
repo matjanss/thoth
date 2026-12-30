@@ -11,12 +11,13 @@ import { countText } from './batches.js';
 import { IPHONE } from './device.js';
 import { chooseFor, filesOfInput, offerDelete } from './originals.js';
 import { placeBatch } from './place-batch.js';
+import { mergeMeetings } from './merge-meetings.js';
 import { agendaOf } from './agenda.js';
 import { lastTime, pointsFor } from './open-points.js';
 import { isPicture, placeInBatch, placeInMeeting, readPhoto } from './photos.js';
 import { PLANS } from './privacy.js';
 import { noteTaken } from './receipt.js';
-import { ownPem, codeOf } from './seal.js';
+import { ownPem, codeOf, readSeal } from './seal.js';
 
 let app; // What this needs of the rest of Thoth; see the call in app.js
 let chosen; // The id of the meeting that is chosen in the list
@@ -168,6 +169,7 @@ function showMarked() {
   $('marked').hidden = marked.size === 0;
   $('order').hidden = marked.size > 0;
   $('markedCount').textContent = marked.size ? t`${marked.size} selected` : t('Select all');
+  $('markedMerge').hidden = marked.size < 2;
   $('markAll').checked = shown.length > 0 && shown.every(({ id }) => marked.has(id));
   $('markAll').disabled = shown.length === 0;
 }
@@ -462,6 +464,7 @@ function authenticity(meeting) {
   const result = element('p', '', { className: 'muted', role: 'status' });
   const { origin, seal } = meeting;
   if (origin) result.textContent = t`Added from a file. That file: ${describe(origin)}`;
+  else if (seal && readSeal(seal).facts.Parts) result.textContent = t('Merged from separate recordings, and signed at that moment. The signature also says whether each part was still unchanged then.');
   else result.textContent = seal ? t('Signed as soon as the recording ended. You can check that it is still the same.') : t('This recording is not signed, because it was made with an earlier version, or this browser could not keep a key.');
   const row = element('div', '', { className: 'row' });
   if (seal && meeting.recording) {
@@ -532,6 +535,30 @@ export async function askNames(id) {
     await archive.removeNames(id, [...picked, ...archive.splitNames($('namesMore').value)]);
     await meetings.log(t('Names removed by hand from 1 meeting'));
   };
+}
+
+// The parts of a meeting that was stopped by accident
+
+let merging = false;
+async function merge(ids) {
+  if (merging) return;
+  merging = true;
+  try {
+    const done = await mergeMeetings(ids, {
+      isInUse,
+      showError: app.showError,
+      note: app.note,
+      canTranscribe: app.canTranscribe,
+      title: (meeting) => [moment(meetings.timeOf(meeting)), meeting.duration ? lengthOf(meeting.duration) : t('Planned')].join(' · '),
+    });
+    if (!done) return;
+    marked.clear();
+    chosen = done.id;
+    openLibrary();
+    await app.merged(done.id, done.again);
+  } finally {
+    merging = false;
+  }
 }
 
 // Files with whole meetings. This part is also there on a phone.
@@ -833,6 +860,7 @@ export function setUpLibrary(hooks) {
     showLibrary();
   });
   $('markedSave').addEventListener('click', () => exportMeetings([...marked]));
+  $('markedMerge').addEventListener('click', () => merge([...marked]));
   $('markedSound').addEventListener('click', () => removeSound([...marked]));
   $('markedDelete').addEventListener('click', () => removeMeetings([...marked]));
   $('markedCategory').addEventListener('change', async () => {

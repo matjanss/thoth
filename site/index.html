@@ -234,6 +234,7 @@
           <button id="markedSave" type="button">Save as one file</button>
           <select id="markedCategory" aria-label="Set the category of the selection"></select>
           <input id="markedTag" maxlength="40" list="knownTags" placeholder="Add a tag" aria-label="Add a tag to the selection" autocomplete="off">
+          <button id="markedMerge" type="button" title="Make one meeting of the parts, for example after you stopped the recording by accident">Merge</button>
           <button id="markedSound" type="button">Remove audio</button>
           <button id="markedDelete" type="button">Delete</button>
           <button id="markedNone" type="button" class="quiet">Cancel</button>
@@ -935,6 +936,20 @@ On a computer, all meetings stay in this browser until you remove them, or until
       <div class="row">
         <button id="matchYes" value="yes" class="primary">Add to this meeting</button>
         <button value="apart">Keep apart</button>
+        <button value="">Cancel</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="mergeDialog" aria-labelledby="mergeTitle">
+    <form method="dialog">
+      <h2 id="mergeTitle"></h2>
+      <ul id="mergeList" class="checks"></ul>
+      <ul id="mergeNotes" class="notice"></ul>
+      <label class="check"><input id="mergeKeep" type="checkbox"> Keep the separate meetings too</label>
+      <p class="muted">Otherwise they are removed from this browser once they are merged, which can’t be undone. Files that you saved outside Thoth stay where they are.</p>
+      <div class="row">
+        <button value="yes" class="primary">Merge</button>
         <button value="">Cancel</button>
       </div>
     </form>
