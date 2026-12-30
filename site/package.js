@@ -176,6 +176,7 @@ export function cleanMeeting(raw) {
     answers: list(raw.answers, 200)?.map((item) => tidy({ question: text(item?.question, 500) ?? '', text: text(item?.text, 20000) ?? '', by: text(item?.by) ?? t('a language model'), date: text(item?.date) ?? '', cut: flag(item?.cut) })),
     fun: funOf(raw.fun),
     heads: number(raw.heads),
+    batch: flag(raw.batch),
     id: raw.id.slice(0, 100),
     title: text(raw.title), titleBy: raw.titleBy === 'model' ? 'model' : undefined, source: text(raw.source, 300) ?? 'Meeting', date: text(raw.date) ?? '',
     duration: number(raw.duration) ?? 0, elapsed: number(raw.elapsed), model: text(raw.model, 20), live: flag(raw.live),

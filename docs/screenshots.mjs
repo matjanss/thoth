@@ -722,6 +722,49 @@ if (wants('new-phone', 'new-phone-recording', 'new-phone-stopped')) {
   await page.waitForTimeout(500);
   await picture(page, 'new-phone-stopped');
 }
+if (wants('new-batch', 'new-match')) {
+  // A whiteboard, as if photographed
+  const board = (page, lines) => page.evaluate(async (list) => {
+    const canvas = document.createElement('canvas');
+    Object.assign(canvas, { width: 1200, height: 800 });
+    const paint = canvas.getContext('2d');
+    paint.fillStyle = '#8b8f94';
+    paint.fillRect(0, 0, 1200, 800);
+    paint.fillStyle = '#f8f9f7';
+    paint.fillRect(50, 50, 1100, 700);
+    list.forEach((line, i) => {
+      paint.fillStyle = ['#1f4e8c', '#b3372b', '#26734d'][i % 3];
+      paint.font = `${i ? 60 : 84}px "Comic Neue", "Bradley Hand", cursive`;
+      paint.fillText(line, 120, 190 + i * 130);
+    });
+    const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg'));
+    return [...new Uint8Array(await blob.arrayBuffer())];
+  }, lines).then((bytes) => Buffer.from(bytes));
+  if (wants('new-batch')) {
+    const { page } = await open({ phone: true, ready: false, width: 390, height: 780 });
+    await page.click('#takePhotos');
+    await page.click('#markNow');
+    await page.fill('.moment input', 'Budget for the test server');
+    await page.locator('.moment input').blur();
+    await page.setInputFiles('#cameraFile', { name: 'image.jpg', mimeType: 'image/jpeg', buffer: await board(page, ['Launch: 1 February', 'Search < 1 second', 'Test server Thursday', 'Five pages left']) });
+    await page.waitForSelector('#transcript figure img');
+    await page.evaluate(() => scrollTo(0, 0));
+    await settle(page, 500);
+    await picture(page, 'new-batch');
+  }
+  if (wants('new-match')) {
+    const { page, ids } = await open();
+    await page.evaluate(async (id) => {
+      const { get } = await import('./meetings.js');
+      const { importBatch } = await import('./library.js');
+      const at = get(id).at + 10000;
+      importBatch({ meeting: { id: 'batch', batch: true, at, marks: [{ at: 40 }] }, documents: [5, 30, 55].map((time) => ({ name: `${time}.jpg`, added: at + time * 1000, at: time })) });
+    }, ids[0]);
+    await page.waitForSelector('#matchDialog', { state: 'visible' });
+    await settle(page, 500);
+    await picture(page, 'new-match', { part: '#matchDialog', pad: 24 });
+  }
+}
 if (wants('new-off-record')) {
   const { page } = await open({ filled: false, settings: { price: true } });
   await page.click('#record');

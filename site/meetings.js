@@ -12,7 +12,7 @@ import { dropOldHistory, oldHistory } from './store.js';
 const ON_PHONE = 20; // Meetings that a phone keeps, because it has little room. What was never sent stays as well.
 const LOG = 200; // Lines
 // What a transcript on screen says about its meeting. Everything else is only changed by update().
-const OWN = ['source', 'date', 'duration', 'names', 'elapsed', 'model', 'recording', 'at', 'live', 'marks', 'offRecord', 'heads'];
+const OWN = ['source', 'date', 'duration', 'names', 'elapsed', 'model', 'recording', 'at', 'live', 'marks', 'offRecord', 'batch', 'heads'];
 
 const cache = new Map();
 const channel = 'BroadcastChannel' in globalThis ? new BroadcastChannel(MEETINGS) : undefined;
@@ -27,9 +27,9 @@ const changed = (ids) => {
 // When Thoth recorded it, which nobody can change. Otherwise what the user filled in.
 export const timeOf = (meeting) => meeting.at ?? meeting.when ?? meeting.created;
 // Thoth's own names for a meeting are kept in English, so that they follow the language of the interface.
-const sourceShown = (source) => source.replace(/^(?:(?:Meeting|Planned meeting|Sample)$|(?:Recording|Call)(?= \d+\D+\d+\D+\d+))/, (name) => t(name));
+const sourceShown = (source) => source.replace(/^(?:(?:Meeting|Planned meeting|Sample)$|(?:Recording|Call|Photos)(?= \d+\D+\d+\D+\d+))/, (name) => t(name));
 export const titleOf = (meeting) => meeting.title || sourceShown(meeting.source || 'Meeting');
-export const kindOf = ({ words, recording }) => (words ? 'transcript' : recording ? 'recording' : 'planned');
+export const kindOf = ({ words, recording, batch }) => (batch ? 'photos' : words ? 'transcript' : recording ? 'recording' : 'planned');
 // Whether there is a copy outside this browser that holds the latest changes.
 export const hasCopy = ({ saved, copied, changed }) => Math.max(saved?.at ?? 0, copied ?? 0) >= changed;
 export const all = () => [...cache.values()].sort((a, b) => timeOf(b) - timeOf(a));

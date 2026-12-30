@@ -51,6 +51,13 @@ export function placeInMeeting(taken, { at, duration = 0 } = {}) {
   return seconds >= 0 && seconds <= duration ? seconds : undefined;
 }
 
+// The time of a photo in a batch from a phone, in seconds from when that began; see batches.js. `now` is given for a photo
+// that was just made. The camera knows the time best, unless its clock is clearly another one.
+export function placeInBatch(taken, { at }, now) {
+  const time = now !== undefined && !(Math.abs(now - taken) < 600000) ? now : taken;
+  return time === undefined ? undefined : (time - at) / 1000;
+}
+
 // Draws the photo again, which makes it smaller and leaves out what a camera adds, such as the place where it was taken.
 // Gives { name, blob, width, height, taken }, or undefined if this browser can't show it.
 export async function readPhoto(file) {

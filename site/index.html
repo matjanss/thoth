@@ -55,6 +55,7 @@
       <p id="quietNote" class="notice" role="status" hidden></p>
       <p id="limitNote" class="notice" role="status" hidden></p>
       <button id="limitOff" type="button" hidden>Go on without a time limit</button>
+      <button id="takePhotos" class="only-phone" type="button" title="For a meeting that your computer records"><svg class="icon" aria-hidden="true"><use href="#i-photo"/></svg>Take photos</button>
       <p class="muted only-phone">Recordings stay on this phone until you send them.</p>
       <details id="recordSettings">
         <summary>
@@ -307,6 +308,10 @@
         </div>
       </div>
       <div id="phoneActions" class="only-phone">
+        <div id="batchActions">
+          <button id="takePhoto" type="button" class="primary"><svg class="icon" aria-hidden="true"><use href="#i-photo"/></svg>Take a photo</button>
+          <button id="markNow" type="button"><svg class="icon" aria-hidden="true"><use href="#i-star"/></svg>Mark this moment</button>
+        </div>
         <button id="sendOne" type="button" class="primary"><svg class="icon" aria-hidden="true"><use href="#i-out"/></svg>Send to computer</button>
         <div class="row">
           <button id="addPhoto" type="button"><svg class="icon" aria-hidden="true"><use href="#i-photo"/></svg>Add a photo</button>
@@ -400,6 +405,7 @@
       <div id="detailsView" class="view" hidden>
         <div id="details"></div>
         <input id="checkFile" type="file" accept=".zip,.thoth,.mp3" hidden>
+        <input id="cameraFile" type="file" accept="image/*" capture="environment" hidden>
         <input id="photoFile" type="file" accept="image/*" multiple hidden>
       </div>
 
@@ -899,6 +905,21 @@ On a computer, all meetings stay in this browser until you remove them, or until
       <div class="row">
         <button id="importYes" value="yes" class="primary">Add</button>
         <button id="importNo" value="no">Cancel</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="matchDialog" aria-labelledby="matchTitle">
+    <form method="dialog">
+      <h2 id="matchTitle">Which meeting do these belong to?</h2>
+      <p id="matchWhat"></p>
+      <label class="field">Meeting <select id="matchMeeting"></select></label>
+      <p id="matchNote" class="notice" role="status"></p>
+      <p id="matchCheck" class="muted"></p>
+      <div class="row">
+        <button id="matchYes" value="yes" class="primary">Add to this meeting</button>
+        <button value="apart">Keep apart</button>
+        <button value="">Cancel</button>
       </div>
     </form>
   </dialog>

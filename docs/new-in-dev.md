@@ -7,6 +7,7 @@ These features are only in [the dev version](https://matjanss.github.io/thoth/de
 - [A tidier interface](#a-tidier-interface)
 - [A phone as a pocket recorder](#a-phone-as-a-pocket-recorder)
 - [Your own language](#your-own-language)
+- [Photos from your phone, for a recording on your computer](#photos-from-your-phone-for-a-recording-on-your-computer)
 - [Correcting the words](#correcting-the-words)
 - [Your own word list](#your-own-word-list)
 - [Marking a moment](#marking-a-moment)
@@ -92,6 +93,24 @@ A phone keeps the last 20 recordings. Older ones that you haven't sent yet stay 
 Thoth itself now speaks Dutch, English, French, German, Italian and Spanish. It follows the language of your browser, and English if that is another one. To choose, go to **Settings > Language**. Thoth then opens again in that language. Dates, numbers and prices follow it too.
 
 It changes the interface only. Your transcripts and summaries stay in their own language, and so do the names you gave. The headings in minutes and OpenDocument files, the bingo phrases, the words that point to a category, and this manual are not translated.
+
+## Photos from your phone, for a recording on your computer
+
+<img src="images/new-batch.webp" width="250" alt="Photos and a mark on a phone">
+
+Your computer records the meeting, and you take photos with your phone. They find their place by the time they were taken:
+
+1. On the phone, press **Take photos**, and then **Take a photo** or **Mark this moment** as often as you like. Nothing is recorded. **Add a photo** adds earlier ones from the phone's own camera.
+2. After the meeting, press **Send to computer**, and bring the one file over with AirDrop or a cable.
+3. Drop the file anywhere on Thoth. It shows which meeting was recorded at that time and how much fits. Press **Add to this meeting**, or choose another one.
+
+![Thoth found the meeting that the photos belong to](images/new-match.webp)
+
+What was made before or after the recording goes at the end. If you send the same batch again, only what is new is added. With **Keep apart**, the photos stay in the list, and you can add them to a meeting later. Do that too if the computer is still recording.
+
+Without Thoth on the phone it also works: drop photos from the normal camera on Thoth while no meeting is open. They need the time that the camera stored in them. Some ways of sending take that out, and then Thoth puts them at the end.
+
+Phone and computer need the same time, which they have if both set their clock automatically.
 
 ## Correcting the words
 
@@ -296,6 +315,7 @@ On a computer without a graphics chip, so slowly, and only in Chromium:
 - Filling in notes, changing a summary and asking all meetings with Gemma 4 E2B, on a few short made-up meetings. It sometimes left out the action items or the times.
 - The receipt, next to a list of all requests that the browser made.
 - The phone version and the full version on a tablet with the screen sizes of an iPhone and an iPad, not on real ones.
+- Photos from a phone in Chromium, with made-up photos, not with a real phone, AirDrop or its camera.
 - A recording that is cut off by reloading the page.
 - Every screen in the six languages, for leftover English and texts that don't fit. The translations were written by a language model, and no native speaker has checked them yet.
 

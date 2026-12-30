@@ -7,9 +7,11 @@ import { guessKind, kindsFor, LARGEST, opensAs, readText } from './documents.js'
 import { $, download, element, icon, megabytes } from './dom.js';
 import { personShown, shortTime } from './format.js';
 import * as meetings from './meetings.js';
+import { countText } from './batches.js';
+import { placeBatch } from './place-batch.js';
 import { agendaOf } from './agenda.js';
 import { lastTime, pointsFor } from './open-points.js';
-import { isPicture, placeInMeeting, readPhoto } from './photos.js';
+import { isPicture, placeInBatch, placeInMeeting, readPhoto } from './photos.js';
 import { PLANS } from './privacy.js';
 import { noteTaken } from './receipt.js';
 import { ownPem, codeOf } from './seal.js';
@@ -130,9 +132,10 @@ function rowOf(meeting) {
   if (id === chosen) open.setAttribute('aria-current', 'true');
   const kind = meetings.kindOf(meeting);
   const next = archive.nextCleanup(meeting);
-  const facts = [moment(meetings.timeOf(meeting)), kind !== 'planned' && lengthOf(meeting.duration ?? 0), peopleOf(meeting, 4)];
+  const facts = [moment(meetings.timeOf(meeting)), kind === 'photos' ? countText(meeting.photos?.length, meeting.marks?.length) : kind !== 'planned' && lengthOf(meeting.duration ?? 0), peopleOf(meeting, 4)];
   const states = [
     kind === 'planned' && t('Planned'),
+    kind === 'photos' && t('Not with a meeting yet'),
     kind === 'recording' && t('Not transcribed'),
     kind === 'transcript' && !meeting.recording && t('No audio'),
     meeting.keep && t('Kept'),
@@ -240,14 +243,14 @@ async function showInfo() {
   const parked = pointsFor(meeting).filter(({ point }) => !point.done).length;
   box.replaceChildren(
     head, ...(labels.children.length ? [labels] : []),
-    button(kind === 'planned' ? t('Open meeting') : t('Open recording'), () => app.open(id), undefined, { className: 'primary' }),
+    button(['planned', 'photos'].includes(kind) ? t('Open meeting') : t('Open recording'), () => app.open(id), undefined, { className: 'primary' }),
     ...(start ? [element('p', start, { className: 'excerpt' })] : []),
     facts([
-      [t('Length'), kind !== 'planned' && lengthOf(meeting.duration ?? 0)],
+      [t('Length'), !['planned', 'photos'].includes(kind) && lengthOf(meeting.duration ?? 0)],
       [t('People'), peopleOf(meeting, 12)],
-      [t('Transcript'), { planned: '', recording: t('Not yet'), transcript: meeting.anonymised ? t('Yes, without names') : t('Yes') }[kind]],
+      [t('Transcript'), { planned: '', photos: '', recording: t('Not yet'), transcript: meeting.anonymised ? t('Yes, without names') : t('Yes') }[kind]],
       [t('Summary'), kind === 'transcript' && (meeting.summarised ? t('Yes') : t('Not yet'))],
-      [t('Audio'), kind !== 'planned' && (meeting.recording ? megabytes(meeting.bytes ?? 0) : t('Removed'))],
+      [t('Audio'), !['planned', 'photos'].includes(kind) && (meeting.recording ? megabytes(meeting.bytes ?? 0) : t('Removed'))],
       [t('Documents'), meeting.documents?.join(', ')],
       [t('Photos'), meeting.photos?.length ? String(meeting.photos.length) : ''],
       [t('Parked before'), parked ? (parked === 1 ? t('1 open point') : t`${parked} open points`) : ''],
@@ -372,7 +375,8 @@ function tagsOf(meeting) {
 
 // `at` is the moment in the recording that photos belong to. Without it, a photo that was taken during the recording gets
 // the time from the camera.
-export async function attach(id, list, at) {
+// `now` is when a photo was made, for the camera of a phone.
+export async function attach(id, list, at, now) {
   for (const file of list) {
     if (file.size > LARGEST) {
       app.showError(t`“${file.name}” is too large to add. The limit is ${megabytes(LARGEST)}.`);
@@ -381,7 +385,7 @@ export async function attach(id, list, at) {
     const photo = isPicture(file) && (await readPhoto(file));
     if (photo) {
       const { name, blob, taken } = photo;
-      await meetings.putDocument({ id: crypto.randomUUID(), meeting: id, name, kind: 'photo', use: false, added: Date.now(), blob, at: at ?? placeInMeeting(taken, meetings.get(id)) });
+      await meetings.putDocument({ id: crypto.randomUUID(), meeting: id, name, kind: 'photo', use: false, added: Date.now(), blob, at: at ?? (meetings.get(id).batch ? placeInBatch(taken, meetings.get(id), now) : placeInMeeting(taken, meetings.get(id))) });
       continue;
     }
     if (isPicture(file)) app.showError(t`This browser can’t show “${file.name}”, so it is added as a document. As JPEG or PNG it would be shown in the transcript.`);
@@ -632,7 +636,31 @@ export async function importFiles(list, onRead = async () => {}) {
     }
   }
   app.note('');
-  if (!items.length) return;
+  const batches = items.filter(({ meeting }) => meeting.batch);
+  if (batches.length < items.length) await importMeetings(items.filter(({ meeting }) => !meeting.batch), onRead);
+  for (const batch of batches) await importBatch(batch, onRead);
+}
+
+// Photos and marks from a phone go to the meeting that was recorded at that time.
+export async function importBatch(item, onRead = async () => {}) {
+  try {
+    const done = await placeBatch(item, {
+      isBusyWith: app.isBusyWith,
+      title: (meeting) => `${meetings.titleOf(meeting)} · ${moment(meetings.timeOf(meeting))}`,
+      about: item.check && item.check.state !== 'unsigned' ? describe(item.check) : '',
+    });
+    if (done?.apart) {
+      await onRead(item.meeting.id, item);
+      chosen = item.meeting.id;
+      openLibrary();
+    } else if (done && !app.isRunning()) await app.open(done.id);
+    if (done?.id) app.note(t`Added to “${meetings.titleOf(meetings.get(done.id))}”.`);
+  } catch (error) {
+    app.showError(t`The photos and marks could not be added: ${error.message}`);
+  }
+}
+
+async function importMeetings(items, onRead) {
   // Of a meeting that is in several files, only the newest counts.
   const newest = new Map();
   for (const item of items) {

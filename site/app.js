@@ -16,7 +16,7 @@ import { KINDS, opensAs } from './documents.js';
 import { $, download, element, icon, megabytes } from './dom.js';
 import { holdsMeetings } from './package.js';
 import { labelRequest, readLabels } from './labels.js';
-import { askNames, attach, exportMeetings, importFiles, labelsOf, lengthOf, listedMeetings, moment, openLibrary, prepareMeeting, refreshLibrary, removeMeetings, removeSound, setUpLibrary, showDetails, showOptions } from './library.js';
+import { askNames, attach, exportMeetings, importBatch, importFiles, labelsOf, lengthOf, listedMeetings, moment, openLibrary, prepareMeeting, refreshLibrary, removeMeetings, removeSound, setUpLibrary, showDetails, showOptions } from './library.js';
 import * as meetings from './meetings.js';
 import { markdownElements } from './markdown.js';
 import { MODELS, SPEAKERS, SPEECH, SUMMARIES, summaryFits } from './models.js';
@@ -36,7 +36,8 @@ import { cleanHaiku, cookies, DIRECTNESS, haikuRequest, readSaid, saidRequest, s
 import { PAUSE, silenceMeter, WARN } from './quiet.js';
 import { canFloat, openFloating } from './floating.js';
 import { dateText, measured, openMinutes, WORDS } from './minutes.js';
-import { isPicture, photosOf, photoType, readTime } from './photos.js';
+import { countText, isEmpty } from './batches.js';
+import { isPicture, photosOf, photoType, readPhoto, readTime } from './photos.js';
 import { DETAILS, OWN, STYLES, summaryRequest, WRITERS } from './summary.js';
 import { chosenKind, listKinds, setUpKinds } from './kinds.js';
 import { summaryBlocks, summarySheets, transcriptBlocks, transcriptSheets } from './exports.js';
@@ -171,12 +172,13 @@ function refreshControls() {
   $('document').hidden = libraryOpen || !current;
   const meeting = meetings.get(current?.id);
   const kind = current && !busy && !live && !recording && !current.segments.length && meeting && meetings.kindOf(meeting);
-  $('noText').hidden = !kind || (MOBILE && kind === 'recording');
-  $('noTextNote').textContent = kind === 'recording'
-    ? t('This recording has no transcript yet.')
+  const isBatch = kind === 'photos';
+  $('noText').hidden = !kind || (MOBILE && kind !== 'planned');
+  $('noTextNote').textContent = isBatch ? t('These photos and marks are not with a meeting yet.')
+    : kind === 'recording' ? t('This recording has no transcript yet.')
     : t('Nothing is recorded yet. You can also drop an audio file here, and it becomes part of this meeting.');
-  $('noTextGo').textContent = kind === 'recording' ? t('Transcribe') : t('Record this meeting');
-  $('noTextGo').disabled = locked || (kind === 'recording' && !audio);
+  $('noTextGo').textContent = isBatch ? t('Add to a meeting…') : kind === 'recording' ? t('Transcribe') : t('Record this meeting');
+  $('noTextGo').disabled = (locked && !isBatch) || (kind === 'recording' && !audio);
   $('back').hidden = MOBILE && cannotRecord;
   const idle = Boolean(meeting) && !busy && !live && !recording;
   $('rename').hidden = !meeting;
@@ -184,9 +186,12 @@ function refreshControls() {
   $('again').hidden = !hasText || !audio || !supported;
   $('prepareNext').hidden = !hasText;
   $('phoneActions').hidden = !idle || kind === 'planned';
+  $('batchActions').hidden = !isBatch;
+  $('sendOne').disabled = isBatch && isEmpty(meeting);
+  $('takePhotos').disabled = cannotRecord;
   $('transcribeHere').hidden = kind !== 'recording' || !supported;
   $('transcribeHere').disabled = !audio;
-  $('phoneHint').textContent = kind !== 'recording' ? '' : supported
+  $('phoneHint').textContent = isBatch ? t('For a meeting that your computer records. It puts these at the right moment, by their time.') : kind !== 'recording' ? '' : supported
     ? t('Nothing happens to this recording until you choose. A computer writes the transcript faster and better.')
     : t('This phone can’t write transcripts. A computer can.');
   $('removeNames').hidden = !hasText || Boolean(meeting?.anonymised);
@@ -563,7 +568,7 @@ function showFacts(text = note) {
   note = text;
   const facts = [note];
   const meeting = meetings.get(current?.id);
-  if (current) facts.push(meeting && moment(meetings.timeOf(meeting)), current.duration && lengthOf(current.duration));
+  if (current) facts.push(meeting && moment(meetings.timeOf(meeting)), current.duration && lengthOf(current.duration), meeting?.batch && countText(meeting.photos?.length, meeting.marks?.length));
   if (current?.segments.length) {
     const speakers = listSpeakers(current.segments, current.names).length;
     if (speakers) facts.push(speakers === 1 ? t('1 speaker') : t`${speakers} speakers`);
@@ -742,6 +747,7 @@ $('stop').addEventListener('click', () => {
 
 // Closes the meeting on screen. It stays under Recordings.
 function closeMeeting() {
+  if (current?.batch) dropEmptyBatches();
   closeAudio();
   showTranscript(undefined);
   refreshControls();
@@ -1079,6 +1085,7 @@ $('lessonNo').addEventListener('click', () => ($('lesson').hidden = true));
 // Marked moments, and the time off the record
 
 // Between the paragraphs, at the time they happened.
+const clockAt = (at) => (at === undefined ? '' : new Date(current.at + 1000 * at).toLocaleTimeString(LOCALE)); // In a batch
 function showMoments() {
   $('transcript').querySelectorAll('.moment').forEach((node) => node.remove());
   const places = paragraphs();
@@ -1089,7 +1096,7 @@ function showMoments() {
     if (off) node.append(icon('ear'), element('span', momentText(moment)));
     else {
       const listen = element('button', '', { type: 'button', className: 'listen', title: t('Listen from just before this moment'), disabled: locked || !audio });
-      listen.append(element('time', timestamp(at)));
+      listen.append(element('time', current.batch ? clockAt(at) : timestamp(at)));
       listen.onclick = () => playFrom(Math.max(0, at - BACK));
       const note = element('input', '', { value: mark.note ?? '', placeholder: t('Marked. Add a note'), maxLength: 200, ariaLabel: t`Note at ${timestamp(at)}`, autocomplete: 'off', disabled: locked });
       note.onchange = () => {
@@ -1308,7 +1315,7 @@ function showPhotos() {
       await meetings.removeDocument(photo.id);
       await meetings.countDocuments(photo.meeting);
     };
-    row.append(time, caption, remove);
+    row.append(current.batch ? element('span', clockAt(photo.at), { className: 'muted time' }) : time, caption, remove);
     figure.append(open, row);
     $('transcript').insertBefore(figure, (photo.at === undefined ? undefined : places[turnsBefore(current.segments, photo.at)]) ?? $('transcript').querySelector('.partial'));
   }
@@ -1333,6 +1340,45 @@ async function addPhotos(list, at) {
   if (!meetings.get(id) || busy || live) showError(t('Open a meeting first, and add its photos there.'));
   else await attach(id, list, at).catch((error) => showError(t`The photo could not be kept: ${error.message}`));
 }
+
+// Photos and marks without a recording, on a phone; see batches.js.
+const SAME_BATCH = 2 * 3600 * 1000; // Within this time, "Take photos" goes on with the last one.
+$('takePhotos').addEventListener('click', async () => {
+  const last = meetings.all().find((meeting) => meeting.batch && !meetings.hasCopy(meeting) && Date.now() - meeting.changed < SAME_BATCH);
+  const id = last?.id ?? crypto.randomUUID();
+  try {
+    if (!last) await meetings.save({ id, source: `${english('Photos')} ${new Date().toLocaleString()}`, date: new Date().toLocaleString(), at: Date.now(), batch: true, duration: 0, marks: [], segments: [] });
+    await openMeeting(id);
+  } catch (error) {
+    showError(t`This browser could not keep the photos: ${error.message}`);
+  }
+});
+$('takePhoto').addEventListener('click', () => $('cameraFile').click());
+$('cameraFile').addEventListener('change', () => {
+  attach(current.id, [...$('cameraFile').files], undefined, Date.now()).catch((error) => showError(t`The photo could not be kept: ${error.message}`));
+  $('cameraFile').value = '';
+});
+$('markNow').addEventListener('click', () => {
+  current.marks = [...(current.marks ?? []), { at: (Date.now() - current.at) / 1000 }];
+  saveCorrection();
+  showMoments();
+});
+const dropEmptyBatches = () => meetings.remove(meetings.all().filter((meeting) => meeting.batch && isEmpty(meeting)).map(({ id }) => id));
+
+// Loose photos, such as from the normal camera, go to the meeting during which they were taken.
+async function placePhotos(list) {
+  const at = Date.now();
+  const documents = [];
+  for (const file of list) {
+    const photo = await readPhoto(file);
+    if (photo) documents.push({ name: photo.name, blob: photo.blob, kind: 'photo', use: false, added: file.lastModified || at, ...(photo.taken && { at: (photo.taken - at) / 1000 }) });
+    else showError(t`This browser can’t show “${file.name}”. Save it as JPEG first.`);
+  }
+  if (!documents.length) return;
+  const now = new Date(at).toLocaleString();
+  await importBatch({ meeting: { id: crypto.randomUUID(), source: `${english('Photos')} ${now}`, date: now, at, created: at, changed: at, batch: true, duration: 0, names: {}, marks: [], segments: [] }, documents, check: { state: 'unsigned' } });
+}
+
 $('photo').addEventListener('click', () => $('photoFile').click());
 $('photoFile').addEventListener('change', () => {
   addPhotos([...$('photoFile').files]);
@@ -1803,7 +1849,10 @@ async function restoreRecordings() {
   $('cleanNote').hidden = false;
 }
 
-$('noTextGo').addEventListener('click', () => (audio && audio.meeting === current.id ? transcribeAgain() : startRecorder()));
+$('noTextGo').addEventListener('click', async () => {
+  if (!current.batch) return audio && audio.meeting === current.id ? transcribeAgain() : startRecorder();
+  return importBatch({ meeting: { ...meetings.get(current.id), segments: [] }, documents: (await meetings.documentsOf(current.id)) });
+});
 
 for (const id of ['choose', 'chooseHere']) $(id).addEventListener('click', () => $('file').click());
 $('file').addEventListener('change', () => {
@@ -1848,6 +1897,7 @@ window.addEventListener('drop', (event) => {
     const place = [...paragraphs()].indexOf(event.target.closest?.('#transcript > p'));
     attach(target, list, current.segments[place]?.start);
   }
+  else if (!MOBILE && list.every(isPicture)) placePhotos(list);
   else if (!isSound && (opensAs(file.name) || isPicture(file) || /\.(docx?|pptx?|xlsx?|od[tsp])$/i.test(file.name))) showError(t('Open a meeting first, and drop its documents there.'));
   else if (!$('choose').disabled) openAudio(file, file.name);
 });
@@ -3214,7 +3264,7 @@ function showHistory() {
       const title = meetings.titleOf(item);
       const open = element('button', title, { type: 'button', className: 'open' });
       const when = new Date(meetings.timeOf(item)).toLocaleDateString(LOCALE, { day: 'numeric', month: 'short', year: 'numeric' });
-      open.append(element('span', [when, meetings.kindOf(item) === 'planned' ? t('planned') : lengthOf(item.duration ?? 0), MOBILE ? (meetings.hasCopy(item) ? t('sent') : t('not sent yet')) : meetings.kindOf(item) === 'recording' && t('not transcribed')].filter(Boolean).join(' · '), { className: 'muted' }));
+      open.append(element('span', [when, meetings.kindOf(item) === 'planned' ? t('planned') : item.batch ? countText(item.photos?.length, item.marks?.length) : lengthOf(item.duration ?? 0), MOBILE ? (meetings.hasCopy(item) ? t('sent') : t('not sent yet')) : meetings.kindOf(item) === 'recording' && t('not transcribed')].filter(Boolean).join(' · '), { className: 'muted' }));
       if (item.id === current?.id) open.setAttribute('aria-current', 'true');
       open.onclick = () => openMeeting(item.id);
       row.append(open);
@@ -3526,5 +3576,6 @@ checkModel();
   await cleanUp();
   await lookInFolder();
   await restoreRecordings();
+  await dropEmptyBatches();
   setInterval(cleanUp, 15 * 60 * 1000);
 })();
