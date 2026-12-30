@@ -1,5 +1,6 @@
 // A small recorder in a window of its own that stays on top of other programs. Edge, Chrome and recent versions of
 // Firefox can do this, Safari can't.
+import { t } from './i18n.js';
 import { icon } from './dom.js';
 
 export const canFloat = () => 'documentPictureInPicture' in window;
@@ -8,7 +9,7 @@ export const canFloat = () => 'documentPictureInPicture' in window;
 export async function openFloating({ mark, off, stop, keydown }) {
   const pip = await documentPictureInPicture.requestWindow({ width: 340, height: 150 });
   const { document: page } = pip;
-  page.documentElement.lang = 'en-GB';
+  page.documentElement.lang = document.documentElement.lang;
   page.title = 'Thoth';
   const style = page.createElement('link');
   style.rel = 'stylesheet';
@@ -34,8 +35,8 @@ export async function openFloating({ mark, off, stop, keydown }) {
   const marking = button('star', mark, 'floatingMark');
   const hiding = button('ear', off, 'floatingOff');
   const stopping = button('stop', stop, 'recordStop');
-  marking.label.textContent = 'Mark';
-  stopping.label.textContent = 'Stop';
+  marking.label.textContent = t('Mark');
+  stopping.label.textContent = t('Stop');
   buttons.append(marking.node, hiding.node, stopping.node);
   // The icons are drawn from symbols, which have to be in the same document.
   page.body.append(document.querySelector('body > svg').cloneNode(true), time, note, buttons);
@@ -45,7 +46,7 @@ export async function openFloating({ mark, off, stop, keydown }) {
       if (time.textContent !== clock) time.textContent = clock;
       if (note.textContent !== text) note.textContent = text;
       page.body.classList.toggle('off', isOff);
-      hiding.label.textContent = isOff ? 'Back on' : 'Off the record';
+      hiding.label.textContent = isOff ? t('Back on') : t('Off the record');
       marking.node.disabled = isOff;
     },
     close: () => pip.close(),

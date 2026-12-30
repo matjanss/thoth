@@ -1,4 +1,6 @@
 // Small helpers for the page.
+import { decimals, t } from './i18n.js';
+
 export const $ = (id) => document.getElementById(id);
 export const element = (tag, text, props = {}) => Object.assign(document.createElement(tag), { textContent: text, ...props });
 export function icon(name) {
@@ -10,7 +12,7 @@ export function icon(name) {
   svg.append(use);
   return svg;
 }
-export const megabytes = (bytes) => (bytes < 1e9 ? `${Math.round(bytes / 1e6)} MB` : `${(bytes / 1e9).toFixed(1)} GB`);
+export const megabytes = (bytes) => (bytes < 1e9 ? t`${Math.round(bytes / 1e6)} MB` : t`${decimals(bytes / 1e9, 1)} GB`);
 
 export function download(content, name) {
   const link = document.createElement('a');

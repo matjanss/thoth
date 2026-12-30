@@ -1,3 +1,5 @@
+import { t } from './i18n.js';
+
 export const SAMPLE_RATE = 16000;
 
 // Decoding in a 16 kHz context resamples to what the model expects.
@@ -95,11 +97,11 @@ async function shareSound(source) {
     stream = await request;
   } catch (error) {
     if (error.name !== 'NotAllowedError') throw error;
-    throw new Error('Nothing was shared. If the browser did not let you choose, your organisation may have blocked sharing.');
+    throw new Error(t('Nothing was shared. If the browser did not let you choose, your organisation may have blocked sharing.'));
   }
   stream.getVideoTracks().forEach((track) => track.stop()); // The picture is never used.
   if (!stream.getAudioTracks().length) {
-    throw new Error('The call was shared without its sound. Try again, and switch on sharing the audio where you choose what to share.');
+    throw new Error(t('The call was shared without its sound. Try again, and switch on sharing the audio where you choose what to share.'));
   }
   return stream;
 }
@@ -129,7 +131,7 @@ export async function startRecording(source, { onLevel, onMicLost, onSound }) {
     mic = await navigator.mediaDevices.getUserMedia({ audio: call ? { echoCancellation: { ideal: 'all' } } : true });
   } catch (error) {
     stopTracks(call);
-    throw new Error(`The microphone could not be used: ${error.message}`);
+    throw new Error(t`The microphone could not be used: ${error.message}`);
   }
   const context = new AudioContext();
   const tap = onSound && (await tapInto(context, call ? 2 : 1, onSound));

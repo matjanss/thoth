@@ -1,5 +1,6 @@
 // Writes and reads ZIP files. Written files are not compressed: a recording can't get smaller, and this way the parts of
 // a large ZIP never have to be in memory together.
+import { t } from './i18n.js';
 import { checksums } from './hash.js';
 
 const LIMIT = 2 ** 32 - 1; // More needs an extension of the format that not every program reads.
@@ -37,7 +38,7 @@ export async function makeZip(files, date = new Date()) {
     parts.push(record(30, [[0, 4, 0x04034b50], ...shifted(4)]), path, blob);
     directory.push(record(46, [[0, 4, 0x02014b50], [4, 2, 20], ...shifted(6), [42, 4, offset]]), path);
     offset += 30 + path.length + blob.size;
-    if (offset > LIMIT || files.length > 65000) throw new Error('One ZIP file can hold at most 4 GB. Choose fewer meetings.');
+    if (offset > LIMIT || files.length > 65000) throw new Error(t('One ZIP file can hold at most 4 GB. Choose fewer meetings.'));
   }
   const size = directory.reduce((sum, part) => sum + part.length, 0);
   const end = record(22, [[0, 4, 0x06054b50], [8, 2, files.length], [10, 2, files.length], [12, 4, size], [16, 4, offset]]);
@@ -48,7 +49,7 @@ const bytesOf = async (blob, start, end) => new DataView(await blob.slice(start,
 
 // Reads which files are in a ZIP. Resolves to a Map from name to a function that gets that file as a Blob.
 export async function readZip(blob) {
-  const damaged = () => new Error('This is not a ZIP file, or it is damaged.');
+  const damaged = () => new Error(t('This is not a ZIP file, or it is damaged.'));
   const from = Math.max(0, blob.size - 65557);
   const tail = await bytesOf(blob, from, blob.size);
   let end = tail.byteLength - 22;
@@ -74,7 +75,7 @@ export async function readZip(blob) {
         const content = blob.slice(data, data + packed);
         if (content.size !== packed) throw damaged();
         if (method === 0) return content;
-        if (method !== 8 || size > LARGEST_TEXT) throw new Error(`“${name}” is packed in a way Thoth can’t read.`);
+        if (method !== 8 || size > LARGEST_TEXT) throw new Error(t`“${name}” is packed in a way Thoth can’t read.`);
         return unpack(content, size);
       });
     }
@@ -94,6 +95,6 @@ async function unpack(content, size) {
     parts.push(step.value);
   }
   reader.cancel().catch(() => {});
-  if (total !== size) throw new Error('This ZIP file is damaged.');
+  if (total !== size) throw new Error(t('This ZIP file is damaged.'));
   return new Blob(parts);
 }

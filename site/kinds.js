@@ -1,5 +1,6 @@
 // The user's own kinds of summary: the window to write one in, and the list with them. They are kept with the options of
 // the archive, in this browser.
+import { t } from './i18n.js';
 import { options, setOptions } from './archive.js';
 import { $, element } from './dom.js';
 import { OWN, wordsOf } from './summary.js';
@@ -11,7 +12,7 @@ export function listKinds(chosen = $('style').value) {
   const select = $('style');
   select.querySelector('optgroup')?.remove();
   if (options.kinds.length) {
-    const group = element('optgroup', '', { label: 'Your own' });
+    const group = element('optgroup', '', { label: t('Your own') });
     group.append(...options.kinds.map(({ id, name }) => new Option(name, OWN + id)));
     select.append(group);
   }
@@ -24,7 +25,7 @@ function edit(kind, { showError }) {
   const dialog = $('kindDialog');
   const from = chosenKind();
   const own = $('own').value.trim();
-  $('kindTitle').textContent = kind ? 'Change this kind of summary' : 'Your own kind of summary';
+  $('kindTitle').textContent = kind ? t('Change this kind of summary') : t('Your own kind of summary');
   $('kindName').value = kind?.name ?? '';
   $('kindText').value = kind?.text ?? [from ? from.text : wordsOf($('style').value, $('detail').value), own].filter(Boolean).join('\n');
   $('kindDelete').hidden = !kind;
@@ -39,7 +40,7 @@ function edit(kind, { showError }) {
     try {
       await setOptions({ kinds: returnValue === 'delete' ? others : others.toSpliced(place, 0, changed) });
     } catch {
-      showError('This browser could not save your kind of summary. It works until you close the page.');
+      showError(t('This browser could not save your kind of summary. It works until you close the page.'));
     }
     if (!kind && own) $('own').value = ''; // It is part of the new kind now.
     listKinds(returnValue === 'delete' ? 'notes' : OWN + id);
@@ -56,6 +57,6 @@ export function setUpKinds(app) {
     $(id).addEventListener('input', () => $(id).setCustomValidity(''));
   }
   $('kindSave').addEventListener('click', () => {
-    for (const id of ['kindName', 'kindText']) $(id).setCustomValidity($(id).value.trim() ? '' : 'Please fill this in.');
+    for (const id of ['kindName', 'kindText']) $(id).setCustomValidity($(id).value.trim() ? '' : t('Please fill this in.'));
   });
 }

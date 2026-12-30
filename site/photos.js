@@ -1,5 +1,7 @@
 // Photos that belong to a meeting, such as of a whiteboard or a slide. They are documents of the kind 'photo', with the
 // moment they belong to in `at`, in seconds from the start of the recording, and a `caption`.
+import { t } from './i18n.js';
+
 const LONGEST = 2400; // Pixels
 const LARGEST_PNG = 3e6; // Bytes. A photo saved as PNG gets smaller as JPEG, and a screenshot doesn't.
 
@@ -70,7 +72,7 @@ export async function readPhoto(file) {
   if (!blob || blob.size > LARGEST_PNG) blob = await save('image/jpeg');
   if (!blob) return undefined;
   const ending = blob.type === 'image/png' ? 'png' : 'jpg';
-  return { name: `${file.name.replace(ENDING, '') || 'Photo'}.${ending}`, blob, width, height, taken };
+  return { name: `${file.name.replace(ENDING, '') || t('Photo')}.${ending}`, blob, width, height, taken };
 }
 
 // Reads '1:02:03', '12:34' or '12' (minutes). Undefined if it is no time.

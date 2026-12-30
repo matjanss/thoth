@@ -310,7 +310,7 @@ async function open({ models = true, filled = true, ready = true, settings = {},
   let ids = [];
   if (filled) ids = await page.evaluate(`(${fillArchive})(${JSON.stringify(meetings)}, ${JSON.stringify(texts)})`);
   await page.reload();
-  await page.waitForFunction(() => !document.getElementById('modelText').textContent.startsWith('Checking'));
+  await page.waitForFunction(() => document.getElementById('modelStatus').dataset.state !== 'unknown');
   if (models && ready && gpu) {
     await page.evaluate(() => document.getElementById('loadModel').click()); // It is in the settings window.
     await page.waitForSelector('[data-state=ready]', { state: 'attached' });
@@ -661,6 +661,13 @@ if (wants('new-fun')) {
   await page.evaluate(() => (document.getElementById('funView').scrollTop = 0));
   await picture(page, 'new-fun', { part: 'main' });
 }
+if (wants('new-languages')) {
+  const { page } = await open({ settings: { interface: 'nl' } });
+  await page.click('#history .open >> nth=0');
+  await settle(page, 700);
+  await picture(page, 'new-languages');
+}
+
 if (wants('new-phone', 'new-phone-recording', 'new-phone-stopped')) {
   const { page } = await open({ phone: true, ready: false, width: 390, height: 780 });
   await page.evaluate(() => Object.defineProperty(navigator, 'wakeLock', { value: { request: async () => Object.assign(new EventTarget(), { release: async () => {} }) } }));

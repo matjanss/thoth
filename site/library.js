@@ -1,10 +1,11 @@
 // The recordings manager: a list of all meetings, with facts about the chosen one next to it. For computers only.
 // Also the details of the meeting that is open, where everything about it can be changed.
+import { decimals, english, LOCALE, t } from './i18n.js';
 import * as archive from './archive.js';
 import { options } from './archive.js';
 import { guessKind, kindsFor, LARGEST, opensAs, readText } from './documents.js';
 import { $, download, element, icon, megabytes } from './dom.js';
-import { shortTime } from './format.js';
+import { personShown, shortTime } from './format.js';
 import * as meetings from './meetings.js';
 import { pointsFor } from './open-points.js';
 import { isPicture, placeInMeeting, readPhoto } from './photos.js';
@@ -20,11 +21,11 @@ let found; // What the search gave: a Map from id to a passage. Undefined withou
 let searching = 0;
 let shown = []; // The meetings in the list, in order
 
-const day = new Intl.DateTimeFormat(undefined, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
-const clock = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit' });
-const month = new Intl.DateTimeFormat(undefined, { month: 'long', year: 'numeric' });
+const day = new Intl.DateTimeFormat(LOCALE, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+const clock = new Intl.DateTimeFormat(LOCALE, { hour: '2-digit', minute: '2-digit' });
+const month = new Intl.DateTimeFormat(LOCALE, { month: 'long', year: 'numeric' });
 export const moment = (time) => `${day.format(time)}, ${clock.format(time)}`;
-const several = (count, one, more = `${one}s`) => (count === 1 ? `1 ${one}` : `${count} ${more}`);
+const several = (count) => (count === 1 ? t('1 meeting') : t`${count} meetings`);
 const colourOf = (category) => {
   const place = options.categories.findIndex(({ name }) => name === category);
   return place < 0 ? '' : String(place % 8);
@@ -34,11 +35,11 @@ const colourOf = (category) => {
 export const lengthOf = (seconds) => (seconds < 60 ? `${Math.round(seconds)} s` : seconds < 3600 ? `${Math.round(seconds / 60)} min` : `${Math.floor(seconds / 3600)} h ${Math.floor((seconds % 3600) / 60)} min`);
 
 function categoryLabel(meeting) {
-  const label = element('span', meeting.category, { className: 'category' });
+  const label = element('span', t(meeting.category), { className: 'category' });
   label.dataset.colour = colourOf(meeting.category);
   return label;
 }
-const tagLabel = ({ name, auto }) => element('span', name, { className: auto ? 'tag auto' : 'tag', title: auto ? 'Tagged by Thoth' : '' });
+const tagLabel = ({ name, auto }) => element('span', name, { className: auto ? 'tag auto' : 'tag', title: auto ? t('Tagged by Thoth') : '' });
 
 export const labelsOf = (meeting) => [...(meeting.category ? [categoryLabel(meeting)] : []), ...(meeting.tags ?? []).map(tagLabel)];
 
@@ -63,9 +64,9 @@ const ORDERS = {
 };
 
 // Keeps the choice if it is still there.
-function fillSelect(select, first, names) {
+function fillSelect(select, first, names, show = (name) => name) {
   const { value } = select;
-  select.replaceChildren(new Option(first, ''), ...names.map((name) => new Option(name, name)));
+  select.replaceChildren(new Option(first, ''), ...names.map((name) => new Option(show(name), name)));
   select.value = names.includes(value) ? value : '';
 }
 
@@ -75,12 +76,12 @@ export function showLibrary() {
   for (const id of [...marked]) if (!meetings.get(id)) marked.delete(id);
   if (!meetings.get(chosen)) chosen = undefined;
   const categories = [...new Set([...options.categories.map(({ name }) => name), ...all.map(({ category }) => category).filter(Boolean)])];
-  fillSelect($('byCategory'), 'All categories', categories);
+  fillSelect($('byCategory'), t('All categories'), categories, t);
   const tags = [...new Set(all.flatMap((meeting) => (meeting.tags ?? []).map(({ name }) => name)))].sort((a, b) => a.localeCompare(b));
-  fillSelect($('byTag'), 'All tags', tags);
+  fillSelect($('byTag'), t('All tags'), tags);
   $('byTag').hidden = tags.length === 0;
   $('knownTags').replaceChildren(...tags.map((name) => new Option(name)));
-  fillSelect($('markedCategory'), 'Set category', categories);
+  fillSelect($('markedCategory'), t('Set category'), categories, t);
 
   const inCategory = $('byCategory').value;
   const withTag = $('byTag').value;
@@ -91,11 +92,13 @@ export function showLibrary() {
   const seconds = all.reduce((sum, meeting) => sum + (meeting.duration ?? 0), 0);
   const bytes = all.reduce((sum, meeting) => sum + (meeting.bytes ?? 0), 0);
   $('libraryFacts').textContent = all.length
-    ? [several(all.length, 'meeting'), `${(seconds / 3600).toFixed(1)} hours`, `${megabytes(bytes)} of audio`].join(' · ')
-    : 'Everything here is kept in this browser only.';
+    ? [several(all.length), t`${decimals(seconds / 3600, 1)} hours`, t`${megabytes(bytes)} of audio`].join(' · ')
+    : t('Everything here is kept in this browser only.');
   const alone = archive.withoutCopy();
   $('copyNote').hidden = alone.length === 0;
-  $('copyNoteText').textContent = `${alone.length === 1 ? '1 meeting has' : `${alone.length} meetings have`} no copy outside this browser yet, or changed since. Clearing the browser’s data would delete ${alone.length === 1 ? 'it' : 'them'}.`;
+  $('copyNoteText').textContent = alone.length === 1
+    ? t('1 meeting has no copy outside this browser yet, or changed since. Clearing the browser’s data would delete it.')
+    : t`${alone.length} meetings have no copy outside this browser yet, or changed since. Clearing the browser’s data would delete them.`;
   const byDate = ['newest', 'oldest'].includes($('order').value);
   let last;
   $('meetings').replaceChildren(...shown.flatMap((meeting) => {
@@ -105,16 +108,16 @@ export function showLibrary() {
     return [...(isNew ? [element('li', heading, { className: 'month' })] : []), rowOf(meeting)];
   }));
   $('noMeetings').hidden = shown.length > 0;
-  $('noMeetings').textContent = all.length ? 'No meeting fits these filters.' : 'No meetings yet. Record one, prepare one with its agenda, or add the file you saved on your phone. Did you have an archive folder? Choose it again in Settings, under Saving.';
+  $('noMeetings').textContent = all.length ? t('No meeting fits these filters.') : t('No meetings yet. Record one, prepare one with its agenda, or add the file you saved on your phone. Did you have an archive folder? Choose it again in Settings, under Saving.');
   showMarked();
 }
 
-const peopleOf = ({ people = [] }, most) => people.slice(0, most).join(', ') + (people.length > most ? '…' : '');
+const peopleOf = ({ people = [] }, most) => people.slice(0, most).map(personShown).join(', ') + (people.length > most ? '…' : '');
 
 function rowOf(meeting) {
   const { id } = meeting;
   const row = element('li', '');
-  const tick = element('input', '', { type: 'checkbox', checked: marked.has(id), ariaLabel: `Select ${meetings.titleOf(meeting)}` });
+  const tick = element('input', '', { type: 'checkbox', checked: marked.has(id), ariaLabel: t`Select ${meetings.titleOf(meeting)}` });
   tick.onchange = () => {
     if (tick.checked) marked.add(id);
     else marked.delete(id);
@@ -126,11 +129,11 @@ function rowOf(meeting) {
   const next = archive.nextCleanup(meeting);
   const facts = [moment(meetings.timeOf(meeting)), kind !== 'planned' && lengthOf(meeting.duration ?? 0), peopleOf(meeting, 4)];
   const states = [
-    kind === 'planned' && 'Planned',
-    kind === 'recording' && 'Not transcribed',
-    kind === 'transcript' && !meeting.recording && 'No audio',
-    meeting.keep && 'Kept',
-    next && next.at - Date.now() < 7 * 86400000 && { sound: 'Audio goes soon', names: 'Names go soon', all: 'Removed soon' }[next.what],
+    kind === 'planned' && t('Planned'),
+    kind === 'recording' && t('Not transcribed'),
+    kind === 'transcript' && !meeting.recording && t('No audio'),
+    meeting.keep && t('Kept'),
+    next && next.at - Date.now() < 7 * 86400000 && { sound: t('Audio goes soon'), names: t('Names go soon'), all: t('Removed soon') }[next.what],
   ].filter(Boolean);
   open.append(element('strong', meetings.titleOf(meeting)), element('span', facts.filter(Boolean).join(' · '), { className: 'muted' }));
   const passage = found?.get(id);
@@ -156,7 +159,7 @@ function choose(id) {
 function showMarked() {
   $('marked').hidden = marked.size === 0;
   $('order').hidden = marked.size > 0;
-  $('markedCount').textContent = marked.size ? `${marked.size} selected` : 'Select all';
+  $('markedCount').textContent = marked.size ? t`${marked.size} selected` : t('Select all');
   $('markAll').checked = shown.length > 0 && shown.every(({ id }) => marked.has(id));
   $('markAll').disabled = shown.length === 0;
 }
@@ -196,8 +199,11 @@ const facts = (list) => {
 // What happens to a meeting by itself.
 function planOf(meeting) {
   const next = archive.nextCleanup(meeting);
-  if (next) return `${{ sound: 'The audio is removed', names: 'The names, audio, documents and photos are removed', all: 'This meeting is removed' }[next.what]} ${next.at <= Date.now() ? 'once this meeting is closed' : `on ${day.format(next.at)}`}.`;
-  return options.plan === 'off' ? 'Automatic clean-up is off. You can turn it on in Settings, under Privacy.' : 'Nothing is planned to be removed.';
+  if (next) {
+    const what = { sound: t('the audio'), names: t('the names, audio, documents and photos'), all: t('this meeting') }[next.what];
+    return next.at <= Date.now() ? t`Removed once this meeting is closed: ${what}.` : t`Removed on ${day.format(next.at)}: ${what}.`;
+  }
+  return options.plan === 'off' ? t('Automatic clean-up is off. You can turn it on in Settings, under Privacy.') : t('Nothing is planned to be removed.');
 }
 
 // The text under the first heading of a summary, without marks and times.
@@ -217,7 +223,7 @@ async function showInfo() {
   const meeting = meetings.get(id);
   $('library').classList.toggle('chosen', Boolean(meeting));
   if (!meeting) {
-    box.replaceChildren(element('p', 'Select a meeting to see what is in it.', { className: 'muted' }));
+    box.replaceChildren(element('p', t('Select a meeting to see what is in it.'), { className: 'muted' }));
     return;
   }
   const { summary } = (meeting.summarised && (await meetings.load(id).catch(() => undefined))) || {};
@@ -231,20 +237,20 @@ async function showInfo() {
   const parked = pointsFor(meeting).filter(({ point }) => !point.done).length;
   box.replaceChildren(
     head, ...(labels.children.length ? [labels] : []),
-    button(kind === 'planned' ? 'Open meeting' : 'Open recording', () => app.open(id), undefined, { className: 'primary' }),
+    button(kind === 'planned' ? t('Open meeting') : t('Open recording'), () => app.open(id), undefined, { className: 'primary' }),
     ...(start ? [element('p', start, { className: 'excerpt' })] : []),
     facts([
-      ['Length', kind !== 'planned' && lengthOf(meeting.duration ?? 0)],
-      ['People', peopleOf(meeting, 12)],
-      ['Transcript', { planned: '', recording: 'Not yet', transcript: meeting.anonymised ? 'Yes, without names' : 'Yes' }[kind]],
-      ['Summary', kind === 'transcript' && (meeting.summarised ? 'Yes' : 'Not yet')],
-      ['Audio', kind !== 'planned' && (meeting.recording ? megabytes(meeting.bytes ?? 0) : 'Removed')],
-      ['Documents', meeting.documents?.join(', ')],
-      ['Photos', meeting.photos?.length ? String(meeting.photos.length) : ''],
-      ['Parked before', parked ? several(parked, 'open point') : ''],
-      ['Copy outside Thoth', kind !== 'planned' && (archive.hasCopy(meeting) ? 'Yes' : 'Not of the latest version')],
-      ['Clean-up', meeting.keep ? 'Never: this meeting is kept' : archive.nextCleanup(meeting) && planOf(meeting)],
-      ['Notes', meeting.notes],
+      [t('Length'), kind !== 'planned' && lengthOf(meeting.duration ?? 0)],
+      [t('People'), peopleOf(meeting, 12)],
+      [t('Transcript'), { planned: '', recording: t('Not yet'), transcript: meeting.anonymised ? t('Yes, without names') : t('Yes') }[kind]],
+      [t('Summary'), kind === 'transcript' && (meeting.summarised ? t('Yes') : t('Not yet'))],
+      [t('Audio'), kind !== 'planned' && (meeting.recording ? megabytes(meeting.bytes ?? 0) : t('Removed'))],
+      [t('Documents'), meeting.documents?.join(', ')],
+      [t('Photos'), meeting.photos?.length ? String(meeting.photos.length) : ''],
+      [t('Parked before'), parked ? (parked === 1 ? t('1 open point') : t`${parked} open points`) : ''],
+      [t('Copy outside Thoth'), kind !== 'planned' && (archive.hasCopy(meeting) ? t('Yes') : t('Not of the latest version'))],
+      [t('Clean-up'), meeting.keep ? t('Never: this meeting is kept') : archive.nextCleanup(meeting) && planOf(meeting)],
+      [t('Notes'), meeting.notes],
     ]),
   );
 }
@@ -267,21 +273,21 @@ export async function showDetails(open = detailed) {
   // Thoth knows when it made a recording itself, so only the date of a plan or of an opened file can be filled in.
   let when;
   if (meeting.at) {
-    when = element('div', 'Recorded ', { className: 'field' });
+    when = element('div', `${t('Recorded')} `, { className: 'field' });
     when.append(element('span', moment(meeting.at), { className: 'fixed' }));
   } else {
     const input = element('input', '', { type: 'datetime-local', value: local(meetings.timeOf(meeting)) });
     input.onchange = () => input.value && change({ when: new Date(input.value).getTime() });
-    when = field(kind === 'planned' ? 'When is the meeting?' : 'When was this recorded?', input);
+    when = field(kind === 'planned' ? t('When is the meeting?') : t('When was this recorded?'), input);
   }
   const category = element('select', '');
   const names = [...new Set([...options.categories.map(({ name }) => name), meeting.category].filter(Boolean))];
-  category.append(new Option('None', ''), ...names.map((name) => new Option(name, name)));
+  category.append(new Option(t('None'), ''), ...names.map((name) => new Option(t(name), name)));
   category.value = meeting.category ?? '';
   category.onchange = () => change({ category: category.value || undefined, categoryBy: 'user' });
   const pair = element('div', '', { className: 'pair' });
-  pair.append(when, field(meeting.category && meeting.categoryBy !== 'user' ? 'Category, chosen by Thoth' : 'Category', category));
-  const tags = element('div', 'Tags', { className: 'field' });
+  pair.append(when, field(meeting.category && meeting.categoryBy !== 'user' ? t('Category, chosen by Thoth') : t('Category'), category));
+  const tags = element('div', t('Tags'), { className: 'field' });
   tags.append(tagsOf(meeting));
 
   const notes = element('textarea', '', { rows: 4, value: meeting.notes ?? '', maxLength: 20000 });
@@ -290,18 +296,18 @@ export async function showDetails(open = detailed) {
   const keep = element('label', '', { className: 'check' });
   const keepBox = element('input', '', { type: 'checkbox', className: 'switch', checked: Boolean(meeting.keep) });
   keepBox.onchange = () => change({ keep: keepBox.checked || undefined }).then(() => showDetails());
-  keep.append(keepBox, 'Keep: never clean this meeting up automatically');
+  keep.append(keepBox, t('Keep: never clean this meeting up automatically'));
   const receipt = app.receipt(id);
 
   const main = element('div', '');
-  main.append(pair, tags, part('Documents and photos', documentList(meeting, files)), part('Notes', [notes]));
-  notes.ariaLabel = 'Notes';
+  main.append(pair, tags, part(t('Documents and photos'), documentList(meeting, files)), part(t('Notes'), [notes]));
+  notes.ariaLabel = t('Notes');
   const more = element('div', '');
-  const made = [...app.transcriptFacts(), ['Audio', meeting.recording && megabytes(meeting.bytes ?? 0)]];
-  if (made.some(([, value]) => value)) more.append(part('Recording', [facts(made)]));
-  if (meeting.recording || meeting.origin) more.append(part('Authenticity', authenticity(meeting)));
-  more.append(part('Privacy', [
-    ...(receipt ? [button(receipt.text, receipt.open, 'lock', { title: 'Show the receipt: what Thoth contacted, and what you took out' })] : []),
+  const made = [...app.transcriptFacts(), [t('Audio'), meeting.recording && megabytes(meeting.bytes ?? 0)]];
+  if (made.some(([, value]) => value)) more.append(part(t('Recording'), [facts(made)]));
+  if (meeting.recording || meeting.origin) more.append(part(t('Authenticity'), authenticity(meeting)));
+  more.append(part(t('Privacy'), [
+    ...(receipt ? [button(receipt.text, receipt.open, 'lock', { title: t('Show the receipt: what Thoth contacted, and what you took out') })] : []),
     ...(app.mobile ? [] : [keep, element('p', planOf(meeting), { className: 'muted' })]),
   ]));
   if (app.mobile && !receipt) more.lastElementChild.remove();
@@ -324,10 +330,10 @@ function tagsOf(meeting) {
   };
   for (const tag of tags) {
     const label = tagLabel(tag);
-    label.append(button('', () => set(tags.filter((other) => other !== tag)), 'close', { ariaLabel: `Remove the tag ${tag.name}` }));
+    label.append(button('', () => set(tags.filter((other) => other !== tag)), 'close', { ariaLabel: t`Remove the tag ${tag.name}` }));
     box.append(label);
   }
-  const input = element('input', '', { placeholder: 'Add a tag', maxLength: 40, ariaLabel: 'Add a tag', autocomplete: 'off' });
+  const input = element('input', '', { placeholder: t('Add a tag'), maxLength: 40, ariaLabel: t('Add a tag'), autocomplete: 'off' });
   input.setAttribute('list', 'knownTags');
   input.onchange = async () => {
     const names = input.value.split(',').map((name) => name.trim()).filter(Boolean);
@@ -336,7 +342,7 @@ function tagsOf(meeting) {
     $('details').querySelector('.tags input')?.focus();
   };
   box.append(input);
-  if (meeting.words) box.append(button('Suggest again', () => archive.label(id).then(() => showDetails()), undefined, { className: 'quiet', title: 'Choose the category and the tags again. What you filled in yourself stays.' }));
+  if (meeting.words) box.append(button(t('Suggest again'), () => archive.label(id).then(() => showDetails()), undefined, { className: 'quiet', title: t('Choose the category and the tags again. What you filled in yourself stays.') }));
   return box;
 }
 
@@ -347,7 +353,7 @@ function tagsOf(meeting) {
 export async function attach(id, list, at) {
   for (const file of list) {
     if (file.size > LARGEST) {
-      app.showError(`“${file.name}” is too large to add. The limit is ${megabytes(LARGEST)}.`);
+      app.showError(t`“${file.name}” is too large to add. The limit is ${megabytes(LARGEST)}.`);
       continue;
     }
     const photo = isPicture(file) && (await readPhoto(file));
@@ -356,7 +362,7 @@ export async function attach(id, list, at) {
       await meetings.putDocument({ id: crypto.randomUUID(), meeting: id, name, kind: 'photo', use: false, added: Date.now(), blob, at: at ?? placeInMeeting(taken, meetings.get(id)) });
       continue;
     }
-    if (isPicture(file)) app.showError(`This browser can’t show “${file.name}”, so it is added as a document. As JPEG or PNG it would be shown in the transcript.`);
+    if (isPicture(file)) app.showError(t`This browser can’t show “${file.name}”, so it is added as a document. As JPEG or PNG it would be shown in the transcript.`);
     const kind = guessKind(file.name);
     // Copied, because a file that is moved or changed afterwards could no longer be read.
     const blob = new Blob([await file.arrayBuffer()], { type: opensAs(file.name) ?? 'application/octet-stream' });
@@ -372,7 +378,7 @@ function documentList(meeting, files) {
   for (const file of files.toSorted((a, b) => a.name.localeCompare(b.name))) {
     const item = element('li', '');
     const type = opensAs(file.name);
-    const open = element('button', file.name, { type: 'button', className: 'quiet', title: type ? 'Open in a new tab' : 'Save a copy to open it in another program' });
+    const open = element('button', file.name, { type: 'button', className: 'quiet', title: type ? t('Open in a new tab') : t('Save a copy to open it in another program') });
     open.onclick = () => {
       if (!type) {
         download(file.blob, file.name);
@@ -382,7 +388,7 @@ function documentList(meeting, files) {
       window.open(url, '_blank', 'noopener');
       setTimeout(() => URL.revokeObjectURL(url), 600000);
     };
-    const kind = element('select', '', { ariaLabel: `What ${file.name} is` });
+    const kind = element('select', '', { ariaLabel: t`What ${file.name} is` });
     kind.append(...kindsFor(file.name).map(([value, name]) => new Option(name, value)));
     kind.value = file.kind;
     kind.onchange = async () => {
@@ -395,54 +401,54 @@ function documentList(meeting, files) {
       await meetings.countDocuments(meeting.id);
       app.documentsChanged(meeting.id);
       showDetails();
-    }, 'bin', { className: 'quiet', ariaLabel: `Remove ${file.name}` });
+    }, 'bin', { className: 'quiet', ariaLabel: t`Remove ${file.name}` });
     item.append(open, kind, remove);
-    if (file.kind === 'photo') item.append(element('span', 'Shown in the transcript and the minutes. Summary models can’t see it.', { className: 'muted' }));
-    else if (!file.text) item.append(element('span', 'Kept with the meeting. Thoth can’t read its text for a summary.', { className: 'muted' }));
+    if (file.kind === 'photo') item.append(element('span', t('Shown in the transcript and the minutes. Summary models can’t see it.'), { className: 'muted' }));
+    else if (!file.text) item.append(element('span', t('Kept with the meeting. Thoth can’t read its text for a summary.'), { className: 'muted' }));
     list.append(item);
   }
   const input = element('input', '', { type: 'file', multiple: true, hidden: true });
   input.onchange = () => attach(meeting.id, [...input.files]);
-  const hint = files.length ? [] : [element('p', 'Add the agenda, a template for the notes, slides or photos, or drop them here. A summary can use the text of Word, PowerPoint, OpenDocument and text files.', { className: 'muted' })];
-  return [...(files.length ? [list] : []), ...hint, button('Add files', () => input.click(), 'file'), input];
+  const hint = files.length ? [] : [element('p', t('Add the agenda, a template for the notes, slides or photos, or drop them here. A summary can use the text of Word, PowerPoint, OpenDocument and text files.'), { className: 'muted' })];
+  return [...(files.length ? [list] : []), ...hint, button(t('Add files'), () => input.click(), 'file'), input];
 }
 
 // Authenticity
 
 const STATES = {
-  same: ({ who, by, at, code }) => `Unchanged since it was signed${at ? ` on ${moment(at)}` : ''}, ${who ? `by ${who}` : `by a Thoth you have not confirmed${by ? `, which calls itself “${by}”` : ''}`}. Key ${code}.`,
-  changed: ({ files }) => `Changed after it was signed: ${files.join(', ')}. Don’t rely on it as evidence.`,
-  unsigned: () => 'Not signed, so Thoth can’t tell whether it was changed.',
+  same: ({ who, by, at, code }) => t`Unchanged since it was signed${at ? t` on ${moment(at)}` : ''}, ${who ? t`by ${who}` : t`by a Thoth you have not confirmed${by ? t`, which calls itself “${by}”` : ''}`}. Key ${code}.`,
+  changed: ({ files }) => t`Changed after it was signed: ${files.join(', ')}. Don’t rely on it as evidence.`,
+  unsigned: () => t('Not signed, so Thoth can’t tell whether it was changed.'),
 };
 const describe = (check) => STATES[check.state](check);
 
 function authenticity(meeting) {
   const result = element('p', '', { className: 'muted', role: 'status' });
   const { origin, seal } = meeting;
-  if (origin) result.textContent = `Added from a file. That file: ${describe(origin)}`;
-  else result.textContent = seal ? 'Signed as soon as the recording ended. You can check that it is still the same.' : 'This recording is not signed, because it was made with an earlier version, or this browser could not keep a key.';
+  if (origin) result.textContent = t`Added from a file. That file: ${describe(origin)}`;
+  else result.textContent = seal ? t('Signed as soon as the recording ended. You can check that it is still the same.') : t('This recording is not signed, because it was made with an earlier version, or this browser could not keep a key.');
   const row = element('div', '', { className: 'row' });
   if (seal && meeting.recording) {
-    const check = button('Check this recording', async () => {
+    const check = button(t('Check this recording'), async () => {
       check.disabled = true;
-      result.textContent = 'Checking…';
+      result.textContent = t('Checking…');
       result.textContent = describe(await archive.checkRecording(meeting.id));
       check.disabled = false;
     });
     row.append(check);
   }
   if (seal) {
-    const copy = button('Copy proof', async () => {
+    const copy = button(t('Copy proof'), async () => {
       try {
         await navigator.clipboard.writeText(archive.proofText(meeting));
-        result.textContent = 'Copied: the date and the unique code of this recording, and nothing that was said. Send it to the people in the meeting today, and they can confirm later that this recording existed then.';
+        result.textContent = t('Copied: the date and the unique code of this recording, and nothing that was said. Send it to the people in the meeting today, and they can confirm later that this recording existed then.');
       } catch {
-        app.showError('The browser did not allow copying.');
+        app.showError(t('The browser did not allow copying.'));
       }
     });
     row.append(copy);
   }
-  row.append(button('Check a saved copy', () => $('checkFile').click(), undefined, { title: 'See whether a ZIP or MP3 file is still as Thoth signed it' }));
+  row.append(button(t('Check a saved copy'), () => $('checkFile').click(), undefined, { title: t('See whether a ZIP or MP3 file is still as Thoth signed it') }));
   return [result, row];
 }
 
@@ -450,26 +456,26 @@ function authenticity(meeting) {
 
 const isInUse = (ids) => {
   const used = ids.some((id) => app.isBusyWith(id));
-  if (used) app.showError('Thoth is still working on one of these meetings. Wait until it is done, or stop it first.');
+  if (used) app.showError(t('Thoth is still working on one of these meetings. Wait until it is done, or stop it first.'));
   return used;
 };
-const quoted = (ids) => (ids.length === 1 ? `“${meetings.titleOf(meetings.get(ids[0]))}”` : `${ids.length} meetings`);
-const SAVED = 'Files that you saved outside Thoth stay where they are.';
+const quoted = (ids) => (ids.length === 1 ? t`“${meetings.titleOf(meetings.get(ids[0]))}”` : several(ids.length));
+const SAVED = t('Files that you saved outside Thoth stay where they are.');
 
 export async function removeMeetings(ids) {
   if (isInUse(ids)) return false;
-  if (!(await app.ask({ title: `Delete ${quoted(ids)}?`, text: 'The recording, the transcript, the summary, the notes, the documents and the photos are removed from this browser. This can’t be undone.', small: SAVED, yes: 'Delete' }))) return false;
+  if (!(await app.ask({ title: t`Delete ${quoted(ids)}?`, text: t('The recording, the transcript, the summary, the notes, the documents and the photos are removed from this browser. This can’t be undone.'), small: SAVED, yes: t('Delete') }))) return false;
   await meetings.remove(ids);
-  await meetings.log(`Deleted by hand: ${several(ids.length, 'meeting')}`);
+  await meetings.log(t`Deleted by hand: ${several(ids.length)}`);
   return true;
 }
 
 export async function removeSound(ids) {
   const some = ids.filter((id) => meetings.get(id).recording && meetings.get(id).words);
   if (!some.length || isInUse(some)) return;
-  if (!(await app.ask({ title: `Remove the audio of ${quoted(some)}?`, text: 'The transcript stays. You can’t listen to the meeting or transcribe it again after this, and it can’t be undone.', small: SAVED, yes: 'Remove audio' }))) return;
+  if (!(await app.ask({ title: t`Remove the audio of ${quoted(some)}?`, text: t('The transcript stays. You can’t listen to the meeting or transcribe it again after this, and it can’t be undone.'), small: SAVED, yes: t('Remove audio') }))) return;
   for (const id of some) await meetings.removeSound(id);
-  await meetings.log(`Audio removed by hand from ${several(some.length, 'meeting')}`);
+  await meetings.log(t`Audio removed by hand from ${several(some.length)}`);
 }
 
 export async function askNames(id) {
@@ -488,7 +494,7 @@ export async function askNames(id) {
     if ($('namesDialog').returnValue !== 'yes') return;
     const picked = [...$('namesList').querySelectorAll('input:checked')].map(({ value }) => value).filter((name) => !given.includes(name));
     await archive.removeNames(id, [...picked, ...archive.splitNames($('namesMore').value)]);
-    await meetings.log('Names removed by hand from 1 meeting');
+    await meetings.log(t('Names removed by hand from 1 meeting'));
   };
 }
 
@@ -502,7 +508,7 @@ function copyAll() {
   let bytes = 0;
   const fits = list.filter((meeting, i) => (bytes += meeting.bytes ?? 0) <= ONE_FILE || i === 0);
   exportMeetings(fits.map(({ id }) => id));
-  if (fits.length < list.length) $('exportText').textContent += ` This is the first part: one file can hold 4 GB. ${list.length - fits.length} more follow after it.`;
+  if (fits.length < list.length) $('exportText').textContent += t` This is the first part: one file can hold 4 GB. ${list.length - fits.length} more follow after it.`;
 }
 
 export function exportMeetings(ids) {
@@ -511,17 +517,17 @@ export function exportMeetings(ids) {
   const bytes = some.reduce((sum, id) => sum + (meetings.get(id).bytes ?? 0), 0);
   const isPhone = app.mobile;
   const share = isPhone && navigator.canShare?.({ files: [new File(['x'], 'x.zip', { type: 'application/zip' })] });
-  $('exportTitle').textContent = isPhone ? 'Send to computer' : `Save ${quoted(some)} as a file`;
+  $('exportTitle').textContent = isPhone ? t('Send to computer') : t`Save ${quoted(some)} as a file`;
   $('exportText').textContent = app.mobile
-    ? `Thoth puts ${quoted(some)} in one file. On the computer, open Recordings and choose “Add from file”.`
-    : 'One ZIP file with the transcript, the summary, the audio, the documents and the photos, all signed. Any computer can open it, and any Thoth can add it to its recordings.';
+    ? t`Thoth puts ${quoted(some)} in one file. On the computer, open Recordings and choose “Add from file”.`
+    : t('One ZIP file with the transcript, the summary, the audio, the documents and the photos, all signed. Any computer can open it, and any Thoth can add it to its recordings.');
   $('exportSound').parentElement.hidden = !bytes;
-  $('exportSoundText').textContent = `With the audio (${megabytes(bytes)})`;
+  $('exportSoundText').textContent = t`With the audio (${megabytes(bytes)})`;
   $('exportWay').hidden = !isPhone;
   $('exportLock').open = !isPhone;
   $('exportPassword').value = $('exportAgain').value = '';
   $('exportStatus').textContent = '';
-  $('exportStart').textContent = 'Make the file';
+  $('exportStart').textContent = t('Make the file');
   $('exportStart').disabled = false;
   let ready;
   let choice = 0; // Goes up when the user changes what goes into the file.
@@ -529,7 +535,7 @@ export function exportMeetings(ids) {
     ready = undefined;
     choice++;
     $('exportStatus').textContent = '';
-    $('exportStart').textContent = 'Make the file';
+    $('exportStart').textContent = t('Make the file');
   };
   for (const id of ['exportSound', 'exportDocuments', 'exportPassword', 'exportAgain']) $(id).onchange = reset;
   $('exportStart').onclick = async () => {
@@ -539,21 +545,21 @@ export function exportMeetings(ids) {
         try {
           await navigator.share({ files: [new File([blob], name, { type: 'application/zip' })] });
         } catch (error) {
-          if (error.name !== 'AbortError') $('exportStatus').textContent = `The file could not be shared: ${error.message}`;
+          if (error.name !== 'AbortError') $('exportStatus').textContent = t`The file could not be shared: ${error.message}`;
           return; // The user changed their mind, so it counts as not sent.
         }
       } else download(blob, name);
       $('exportDialog').close();
-      for (const { id } of before) await noteTaken(id, 'Sent to a computer');
+      for (const { id } of before) await noteTaken(id, t('Sent to a computer'));
       if (whole) await archive.markCopied(before);
       return;
     }
     const password = $('exportPassword').value;
-    if (password && password.length < 10) $('exportStatus').textContent = 'Use a password of at least 10 characters. A few random words are easy to type.';
-    else if (password !== $('exportAgain').value) $('exportStatus').textContent = 'The two passwords are not the same.';
+    if (password && password.length < 10) $('exportStatus').textContent = t('Use a password of at least 10 characters. A few random words are easy to type.');
+    else if (password !== $('exportAgain').value) $('exportStatus').textContent = t('The two passwords are not the same.');
     else {
       $('exportStart').disabled = true;
-      $('exportStatus').textContent = 'Making the file…';
+      $('exportStatus').textContent = t('Making the file…');
       const chosenNow = choice;
       try {
         const before = some.map((id) => meetings.get(id)).filter(Boolean);
@@ -562,16 +568,16 @@ export function exportMeetings(ids) {
         if (isPhone && chosenNow !== choice) $('exportStatus').textContent = '';
         else if (isPhone) {
           ready = { ...made, before, whole };
-          $('exportStart').textContent = share && !password ? 'Share the file' : 'Save the file';
-          $('exportStatus').textContent = `Ready: ${megabytes(made.blob.size)}.`;
+          $('exportStart').textContent = share && !password ? t('Share the file') : t('Save the file');
+          $('exportStatus').textContent = t`Ready: ${megabytes(made.blob.size)}.`;
         } else {
           download(made.blob, made.name);
           $('exportDialog').close();
-          for (const { id } of before) await noteTaken(id, 'Saved as a file');
+          for (const { id } of before) await noteTaken(id, t('Saved as a file'));
           if (whole) await archive.markCopied(before);
         }
       } catch (error) {
-        $('exportStatus').textContent = `The file could not be made: ${error.message}`;
+        $('exportStatus').textContent = t`The file could not be made: ${error.message}`;
       }
       $('exportStart').disabled = false;
     }
@@ -581,7 +587,7 @@ export function exportMeetings(ids) {
 }
 
 const askPassword = (name) => (wrong) => {
-  $('passwordText').textContent = wrong ? `That password doesn’t open “${name}”, or the file is damaged. Try again.` : `“${name}” is protected with a password.`;
+  $('passwordText').textContent = wrong ? t`That password doesn’t open “${name}”, or the file is damaged. Try again.` : t`“${name}” is protected with a password.`;
   $('password').value = '';
   $('passwordDialog').returnValue = '';
   $('passwordDialog').showModal();
@@ -595,12 +601,12 @@ const askPassword = (name) => (wrong) => {
 export async function importFiles(list, onRead = async () => {}) {
   const items = [];
   for (const [i, file] of list.entries()) {
-    if (list.length > 1) app.note(`Reading file ${i + 1} of ${list.length}, and checking whether it was changed…`);
+    if (list.length > 1) app.note(t`Reading file ${i + 1} of ${list.length}, and checking whether it was changed…`);
     try {
       const read = (await archive.readFile(file, askPassword(file.name))) ?? [];
       items.push(...read.map((item) => ({ ...item, file: file.name, alone: read.length === 1 && !/\.thoth$/i.test(file.name) })));
     } catch (error) {
-      app.showError(`“${file.name}” could not be added: ${error.message}`);
+      app.showError(t`“${file.name}” could not be added: ${error.message}`);
     }
   }
   app.note('');
@@ -619,39 +625,39 @@ export async function importFiles(list, onRead = async () => {}) {
   }
   for (const item of items) if (item.action === 'same') await onRead(item.meeting.id, item);
   const wanted = items.filter(({ action }) => ['new', 'newer'].includes(action));
-  $('importTitle').textContent = wanted.length ? `Add ${several(wanted.length, 'meeting')}?` : 'Nothing new in this file';
+  $('importTitle').textContent = wanted.length ? t`Add ${several(wanted.length)}?` : t('Nothing new in this file');
   const unknown = new Map();
   $('importList').replaceChildren(...items.map(({ meeting, check, action, sound, documents }) => {
     if (check.state === 'same' && !check.who) unknown.set(check.code, check.by);
     const item = element('li', '');
     item.dataset.state = check.state;
-    const facts = [moment(meetings.timeOf(meeting)), sound ? `${shortTime(meeting.duration)} of audio` : 'without audio', documents.length && several(documents.length, 'document or photo', 'documents and photos'), { new: '', newer: 'replaces the older version here', same: 'already here, skipped', double: 'also in another of these files, skipped' }[action]];
+    const facts = [moment(meetings.timeOf(meeting)), sound ? t`${shortTime(meeting.duration)} of audio` : t('without audio'), documents.length && (documents.length === 1 ? t('1 document or photo') : t`${documents.length} documents and photos`), { new: '', newer: t('replaces the older version here'), same: t('already here, skipped'), double: t('also in another of these files, skipped') }[action]];
     item.append(element('strong', meetings.titleOf(meeting)), element('span', facts.filter(Boolean).join(' · '), { className: 'muted' }), element('span', describe(check), { className: 'check-result' }));
     return item;
   }));
   $('trustRow').hidden = unknown.size === 0;
   $('trust').checked = false;
   $('trustText').textContent = unknown.size === 1
-    ? `I recognise this key: ${[...unknown.keys()][0]}. It is the same as under “Signing” in the settings of the Thoth that made the file.`
-    : `I recognise these keys: ${[...unknown.keys()].join('; ')}.`;
+    ? t`I recognise this key: ${[...unknown.keys()][0]}. It is the same as under “Signing” in the settings of the Thoth that made the file.`
+    : t`I recognise these keys: ${[...unknown.keys()].join('; ')}.`;
   $('importYes').hidden = wanted.length === 0;
-  $('importNo').textContent = wanted.length ? 'Cancel' : 'Close';
+  $('importNo').textContent = wanted.length ? t('Cancel') : t('Close');
   $('importDialog').returnValue = '';
   $('importDialog').showModal();
   const yes = await new Promise((resolve) => ($('importDialog').onclose = () => resolve($('importDialog').returnValue === 'yes')));
-  if ($('trust').checked) await archive.setOptions({ trusted: { ...options.trusted, ...Object.fromEntries([...unknown].map(([code, by]) => [code, by || 'a Thoth that you confirmed'])) } });
+  if ($('trust').checked) await archive.setOptions({ trusted: { ...options.trusted, ...Object.fromEntries([...unknown].map(([code, by]) => [code, by || t('a Thoth that you confirmed')])) } });
   if (!yes) return;
   let count = 0;
   try {
     for (const item of wanted) {
       if (app.isBusyWith(item.meeting.id)) continue;
-      if (wanted.length > 1) app.note(`Adding meeting ${count + 1} of ${wanted.length}…`);
+      if (wanted.length > 1) app.note(t`Adding meeting ${count + 1} of ${wanted.length}…`);
       await archive.add(item);
       await onRead(item.meeting.id, item);
       count++;
     }
   } catch (error) {
-    app.showError(error?.name === 'QuotaExceededError' ? 'There is no room left in this browser for all of these meetings.' : `Not everything could be added: ${error.message}`);
+    app.showError(error?.name === 'QuotaExceededError' ? t('There is no room left in this browser for all of these meetings.') : t`Not everything could be added: ${error.message}`);
   }
   app.note('');
   if (count) chosen = wanted[0].meeting.id;
@@ -668,16 +674,16 @@ async function checkFile(file) {
     if (items) results.push(...items.map(({ meeting, check }) => [meetings.titleOf(meeting), check]));
     else {
       const match = await archive.findSound(file);
-      results.push(match ? [`This is the recording of “${meetings.titleOf(match.meeting)}”`, match.check] : [file.name, undefined]);
+      results.push(match ? [t`This is the recording of “${meetings.titleOf(match.meeting)}”`, match.check] : [file.name, undefined]);
     }
   } catch (error) {
-    app.showError(`“${file.name}” could not be checked: ${error.message}`);
+    app.showError(t`“${file.name}” could not be checked: ${error.message}`);
     return;
   }
   $('checkList').replaceChildren(...results.map(([title, check]) => {
     const item = element('li', '');
     item.dataset.state = check?.state ?? 'unsigned';
-    item.append(element('strong', title), element('span', check ? describe(check) : 'This is not the same as any recording that was signed here. It can be changed, converted, or come from somewhere else.', { className: 'check-result' }));
+    item.append(element('strong', title), element('span', check ? describe(check) : t('This is not the same as any recording that was signed here. It can be changed, converted, or come from somewhere else.'), { className: 'check-result' }));
     return item;
   }));
   $('checkDialog').showModal();
@@ -696,12 +702,12 @@ export async function showOptions() {
   $('planFiles').parentElement.hidden = !app.canPick;
   $('autoLabels').checked = options.labels;
   $('signer').value = options.signer;
-  $('keyCode').textContent = await ownPem().then(codeOf).catch(() => 'not available in this window');
+  $('keyCode').textContent = await ownPem().then(codeOf).catch(() => t('not available in this window'));
   showCategories();
   const kept = await navigator.storage?.persisted?.().catch(() => false);
   $('storageState').textContent = kept
-    ? 'This browser has agreed not to delete the recordings by itself.'
-    : `This browser can delete the recordings by itself when the disk is full${app.safari ? ', and Safari also does it after about a week in which you don’t open Thoth. In Safari, choose File > Add to Dock and use Thoth from there. It starts empty, so first save your meetings as a file here and add that file there' : ''}. Save a copy of what you can’t lose.`;
+    ? t('This browser has agreed not to delete the recordings by itself.')
+    : t`This browser can delete the recordings by itself when the disk is full${app.safari ? t(', and Safari also does it after about a week in which you don’t open Thoth. In Safari, choose File > Add to Dock and use Thoth from there. It starts empty, so first save your meetings as a file here and add that file there') : ''}. Save a copy of what you can’t lose.`;
   $('askKeep').hidden = Boolean(kept) || !navigator.storage?.persist;
   const lines = await meetings.readLog();
   $('log').replaceChildren(...lines.map(({ at, text }) => element('li', `${moment(at)}: ${text}`)));
@@ -713,19 +719,19 @@ function showCategories() {
   const set = (categories) => archive.setOptions({ categories }).then(showCategories);
   $('categories').replaceChildren(...list.map((category, i) => {
     const row = element('li', '');
-    const name = element('input', '', { value: category.name, maxLength: 60, ariaLabel: 'Name of the category' });
+    const name = element('input', '', { value: t(category.name), maxLength: 60, ariaLabel: t('Name of the category') });
     name.onchange = async () => {
       const text = name.value.trim();
-      if (!text || list.some((other) => other !== category && other.name.toLowerCase() === text.toLowerCase())) {
-        name.value = category.name;
+      if (!text || text === t(category.name) || list.some((other) => other !== category && [other.name, t(other.name)].some((known) => known.toLowerCase() === text.toLowerCase()))) {
+        name.value = t(category.name);
         return;
       }
       for (const meeting of meetings.all()) if (meeting.category === category.name) await meetings.update(meeting.id, { category: text });
       set(list.with(i, { ...category, name: text }));
     };
-    const words = element('input', '', { value: category.words, maxLength: 1000, placeholder: 'Words that point to it, with commas', ariaLabel: `Words that point to ${category.name}` });
+    const words = element('input', '', { value: category.words, maxLength: 1000, placeholder: t('Words that point to it, with commas'), ariaLabel: t`Words that point to ${t(category.name)}` });
     words.onchange = () => set(list.with(i, { ...category, words: words.value }));
-    row.append(name, words, button('', () => set(list.toSpliced(i, 1)), 'bin', { className: 'quiet', ariaLabel: `Remove the category ${category.name}` }));
+    row.append(name, words, button('', () => set(list.toSpliced(i, 1)), 'bin', { className: 'quiet', ariaLabel: t`Remove the category ${t(category.name)}` }));
     return row;
   }));
 }
@@ -735,7 +741,7 @@ async function changePlan(changes) {
   const before = { ...options };
   Object.assign(options, changes);
   const now = options.plan === 'off' ? '' : archive.cleanupNow();
-  const agreed = !now || (await app.ask({ title: 'Clean up now?', text: `With these settings, this happens right away: ${now}. It can’t be undone.`, small: 'To keep some of these meetings, first switch on “Keep” on their Details tab.', yes: 'Clean up' }));
+  const agreed = !now || (await app.ask({ title: t('Clean up now?'), text: t`With these settings, this happens right away: ${now}. It can’t be undone.`, small: t('To keep some of these meetings, first switch on “Keep” on their Details tab.'), yes: t('Clean up') }));
   Object.assign(options, before);
   if (agreed) await archive.setOptions(changes);
   if (agreed) await app.cleanUp();
@@ -771,11 +777,11 @@ export function setUpLibrary(hooks) {
   $('copyAll').addEventListener('click', () => app.copy(copyAll));
   $('prepare').addEventListener('click', async () => {
     if (app.isRunning()) {
-      app.showError('Thoth is still working on another meeting. Wait until it is done, or stop it first.');
+      app.showError(t('Thoth is still working on another meeting. Wait until it is done, or stop it first.'));
       return;
     }
     const id = crypto.randomUUID();
-    await meetings.save({ id, source: 'Planned meeting', date: '', duration: 0, segments: [] }, { when: Date.now() });
+    await meetings.save({ id, source: english('Planned meeting'), date: '', duration: 0, segments: [] }, { when: Date.now() });
     if (await app.open(id)) app.rename();
   });
   $('importOpen').addEventListener('click', () => $('importFile').click());
@@ -786,7 +792,7 @@ export function setUpLibrary(hooks) {
     });
   }
 
-  $('plan').append(...Object.entries(PLANS).map(([key, { name }]) => new Option(name, key)), new Option('My own number of days', 'custom'));
+  $('plan').append(...Object.entries(PLANS).map(([key, { name }]) => new Option(name, key)), new Option(t('My own number of days'), 'custom'));
   $('plan').addEventListener('change', () => {
     const plan = $('plan').value;
     const { name, ...days } = PLANS[plan] ?? {};
@@ -806,8 +812,8 @@ export function setUpLibrary(hooks) {
   $('signer').addEventListener('change', () => archive.setOptions({ signer: $('signer').value.trim() }));
   $('categoryAdd').addEventListener('click', () => {
     const names = new Set(options.categories.map(({ name }) => name));
-    let name = 'New category';
-    for (let i = 2; names.has(name); i++) name = `New category ${i}`;
+    let name = t('New category');
+    for (let i = 2; names.has(name); i++) name = t`New category ${i}`;
     archive.setOptions({ categories: [...options.categories, { name, words: '' }] }).then(() => {
       showCategories();
       $('categories').lastElementChild.querySelector('input').select();
@@ -816,7 +822,7 @@ export function setUpLibrary(hooks) {
   $('askKeep').addEventListener('click', async () => {
     const kept = await navigator.storage.persist().catch(() => false);
     await showOptions();
-    if (!kept) $('storageState').textContent += ' It refused just now. It often agrees after you have used Thoth more, or installed it as an app.';
+    if (!kept) $('storageState').textContent += t(' It refused just now. It often agrees after you have used Thoth more, or installed it as an app.');
   });
 }
 

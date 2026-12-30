@@ -1,4 +1,5 @@
 // What Thoth does with the meetings in the archive: labels, cleaning up, and files that hold whole meetings.
+import { t } from './i18n.js';
 import { fileBase, timestamp } from './format.js';
 import { readText } from './documents.js';
 import { checksums } from './hash.js';
@@ -79,7 +80,7 @@ export async function checkRecording(id) {
 
 // 'you', a name that the user recognised, or undefined.
 export async function whoIs(key) {
-  if (key === (await ownPem().catch(() => undefined))) return 'this browser';
+  if (key === (await ownPem().catch(() => undefined))) return t('this browser');
   return options.trusted[await codeOf(key)];
 }
 
@@ -125,13 +126,13 @@ const due = (now = Date.now()) => meetings.all().flatMap((meeting) => {
   return steps.length ? [{ meeting, what: steps.includes('all') ? 'all' : steps.includes('names') ? 'names' : 'sound' }] : [];
 });
 
-const several = (count, one, more) => (count === 1 ? `1 ${one}` : `${count} ${more}`);
+const several = (count) => (count === 1 ? t('1 meeting') : t`${count} meetings`);
 export function describeCleanup(list) {
   const count = (kind) => list.filter(({ what }) => what === kind).length;
   return [
-    count('all') && `${several(count('all'), 'meeting', 'meetings')} removed entirely`,
-    count('names') && `names and audio removed from ${several(count('names'), 'meeting', 'meetings')}`,
-    count('sound') && `audio removed from ${several(count('sound'), 'meeting', 'meetings')}`,
+    count('all') && t`${several(count('all'))} removed entirely`,
+    count('names') && t`names and audio removed from ${several(count('names'))}`,
+    count('sound') && t`audio removed from ${several(count('sound'))}`,
   ].filter(Boolean).join(', ');
 }
 export const cleanupNow = () => describeCleanup(due());
@@ -161,7 +162,7 @@ export async function cleanUp(isOpen, beforeRemoval = async () => {}) {
       await meetings.remove(gone.map(({ id }) => id));
     }
     const text = describeCleanup(done);
-    if (text) await meetings.log(`Clean-up: ${text}`);
+    if (text) await meetings.log(t`Clean-up: ${text}`);
     return text;
   } finally {
     cleaning = false;
@@ -170,7 +171,7 @@ export async function cleanUp(isOpen, beforeRemoval = async () => {}) {
 
 // Files with whole meetings
 
-export const fileTitle = (meeting) => meeting.title || (meeting.at ? (meeting.source?.startsWith('Call') ? 'Call' : 'Recording') : (meeting.source ?? 'Meeting').replace(/\.[^. ]{1,5}$/, ''));
+export const fileTitle = (meeting) => meeting.title || (meeting.at ? (meeting.source?.startsWith('Call') ? t('Call') : t('Recording')) : meetings.titleOf(meeting).replace(/\.[^. ]{1,5}$/, ''));
 export const packageName = (meeting) => fileBase(fileTitle(meeting), meetings.timeOf(meeting));
 
 // Puts meetings in one ZIP. With a password, the result can only be opened by Thoth.
@@ -190,7 +191,7 @@ export async function pack(ids, { sound = true, documents = true, password } = {
     files.push(...own.map((file) => (ids.length > 1 ? { ...file, name: `${folder}/${file.name}` } : file)));
   }
   const zip = await makeZip(files);
-  if (ids.length > 1) name = fileBase(`${ids.length} meetings`, Date.now());
+  if (ids.length > 1) name = fileBase(several(ids.length), Date.now());
   return password ? { blob: await lock(zip, password), name: `${name}.thoth` } : { blob: zip, name: `${name}.zip` };
 }
 

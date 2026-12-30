@@ -1,20 +1,22 @@
 // The models that Thoth can use, all from Hugging Face. `size` includes the speaker model and depends on the
 // weights that fit the graphics chip. `files` are the parts that have to be stored for the model to work.
+import { t } from './i18n.js';
+
 export const SPEECH = {
   nano: {
     name: 'Cohere Transcribe 2 Nano',
-    label: 'Nano: smaller and faster',
-    hint: 'A good choice for most laptops.',
+    label: t('Nano: smaller and faster'),
+    hint: t('A good choice for most laptops.'),
     repo: 'onnx-community/cohere-transcribe-2.0-nano-ONNX',
-    size: '450 to 630 MB',
+    size: t('450 to 630 MB'),
     files: [/\/encoder_model_\w+\.onnx_data$/, /\/decoder_model_\w+\.onnx_data$/],
   },
   full: {
     name: 'Cohere Transcribe 2',
-    label: 'Full: more accurate, slower',
-    hint: 'Makes fewer mistakes, above all when Dutch and English are mixed or people sit far from the microphone. It is a download of about 1.7 to 2.4 GB, needs a laptop with plenty of memory, and takes about two to three times as long as Nano.',
+    label: t('Full: more accurate, slower'),
+    hint: t('Makes fewer mistakes, above all when Dutch and English are mixed or people sit far from the microphone. It is a download of about 1.7 to 2.4 GB, needs a laptop with plenty of memory, and takes about two to three times as long as Nano.'),
     repo: 'onnx-community/cohere-transcribe-2.0-ONNX',
-    size: '1.7 to 2.4 GB',
+    size: t('1.7 to 2.4 GB'),
     files: [/\/encoder_model_\w+\.onnx_data$/, /\/encoder_model_\w+\.onnx_data_1$/, /\/decoder_model_\w+\.onnx_data$/],
   },
 };
@@ -36,11 +38,11 @@ const gemma = {
 export const SUMMARIES = {
   gemmaSmall: {
     name: 'Gemma 4 E2B',
-    label: 'fast',
-    hint: 'The quickest that still gets decisions and owners right most of the time. A download of about 3.1 GB. Its Dutch is a bit clumsy.',
+    label: t('fast'),
+    hint: t('The quickest that still gets decisions and owners right most of the time. A download of about 3.1 GB. Its Dutch is a bit clumsy.'),
     repo: 'onnx-community/gemma-4-E2B-it-ONNX',
     revision: '6f21c99d7e18237f8d2ce92aadfdbfeba877f63a',
-    size: '3.1 GB',
+    size: t('3.1 GB'),
     memory: 16,
     buffer: 1174405120,
     ...gemma,
@@ -57,11 +59,11 @@ export const SUMMARIES = {
   },
   qwen: {
     name: 'Qwen 3.5 4B',
-    label: 'most complete',
-    hint: 'Finds the most action items, but also lists things that are no task and sometimes makes up a deadline. Slower than Gemma 4 E2B, and it writes more. A download of about 2.8 GB.',
+    label: t('most complete'),
+    hint: t('Finds the most action items, but also lists things that are no task and sometimes makes up a deadline. Slower than Gemma 4 E2B, and it writes more. A download of about 2.8 GB.'),
     repo: 'onnx-community/Qwen3.5-4B-ONNX-OPT',
     revision: 'bb072268d0912bdc5cf4f41c8c6f53a03fd68624',
-    size: '2.8 GB',
+    size: t('2.8 GB'),
     memory: 16,
     buffer: 317849600,
     kind: 'Qwen3_5ForCausalLM',
@@ -82,11 +84,11 @@ export const SUMMARIES = {
   },
   gemma: {
     name: 'Gemma 4 E4B',
-    label: 'careful, slowest',
-    hint: 'Keeps to what was clearly agreed and can miss small tasks. A download of about 4.9 GB, and it takes the most memory.',
+    label: t('careful, slowest'),
+    hint: t('Keeps to what was clearly agreed and can miss small tasks. A download of about 4.9 GB, and it takes the most memory.'),
     repo: 'onnx-community/gemma-4-E4B-it-ONNX',
     revision: '2b6d2e26a962f70a33da8f7cd81e1afdd8d9cfb2',
-    size: '4.9 GB',
+    size: t('4.9 GB'),
     memory: 16,
     buffer: 1409286144,
     ...gemma,

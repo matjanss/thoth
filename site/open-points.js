@@ -1,9 +1,10 @@
 // The list of what was parked in earlier meetings with the same title, with a box to tick off each point.
+import { LOCALE, t } from './i18n.js';
 import { element } from './dom.js';
 import * as meetings from './meetings.js';
 import { openPoints } from './parked.js';
 
-const day = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+const day = new Intl.DateTimeFormat(LOCALE, { day: 'numeric', month: 'short', year: 'numeric' });
 
 export const pointsFor = (meeting) => (meeting ? openPoints(meeting, meetings.all(), meetings.timeOf) : []);
 
@@ -24,7 +25,7 @@ export function showPoints(box, meeting, points = pointsFor(meeting)) {
     const mark = element('input', '', { type: 'checkbox', checked: Boolean(point.done), value: `${from.id} ${index}` });
     mark.onchange = () => tick(item, meeting, mark.checked);
     const text = element('span', point.text);
-    text.append(' ', element('span', `Parked on ${day.format(meetings.timeOf(from))}`, { className: 'muted' }));
+    text.append(' ', element('span', t`Parked on ${day.format(meetings.timeOf(from))}`, { className: 'muted' }));
     label.append(mark, text);
     line.append(label);
     return line;

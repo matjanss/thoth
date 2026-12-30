@@ -12,6 +12,7 @@
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="preload" href="fonts/latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="modulepreload" href="app.js">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -42,7 +43,7 @@
 
   <aside>
     <header>
-      <h1><button id="home" type="button" title="To the start screen"><img src="icon.svg" alt="" width="40" height="40">Thoth <span id="devLabel" hidden>dev</span></button></h1>
+      <h1><button id="home" type="button" title="To the start screen"><img src="icon.svg" alt="" width="40" height="40"><span translate="no">Thoth</span> <span id="devLabel" translate="no" hidden>dev</span></button></h1>
     </header>
 
     <section id="capture" aria-label="New transcript">
@@ -79,7 +80,7 @@
                 <option value="custom">Custom</option>
               </select>
             </label>
-            <label id="limitCustom" class="field" hidden>Minutes <input id="limitMinutes" type="number" min="1" max="600" step="1" aria-label="Time limit in minutes"></label>
+            <label id="limitCustom" class="field" hidden>Number of minutes <input id="limitMinutes" type="number" min="1" max="600" step="1" aria-label="Time limit in minutes"></label>
           </div>
         </div>
       </details>
@@ -514,6 +515,7 @@
           <button type="button" data-pane="saving" data-computer>Saving</button>
           <button type="button" data-pane="privacy" data-computer>Privacy</button>
           <button type="button" data-pane="extras" data-computer>Extras</button>
+          <button type="button" data-pane="language">Language</button>
           <button type="button" data-pane="about">About</button>
         </div>
       <div id="panes">
@@ -571,14 +573,14 @@
           <h3>Stored in this browser</h3>
           <ul id="storedModels"></ul>
           <dl>
-            <dt>Total, with the page itself</dt><dd id="stored">0 MB</dd>
+            <dt>Total, with the page itself</dt><dd id="stored"></dd>
             <dt>Graphics chip</dt><dd id="gpu">Shown once the models are loaded</dd>
           </dl>
         </section>
 
         <section id="wordsPane" hidden>
           <label class="field">Names, terms and abbreviations that Thoth should write your way, one per line
-            <textarea id="words" rows="9" maxlength="20000" spellcheck="false" placeholder="SharePoint&#10;Fenix, Feniks = Phoenix"></textarea>
+            <textarea id="words" translate="no" rows="9" maxlength="20000" spellcheck="false" placeholder="SharePoint&#10;Fenix, Feniks = Phoenix"></textarea>
           </label>
           <p class="muted">With only the right word, Thoth corrects capitals, accents and spaces, so “share point” becomes “SharePoint”. Before an equals sign, you can put what Thoth writes by mistake, separated by commas.</p>
           <p class="muted">Every new transcript is corrected with this list as soon as it is complete. For an older one, press the button under its speakers. The list stays in this browser.</p>
@@ -677,6 +679,15 @@
             <label class="check"><input id="fortune" class="switch" type="checkbox"> Fortune cookie: one sentence, out of context, as wisdom</label>
             <p class="muted">The first two need the summary model on this computer.</p>
           </div>
+        </section>
+
+        <section id="languagePane" hidden>
+          <label class="field">Language of Thoth itself
+            <select id="interface">
+              <option value="">Automatic: that of this browser</option>
+            </select>
+          </label>
+          <p class="muted">Thoth opens again to change it. The language of a transcript is under “Recording settings”, and that of a summary is chosen with the summary. The documentation is in English.</p>
         </section>
 
         <section id="aboutPane" hidden>
@@ -881,6 +892,6 @@ On a computer, all meetings stay in this browser until you remove them, or until
     </form>
   </dialog>
   <div id="paper"></div>
-  <script type="module" src="app.js"></script>
+  <script type="module" src="start.js"></script>
 </body>
 </html>

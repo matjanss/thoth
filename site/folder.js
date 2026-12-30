@@ -1,4 +1,6 @@
 // Writes files into a folder that the user picked. Only Edge and Chrome offer this.
+import { t } from './i18n.js';
+
 export const canPick = () => 'showDirectoryPicker' in globalThis;
 
 // Resolves to undefined if the user changes their mind.
@@ -44,7 +46,7 @@ export async function writeFile(folder, name, content) {
     const stream = await file.createWritable();
     await stream.write(blob);
     await stream.close();
-    if ((await file.getFile()).size !== blob.size) throw new Error('the file is incomplete');
+    if ((await file.getFile()).size !== blob.size) throw new Error(t('the file is incomplete'));
   } catch (error) {
     if (isNew) await folder.removeEntry(name).catch(() => {});
     throw error;

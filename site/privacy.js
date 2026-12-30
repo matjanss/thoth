@@ -1,4 +1,5 @@
 // Takes names and other traces of people out of a meeting, and works out when a meeting has to be cleaned up.
+import { t } from './i18n.js';
 import { speakerName } from './format.js';
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -13,10 +14,10 @@ const BETWEEN = '(?:van der|van den|van de|van het|van ’t|van \'t|van|de|den|d
 // Within one line: the last word of a heading and the first of the text below it are no name.
 const NAME = new RegExp(`\\p{Lu}[\\p{Ll}\\p{M}]+(?:[-’']\\p{Lu}[\\p{Ll}\\p{M}]+)*(?:[ \\t]+(?:${BETWEEN}[ \\t]+)?\\p{Lu}[\\p{Ll}\\p{M}]+(?:-\\p{Lu}[\\p{Ll}\\p{M}]+)*)*`, 'gu');
 const PATTERNS = [
-  { kind: 'e-mail address', shown: '[e-mail address]', find: /[\p{L}\p{N}._%+-]+@[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)+/gu },
-  { kind: 'account number', shown: '[account number]', find: /(?<![\p{L}\p{N}])[A-Z]{2}\d{2}(?: ?[A-Z\d]{4}){2,7}(?: ?[A-Z\d]{1,3})?(?![\p{L}\p{N}])/gu },
+  { kind: 'e-mail address', shown: t('[e-mail address]'), find: /[\p{L}\p{N}._%+-]+@[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)+/gu },
+  { kind: 'account number', shown: t('[account number]'), find: /(?<![\p{L}\p{N}])[A-Z]{2}\d{2}(?: ?[A-Z\d]{4}){2,7}(?: ?[A-Z\d]{1,3})?(?![\p{L}\p{N}])/gu },
   // A phone or citizen number. Dates have fewer digits.
-  { kind: 'number', shown: '[number]', find: /(?<![\p{L}\p{N}])\+?\(?\d(?:[ .()/-]{0,2}\d){8,14}(?![\p{L}\p{N}])/gu },
+  { kind: 'number', shown: t('[number]'), find: /(?<![\p{L}\p{N}])\+?\(?\d(?:[ .()/-]{0,2}\d){8,14}(?![\p{L}\p{N}])/gu },
 ];
 
 const escape = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -58,7 +59,7 @@ function replacer(speakers, others) {
   for (const name of [...others].sort((a, b) => b.length - a.length)) {
     if (shown.has(name)) continue;
     const known = partsOfName(name).map((part) => shown.get(part)).find(Boolean);
-    add(name, known ?? `Person ${letter(count++)}`);
+    add(name, known ?? t`Person ${letter(count++)}`);
   }
   const forms = [...shown.keys()].sort((a, b) => b.length - a.length);
   const names = forms.length ? new RegExp(`(?<![\\p{L}\\p{N}])(?:${forms.map(escape).join('|')})(?![\\p{L}\\p{N}])`, 'gu') : undefined;
@@ -110,7 +111,7 @@ export function withoutPeople(meeting, others = []) {
     return first.get(name);
   };
   for (const { speaker } of segments) if (speaker !== undefined) speakerOf(speaker);
-  const speakers = [...first].filter(([, speaker]) => names[speaker]).map(([name, speaker]) => [name, `Speaker ${speaker + 1}`]);
+  const speakers = [...first].filter(([, speaker]) => names[speaker]).map(([name, speaker]) => [name, speakerName(speaker)]);
   const { inText, inWords } = replacer(speakers, others);
   return {
     ...meeting,
@@ -140,9 +141,9 @@ export const allTexts = ({ segments = [], summary, title, notes, marks = [], par
 
 // Days after the meeting. '' is never, and 0 is as soon as the transcript is there.
 export const PLANS = {
-  off: { name: 'Off: keep everything until I remove it', sound: '', names: '', all: '' },
-  short: { name: 'Careful: audio 30 days, names 90 days, everything a year', sound: '30', names: '90', all: '365' },
-  strict: { name: 'Strict: audio and names go at once, everything after 90 days', sound: '0', names: '0', all: '90' },
+  off: { name: t('Off: keep everything until I remove it'), sound: '', names: '', all: '' },
+  short: { name: t('Careful: audio 30 days, names 90 days, everything a year'), sound: '30', names: '90', all: '365' },
+  strict: { name: t('Strict: audio and names go at once, everything after 90 days'), sound: '0', names: '0', all: '90' },
 };
 
 // What has to happen to a meeting, and when: [{ what: 'sound' | 'names' | 'all', at }], the first one first.

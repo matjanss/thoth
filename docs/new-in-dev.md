@@ -6,6 +6,7 @@ These features are only in [the dev version](https://matjanss.github.io/thoth/de
 
 - [A tidier interface](#a-tidier-interface)
 - [A phone as a pocket recorder](#a-phone-as-a-pocket-recorder)
+- [Your own language](#your-own-language)
 - [Correcting the words](#correcting-the-words)
 - [Your own word list](#your-own-word-list)
 - [Marking a moment](#marking-a-moment)
@@ -74,6 +75,14 @@ Summaries, the mind map, questions, categories, clean-up, signatures, the word l
 **Keep Thoth in front while you record.** Thoth keeps the screen on, because a phone can stop the microphone when it locks, or when you take a call. If that happens, Thoth tells you how much is missing and goes on when it can. Until you press **Stop recording**, the recording is only in memory, so it is lost if the browser closes.
 
 The phone keeps the last 20 recordings. Older ones that you haven't sent yet stay too. The list shows what was sent, and Safari can delete all of it after a week without a visit.
+
+## Your own language
+
+![Thoth in Dutch](images/new-languages.webp)
+
+Thoth itself now speaks Dutch, English, French, German, Italian and Spanish. It follows the language of your browser, and English if that is another one. To choose, go to **Settings > Language**. Thoth then opens again in that language. Dates, numbers and prices follow it too.
+
+It changes the interface only. Your transcripts and summaries stay in their own language, and so do the names you gave. The headings in minutes and OpenDocument files, the bingo phrases, the words that point to a category, and this manual are not translated.
 
 ## Correcting the words
 
@@ -237,5 +246,6 @@ On a computer without a graphics chip, so slowly, and only in Chromium:
 - The new kinds of summary with Gemma 4 E2B, on two short made-up meetings.
 - The receipt, next to a list of all requests that the browser made.
 - The phone version with the screen size of an iPhone, not on a real phone.
+- Every screen in the six languages, for leftover English and texts that don't fit. The translations were written by a language model, and no native speaker has checked them yet.
 
 Not yet tested: Microsoft Word itself, the print window, silence in a real room, Edge, Firefox, Safari, a real graphics chip, and long meetings.

@@ -1,6 +1,7 @@
 // The archive: every meeting that is kept in this browser. The facts about all meetings are in memory, and their texts are
 // read from the database when needed. A meeting is one of three things: planned (only a title, a date and documents), a
 // recording without a transcript, or a transcript, with or without its recording.
+import { english, t } from './i18n.js';
 import { MEETINGS } from './edition.js';
 import { MOBILE } from './device.js';
 import { countWords, listSpeakers, mainLanguage, readDate } from './format.js';
@@ -25,7 +26,9 @@ const changed = (ids) => {
 
 // When Thoth recorded it, which nobody can change. Otherwise what the user filled in.
 export const timeOf = (meeting) => meeting.at ?? meeting.when ?? meeting.created;
-export const titleOf = (meeting) => meeting.title || meeting.source || 'Meeting';
+// Thoth's own names for a meeting are kept in English, so that they follow the language of the interface.
+const sourceShown = (source) => source.replace(/^(?:(?:Meeting|Planned meeting|Sample)$|(?:Recording|Call)(?= \d+\D+\d+\D+\d+))/, (name) => t(name));
+export const titleOf = (meeting) => meeting.title || sourceShown(meeting.source || 'Meeting');
 export const kindOf = ({ words, recording }) => (words ? 'transcript' : recording ? 'recording' : 'planned');
 // Whether there is a copy outside this browser that holds the latest changes.
 export const hasCopy = ({ saved, copied, changed }) => Math.max(saved?.at ?? 0, copied ?? 0) >= changed;
@@ -63,7 +66,7 @@ async function store(meeting) {
 
 const factsOf = ({ segments = [], names }) => ({
   words: countWords(segments),
-  people: listSpeakers(segments, names),
+  people: listSpeakers(segments, names, english), // Shown with personShown()
   language: mainLanguage(segments),
 });
 

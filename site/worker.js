@@ -1,3 +1,4 @@
+import { t } from './i18n.js';
 import { allowDownloads, NoPermission } from './net.js'; // First, so that nothing below can use the network without it.
 import { freeWeights, keepTrack, openModels, useStorage } from './engine.js';
 import {
@@ -68,7 +69,7 @@ async function create(speech, dtype, download) {
 
 async function load(speech, download) {
   const adapter = await navigator.gpu?.requestAdapter();
-  if (!adapter) throw new Error('WebGPU is not available in this browser.');
+  if (!adapter) throw new Error(t('WebGPU is not available in this browser.'));
   let result;
   if (adapter.features.has('shader-f16')) {
     result = await create(speech, 'q4f16', download).catch((error) => {
@@ -110,7 +111,7 @@ async function runSpeakerModel(model, { features, frames, cached, cachedBlocks, 
 // Returns who is heard when. Without a working speaker model this is undefined, and the transcript goes on without it.
 async function findSpeakers(model, audio, progress) {
   try {
-    if (!model) throw new Error('the speaker model did not load');
+    if (!model) throw new Error(t('the speaker model did not load'));
     return await diarize(audio, (input) => runSpeakerModel(model, input), (done) => {
       postMessage({ type: 'speakers', done: progress(done) });
       return !stopping.interrupted;

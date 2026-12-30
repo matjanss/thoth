@@ -1,4 +1,5 @@
 // Haiku, "what was really said" and fortune cookies.
+import { t } from './i18n.js';
 import { askRequest } from './ask.js';
 import { mainLanguage, shortTime } from './format.js';
 import { withoutNames } from './summary.js';
@@ -6,19 +7,19 @@ import { withoutNames } from './summary.js';
 // The examples do more than the instruction: without them, a small model answers "no" to everything.
 export const DIRECTNESS = {
   british: {
-    name: 'British',
+    name: t('British'),
     ask: 'Meant is polite and understated, as the British would put it: only a gentle hint.',
     en: ['“Interesting idea” → I would not hold my breath', '“I will have a look at it” → It may take a year or two', '“Could we do this offline?” → You have been talking for a while'],
     nl: ['“Interessant idee” → Ik zou er niet op gaan zitten wachten', '“Ik kijk er even naar” → Dat kan een jaartje duren', '“Zullen we dat offline doen?” → Je bent al een poosje aan het woord'],
   },
   hague: {
-    name: 'The Hague',
+    name: t('The Hague'),
     ask: 'Meant is clear and dry, as a civil servant would put it after work.',
     en: ['“Interesting idea” → This goes into a drawer', '“I will have a look at it” → Ask me again in March', '“Could we do this offline?” → Nobody else cares about this'],
     nl: ['“Interessant idee” → Dit gaat de la in', '“Ik kijk er even naar” → Vraag het in maart nog eens', '“Zullen we dat offline doen?” → De rest boeit dit niet'],
   },
   rotterdam: {
-    name: 'Rotterdam',
+    name: t('Rotterdam'),
     ask: 'Meant is blunt, as in Rotterdam: at most five words, no politeness, but no insults and no swearing.',
     en: ['“Interesting idea” → Won\'t work', '“I will have a look at it” → Forgotten already', '“Could we do this offline?” → Stop talking'],
     nl: ['“Interessant idee” → Gaat niet werken', '“Ik kijk er even naar” → Nu al vergeten', '“Zullen we dat offline doen?” → Klaar, aan het werk'],

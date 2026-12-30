@@ -1,5 +1,6 @@
 // The receipt of a meeting: which addresses Thoth contacted while it worked on it, whether anything was sent along, and
 // what the user took out of Thoth. Kept with the meeting as { from, to, sites: { host: { count, files } }, content, taken }.
+import { LOCALE, t } from './i18n.js';
 import { timestamp } from './format.js';
 import * as meetings from './meetings.js';
 import { watchNetwork } from './witness.js';
@@ -29,7 +30,7 @@ export function addRequests(receipt, requests, from, to) {
     const { host, pathname } = new URL(address);
     const site = (result.sites[host] ??= { count: 0, files: [] });
     site.count++;
-    const file = pathname.split('/').at(-1) || 'the page';
+    const file = pathname.split('/').at(-1) || t('the page');
     if (!site.files.includes(file) && site.files.length < FILES) site.files.push(file);
   }
   return result;
@@ -52,35 +53,37 @@ export async function noteTaken(id, what) {
   await keep(id, { ...meeting.receipt, taken });
 }
 
-export const headline = ({ content }) => (content ? 'Something was sent: see the receipt' : '0 bytes of this meeting sent');
+export const headline = ({ content }) => (content ? t('Something was sent: see the receipt') : t('0 bytes of this meeting sent'));
 
-const moment = (at) => new Date(at).toLocaleString();
+const moment = (at) => new Date(at).toLocaleString(LOCALE);
+
+// Lines the values up, whatever the length of the words in this language.
+const columns = (rows) => {
+  const width = Math.max(...rows.map(([name]) => name.length)) + 2;
+  return rows.map(([name, value]) => name.padEnd(width) + value);
+};
 
 export function receiptText({ title, duration = 0 }, { from, to, sites, content, taken }, home) {
   const hosts = Object.entries(sites);
   const total = hosts.reduce((sum, [, { count }]) => sum + count, 0);
-  const describe = (host) => (host === home ? 'files of Thoth itself' : /(^|\.)(huggingface\.co|hf\.co)$/.test(host) ? 'models, after your yes. It passes requests on to its download servers, *.hf.co' : 'not expected');
+  const describe = (host) => (host === home ? t('files of Thoth itself') : /(^|\.)(huggingface\.co|hf\.co)$/.test(host) ? t('models, after your yes. It passes requests on to its download servers, *.hf.co') : t('not expected'));
+  const sent = content ? t('see below') : t('0 bytes');
   return [
     'THOTH',
-    'Receipt for one meeting',
+    t('Receipt for one meeting'),
     '',
     title,
-    `Length  ${timestamp(duration)}`,
-    `From    ${moment(from)}`,
-    `To      ${moment(to)}`,
+    ...columns([[t('Length'), timestamp(duration)], [t('From'), moment(from)], [t('To'), moment(to)]]),
     '',
-    `Audio sent             ${content ? 'see below' : '0 bytes'}`,
-    `Text sent              ${content ? 'see below' : '0 bytes'}`,
-    `Requests for files     ${total}`,
-    `Requests with content  ${content}`,
-    ...(content ? ['', 'Thoth doesn’t send content anywhere, so this should not happen.'] : []),
+    ...columns([[t('Audio sent'), sent], [t('Text sent'), sent], [t('Requests for files'), total], [t('Requests with content'), content]]),
+    ...(content ? ['', t('Thoth doesn’t send content anywhere, so this should not happen.')] : []),
     ...hosts.flatMap(([host, { count, files }]) => ['', `${host}: ${count}, ${describe(host)}`, ...files.map((file) => `  ${file}`)]),
     '',
-    'Taken out by you',
-    ...(taken?.length ? taken.map(({ at, what }) => `  ${moment(at)}  ${what}`) : ['  Nothing']),
+    t('Taken out by you'),
+    ...(taken?.length ? taken.map(({ at, what }) => `  ${moment(at)}  ${what}`) : [`  ${t('Nothing')}`]),
     '',
-    'A request for a file tells a site your internet address, your browser type and which file.',
-    'Thoth counts only its own requests. A call goes through its own service, and a synchronised folder through its cloud.',
-    'Thoth wrote this receipt itself. To check it, open the network panel of your browser (F12), or go offline: Thoth keeps working.',
+    t('A request for a file tells a site your internet address, your browser type and which file.'),
+    t('Thoth counts only its own requests. A call goes through its own service, and a synchronised folder through its cloud.'),
+    t('Thoth wrote this receipt itself. To check it, open the network panel of your browser (F12), or go offline: Thoth keeps working.'),
   ].join('\n');
 }
