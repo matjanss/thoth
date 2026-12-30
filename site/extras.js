@@ -111,14 +111,16 @@ export function playBingo(segments, phrases, seed) {
 
 export const UNITS = {
   coffee: { name: 'Cups of coffee', price: 3, one: 'cup of coffee', more: 'cups of coffee' },
-  bitterballen: { name: 'Bitterballen', price: 0.9, one: 'bitterbal', more: 'bitterballen' },
+  bitterballen: { name: 'Bitterballen', price: 1.25, one: 'bitterbal', more: 'bitterballen' },
   money: { name: 'Only euros' },
 };
 
-export function priceOf(seconds, { people, rate, unit }) {
+// `prices` holds newer prices per unit.
+export function priceOf(seconds, { people, rate, unit, prices = {} }) {
   const euros = (seconds / 3600) * people * rate;
   const money = `€${euros < 100 ? euros.toFixed(2) : Math.round(euros).toLocaleString('en-GB')}`;
-  const { price, one, more } = UNITS[unit];
+  const { one, more } = UNITS[unit];
+  const price = prices[unit] ?? UNITS[unit].price;
   if (!price) return money;
   const count = Math.floor(euros / price);
   return `${money}, or ${count.toLocaleString('en-GB')} ${count === 1 ? one : more}`;

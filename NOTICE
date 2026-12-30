@@ -18,6 +18,8 @@ their own:
   CC BY 4.0, cut out, made evenly loud and saved as MP3.
   https://groups.inf.ed.ac.uk/ami/corpus/
   https://creativecommons.org/licenses/by/4.0/
+- site/price.json: the median price of bitterballen in Den Haag, by Horecapi,
+  CC BY 4.0. https://www.horecapi.nl/en/prices/bitterballen/den-haag
 
 The libraries and models that Thoth downloads also keep their own licences.
 They are listed in docs/development.md, under "Uses".

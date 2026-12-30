@@ -271,6 +271,19 @@ main > .alert, #working, #cleanNote, #importNote { margin: 1rem 1.75rem 0; }
 #answers h3 { overflow-wrap: anywhere; }
 .jump { min-height: 0; padding: 0 0.3rem; border-radius: 5px; font-size: 0.875rem; font-variant-numeric: tabular-nums; color: var(--accent); vertical-align: baseline; }
 
+/* Fun */
+#cost input { width: 4.25rem; min-height: 1.75rem; padding: 0 0.4rem; font-size: 0.875rem; color: var(--text); }
+#heard:not(:empty)::before { content: '· '; }
+#funView { max-width: 46rem; overflow-y: auto; padding-bottom: 1.5rem; }
+#funView section { display: grid; gap: 0.75rem; justify-items: start; padding-block: 1.25rem; border-top: 1px solid var(--line); }
+#funView section:first-of-type { border: 0; padding-top: 0.25rem; }
+#funView .row { align-items: flex-end; }
+#funView p:empty { display: none; }
+blockquote { margin: 0; padding: 0.4rem 0 0.4rem 1.1rem; border-left: 4px solid var(--accent); font-size: 1.25rem; line-height: 1.5; white-space: pre-line; overflow-wrap: anywhere; }
+#saidText { width: 100%; overflow-x: auto; }
+#saidText table { border-collapse: collapse; width: 100%; line-height: 1.45; }
+#saidText :is(th, td) { border-bottom: 1px solid var(--line); padding: 0.45rem 0.75rem 0.45rem 0; text-align: left; vertical-align: top; }
+
 /* Bingo */
 #bingoView { overflow-y: auto; padding-bottom: 1.5rem; }
 #bingoView h3.won { font-size: 1.4rem; color: var(--accent); }

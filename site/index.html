@@ -51,6 +51,7 @@
       <button id="choose" type="button" hidden><svg class="icon" aria-hidden="true"><use href="#i-file"/></svg>Open a file</button>
       <input id="file" type="file" accept="audio/*,video/*" hidden>
       <p id="recordNote" class="notice" role="status" hidden></p>
+      <p id="quietNote" class="notice" role="status" hidden></p>
       <p id="limitNote" class="notice" role="status" hidden></p>
       <details id="recordSettings">
         <summary>
@@ -227,6 +228,7 @@
         <div class="grow">
           <h2 id="title"></h2>
           <p id="facts" class="muted"></p>
+          <p id="cost" class="muted" hidden><span id="costText"></span> for <input id="heads" type="number" min="1" max="1000" step="1" aria-label="People in this meeting"> people <span id="heard"></span></p>
           <p id="labels" class="line"></p>
           <button id="receiptOpen" type="button" class="quiet" hidden><svg class="icon" aria-hidden="true"><use href="#i-lock"/></svg><span id="receiptHeadline"></span></button>
         </div>
@@ -254,6 +256,7 @@
         <button id="cueTab" type="button" aria-pressed="false">Subtitles</button>
         <button id="summaryTab" type="button" aria-pressed="false">Summary</button>
         <button id="askTab" type="button" aria-pressed="false">Ask</button>
+        <button id="funTab" type="button" aria-pressed="false" hidden>Fun</button>
         <button id="bingoTab" type="button" aria-pressed="false" hidden>Bingo</button>
       </div>
       <p id="liveNote" class="notice" role="status" hidden></p>
@@ -318,6 +321,36 @@
       </div>
 
       <div id="bingoView" class="view" hidden></div>
+
+      <div id="funView" class="view" hidden>
+        <p id="funNote" class="notice" hidden>This computer can't write these itself. Only the fortune cookie works without a language model.</p>
+        <div id="funWork" class="work" hidden>
+          <p id="funStep" class="grow" role="status"></p>
+          <button id="funStop" type="button"><svg class="icon" aria-hidden="true"><use href="#i-stop"/></svg>Stop</button>
+          <progress id="funProgress" max="1" aria-label="Progress"></progress>
+        </div>
+        <section id="haikuCard" hidden>
+          <h3>Haiku</h3>
+          <blockquote id="haikuText" hidden></blockquote>
+          <p id="haikuBy" class="muted"></p>
+          <button id="haikuGo" type="button"></button>
+        </section>
+        <section id="saidCard" hidden>
+          <h3>What was really said</h3>
+          <div id="saidText"></div>
+          <p id="saidBy" class="muted"></p>
+          <div class="row">
+            <label class="field">Directness <select id="directness"></select></label>
+            <button id="saidGo" type="button"></button>
+          </div>
+          <p class="muted">A joke by a language model, and not what anyone meant. It shows no names, and only words that are in the transcript.</p>
+        </section>
+        <section id="cookieCard" hidden>
+          <h3>Fortune cookie</h3>
+          <blockquote id="cookieText" hidden></blockquote>
+          <button id="cookieGo" type="button">Open a cookie</button>
+        </section>
+      </div>
 
       <div id="summaryView" class="view" hidden>
         <label class="field">Written by <select id="writer"></select></label>
@@ -436,6 +469,10 @@
             </div>
           </div>
           <div class="setting">
+            <label class="check"><input id="quiet" class="switch" type="checkbox"> Notice when nobody talks</label>
+            <p class="muted">After 5 minutes of silence Thoth warns you, and after 10 minutes it pauses the recording. It only goes on when you say so, so a forgotten recording doesn't pick up the next conversation.</p>
+          </div>
+          <div class="setting">
             <label class="field">Summaries on this computer
               <select id="deviceSummary">
                 <option value="auto">Automatic: if this computer can do it</option>
@@ -529,11 +566,18 @@
           <div class="setting">
             <label class="check"><input id="price" class="switch" type="checkbox"> Show what the meeting costs</label>
             <div class="pair">
-              <label class="field">People <input id="people" type="number" min="1" max="1000" step="1"></label>
+              <label class="field">People, while recording <input id="people" type="number" min="1" max="1000" step="1"></label>
               <label class="field">Euros per person per hour <input id="rate" type="number" min="1" max="10000" step="1"></label>
               <label class="field">Counted in <select id="unit"></select></label>
             </div>
-            <p class="muted">Runs along while you record, and is shown under the title afterwards. A cup of coffee counts as €3, a bitterbal as €0.90.</p>
+            <p class="muted">Runs along while you record, and is shown under the title afterwards. A cup of coffee counts as €3. Afterwards Thoth counts the people it heard, and you can change that number for each meeting. Who said nothing isn't heard.</p>
+            <p id="bitterbalNote" class="muted" hidden></p>
+          </div>
+          <div class="setting">
+            <label class="check"><input id="haiku" class="switch" type="checkbox"> Haiku: the meeting in 17 syllables</label>
+            <label class="check"><input id="said" class="switch" type="checkbox"> What was really said: “interesting idea” becomes “no”</label>
+            <label class="check"><input id="fortune" class="switch" type="checkbox"> Fortune cookie: one sentence, out of context, as wisdom</label>
+            <p class="muted">These get a tab of their own next to the summary. The first two need the summary model on this computer.</p>
           </div>
         </section>
 

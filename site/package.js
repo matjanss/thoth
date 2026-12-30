@@ -165,12 +165,18 @@ export function cleanMeeting(raw) {
   }));
   const namesOf = (names) => Object.fromEntries(Object.entries(names ?? {}).filter(([key, name]) => /^\d{1,2}$/.test(key) && typeof name === 'string').map(([key, name]) => [key, name.slice(0, 60)]));
   const summaryOf = (summary) => (typeof summary?.text === 'string' ? tidy({ text: summary.text, by: text(summary.by) ?? 'a language model', date: text(summary.date) ?? '', cut: flag(summary.cut), seconds: number(summary.seconds) }) : undefined);
+  const funOf = (fun) => {
+    const entries = ['haiku', 'said'].filter((key) => typeof fun?.[key]?.text === 'string').map((key) => [key, { text: fun[key].text.slice(0, 5000), by: text(fun[key].by) ?? 'a language model', date: text(fun[key].date) ?? '' }]);
+    return entries.length ? Object.fromEntries(entries) : undefined;
+  };
   const list = (value, most) => (Array.isArray(value) && value.length ? value.slice(0, most) : undefined);
   return tidy({
     marks: list(raw.marks, 500)?.map((mark) => tidy({ at: number(mark?.at) ?? 0, note: text(mark?.note) })),
-    offRecord: list(raw.offRecord, 500)?.map((off) => ({ start: number(off?.start) ?? 0, end: number(off?.end) ?? 0 })),
+    offRecord: list(raw.offRecord, 500)?.map((off) => tidy({ start: number(off?.start) ?? 0, end: number(off?.end) ?? 0, quiet: flag(off?.quiet) })),
     original: Array.isArray(raw.original) ? segmentsOf(raw.original) : undefined,
     answers: list(raw.answers, 200)?.map((item) => tidy({ question: text(item?.question, 500) ?? '', text: text(item?.text, 20000) ?? '', by: text(item?.by) ?? 'a language model', date: text(item?.date) ?? '', cut: flag(item?.cut) })),
+    fun: funOf(raw.fun),
+    heads: number(raw.heads),
     id: raw.id.slice(0, 100),
     title: text(raw.title), titleBy: raw.titleBy === 'model' ? 'model' : undefined, source: text(raw.source, 300) ?? 'Meeting', date: text(raw.date) ?? '',
     duration: number(raw.duration) ?? 0, elapsed: number(raw.elapsed), model: text(raw.model, 20), live: flag(raw.live),

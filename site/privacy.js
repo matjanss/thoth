@@ -126,6 +126,7 @@ export function withoutPeople(meeting, others = []) {
     // The first version and the answers to questions would lead back to the names.
     original: undefined,
     answers: undefined,
+    fun: undefined,
     ...(meeting.marks && { marks: meeting.marks.map((mark) => (mark.note ? { ...mark, note: inText(mark.note) } : mark)) }),
     ...(meeting.notes && { notes: inText(meeting.notes) }),
     ...(meeting.tags && { tags: meeting.tags.filter(({ name }) => inText(name) === name && ![...first.keys(), ...others].some((other) => other.toLowerCase().split(/\s+/).includes(name.toLowerCase()))) }),

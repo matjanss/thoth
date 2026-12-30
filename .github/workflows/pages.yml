@@ -4,6 +4,8 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  schedule:
+    - cron: '23 4 * * 1' # Every Monday, for the price of bitterballen
 
 permissions:
   contents: read
@@ -32,6 +34,7 @@ jobs:
         with:
           fetch-depth: 0
       - run: scripts/build.sh "$RUNNER_TEMP/pages"
+      - run: node scripts/get-price.mjs "$RUNNER_TEMP/pages/dev/price.json"
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

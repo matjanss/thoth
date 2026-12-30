@@ -1,5 +1,5 @@
 // What the user did during a meeting besides talking: marking a moment, and going off the record.
-// `marks` is [{ at, note }] and `offRecord` is [{ start, end }], in seconds from the start of the recording.
+// `marks` is [{ at, note }] and `offRecord` is [{ start, end, quiet }], in seconds from the start of the recording. With `quiet`, Thoth paused by itself.
 const BEFORE = 20; // People press the button after something was said.
 const AFTER = 4;
 
@@ -12,7 +12,7 @@ export const lengthText = (seconds) => {
 export const momentsOf = ({ marks = [], offRecord = [] }) =>
   [...marks.map((mark) => ({ at: mark.at, mark })), ...offRecord.map((off) => ({ at: off.start, off }))].sort((a, b) => a.at - b.at);
 
-export const momentText = ({ mark, off }) => (off ? `Off the record, ${lengthText(off.end - off.start)}` : ['Marked', mark.note].filter(Boolean).join(': '));
+export const momentText = ({ mark, off }) => (off ? `${off.quiet ? 'Paused, because nobody talked' : 'Off the record'}, ${lengthText(off.end - off.start)}` : ['Marked', mark.note].filter(Boolean).join(': '));
 
 // The number of turns that come before a moment.
 export const turnsBefore = (segments, at) => {

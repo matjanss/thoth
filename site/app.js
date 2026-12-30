@@ -3,6 +3,7 @@ import { decode, peaks, recordingSources, SAMPLE_RATE, startRecording, toWav } f
 import { joinTurns, mix, placeOf } from './calls.js';
 import {
   buildCues, countWords, cueIndexAt, listSpeakers, shortTime, speakerName, timestamp, toMarkdown, toSrt, toText, toVtt,
+  mainLanguage,
 } from './format.js';
 import { assignSpeaker, cleanName, speakerFor, speakersIn } from './speakers.js';
 import { liveFeed } from './live.js';
@@ -25,6 +26,8 @@ import { addToList, correctSegments, lessonFrom, readList, reword } from './word
 import { momentsOf, momentText, turnsBefore } from './moments.js';
 import { askElsewhere, askRequest, findTimes } from './ask.js';
 import { PHRASES, playBingo, priceOf, readPhrases, UNITS } from './extras.js';
+import { cleanHaiku, cookies, DIRECTNESS, haikuRequest, readSaid, saidRequest, saidTable, syllables } from './fun.js';
+import { PAUSE, silenceMeter, WARN } from './quiet.js';
 import { canFloat, openFloating } from './floating.js';
 import { DETAILS, STYLES, summaryRequest, WRITERS } from './summary.js';
 
@@ -508,9 +511,9 @@ function showFacts(note = '') {
     if (speakers) facts.push(speakers === 1 ? '1 speaker' : `${speakers} speakers`);
     facts.push(`${countWords(current.segments)} words`, languages.map((code) => LANGUAGES[code] ?? code).join(' and '));
     if (Object.hasOwn(SPEECH, current.model ?? '')) facts.push(SPEECH[current.model].name);
-    if ($('price').checked) facts.push(priceAt(current.duration));
     if (current.elapsed) facts.push(`${(current.duration / current.elapsed).toFixed(1)} times real time`);
   }
+  showCost();
   showTitle();
   $('facts').textContent = facts.filter(Boolean).join(' · ');
   $('emptyNote').textContent = current ? '' : note;
@@ -531,6 +534,7 @@ function showTranscript(item) {
   showHistory();
   showSummary();
   showAnswers();
+  showFun();
 }
 
 function saveCurrent() {
@@ -597,6 +601,7 @@ function startTranscript(id, source, duration, names = {}) {
   showNames();
   showSummary();
   showAnswers();
+  showFun();
   $('lesson').hidden = true;
   readDocuments();
 }
@@ -1007,13 +1012,16 @@ $('markHere').addEventListener('click', markMoment);
 
 // Off the record. Thoth goes back only when the user says so: if it misses that a key is let go, because another window
 // came in front, hearing nothing is the safe side.
-function goOff(on) {
+// With `quiet`, Thoth does it by itself because nobody talks.
+function goOff(on, quiet) {
   if (!session || on === (session.off !== undefined)) return;
   recording.hush(on);
-  if (on) session.off = recorded;
+  if (on) Object.assign(session, { off: recorded, quiet });
   else {
-    session.offRecord.push({ start: session.off, end: recorded });
-    session.off = undefined;
+    session.offRecord.push({ start: session.off, end: recorded, ...(session.quiet && { quiet: true }) });
+    session.off = session.quiet = undefined;
+    session.silence.reset(recorded);
+    noteQuiet('');
     if (live) showMoments();
   }
   showRecorder();
@@ -1057,7 +1065,76 @@ document.addEventListener('keydown', onKey);
 document.addEventListener('keyup', onKeyUp);
 window.addEventListener('blur', () => (pressed = undefined));
 
-const priceAt = (seconds) => priceOf(seconds, { people: Number($('people').value), rate: Number($('rate').value), unit: $('unit').value });
+// Silence
+
+const TITLE = document.title;
+function noteQuiet(text) {
+  if ($('quietNote').textContent === text) return;
+  $('quietNote').textContent = text;
+  $('quietNote').hidden = !text;
+  document.title = text ? 'Nobody is talking: Thoth' : TITLE; // Also seen while another tab or window is in front.
+}
+
+function checkSilence(levels) {
+  if (session.off !== undefined) return;
+  const silent = session.silence(Math.max(levels.mic, levels.call ?? 0), recorded);
+  if (!$('quiet').checked || silent < WARN) noteQuiet('');
+  else if (silent < PAUSE) noteQuiet('Nobody has talked for 5 minutes. After 10 minutes, Thoth pauses the recording.');
+  else {
+    goOff(true, true);
+    noteQuiet('The recording is paused, because nobody talked for 10 minutes. Press “Continue recording” to go on, or stop it.');
+  }
+}
+
+// The price
+
+let bitterbal; // { price, period, venues }, from Thoth's own site
+async function loadBitterbal() {
+  if (bitterbal || $('unit').value !== 'bitterballen') return;
+  try {
+    const found = await (await fetch('price.json')).json();
+    if (!(found.price > 0)) return;
+    bitterbal = found;
+  } catch {
+    return; // The built-in price will do.
+  }
+  showRecorder();
+  showFacts();
+  showBitterbal();
+}
+function showBitterbal() {
+  $('bitterbalNote').hidden = $('unit').value !== 'bitterballen';
+  const { price, period, venues } = bitterbal ?? { price: UNITS.bitterballen.price, period: '2026-12', venues: 258 };
+  const month = new Date(`${period}-15`).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
+  const link = (text, href) => element('a', text, { href });
+  $('bitterbalNote').replaceChildren(
+    `A bitterbal counts as €${price.toFixed(2)}, the typical price in Den Haag: the median of ${venues} menus, ${month}. Source: `,
+    link('Horecapi', 'https://www.horecapi.nl/en/prices/bitterballen/den-haag'), ', ', link('CC BY 4.0', 'https://creativecommons.org/licenses/by/4.0/'),
+    '. Thoth\'s publisher fetches it once a week, so this computer doesn\'t contact Horecapi.',
+  );
+}
+
+const priceAt = (seconds, people = Number($('people').value)) =>
+  priceOf(seconds, { people, rate: Number($('rate').value), unit: $('unit').value, prices: bitterbal && { bitterballen: bitterbal.price } });
+
+// Under the title, for the number of people that were heard, unless the user knows better.
+function showCost() {
+  const shown = $('price').checked && Boolean(current?.segments.length) && !busy && !live;
+  $('cost').hidden = !shown;
+  if (!shown) return;
+  const heard = listSpeakers(current.segments, current.names).length;
+  const heads = current.heads || heard || Number($('people').value);
+  $('costText').textContent = priceAt(current.duration, heads);
+  if (document.activeElement !== $('heads')) $('heads').value = heads;
+  $('heard').textContent = heard ? `${heard} heard` : '';
+}
+$('heads').addEventListener('change', () => {
+  const heads = Math.min(1000, Math.round(Number($('heads').value)));
+  current.heads = Math.max(0, heads); // Empty goes back to the number that was heard.
+  $('heads').blur();
+  saveCorrection();
+  showCost();
+});
 
 // The state of the recorder, here and in the small window.
 function showRecorder() {
@@ -1070,20 +1147,21 @@ function showRecorder() {
   $('recordPrice').textContent = $('price').checked ? priceAt(recorded) : '';
   $('markLabel').textContent = length ? `Mark (${length})` : 'Mark';
   $('mark').disabled = isOff;
-  $('offLabel').textContent = isOff ? 'Back on the record' : 'Off the record';
+  $('offLabel').textContent = session.quiet ? 'Continue recording' : isOff ? 'Back on the record' : 'Off the record';
   $('off').setAttribute('aria-pressed', String(isOff));
   $('dock').classList.toggle('off', isOff);
-  const text = isOff ? `Off the record for ${shortTime(recorded - session.off)}. Thoth hears nothing.` : [length && `${length} marked`, $('price').checked && priceAt(recorded)].filter(Boolean).join(' · ') || 'Recording';
-  showListening(isOff);
+  const quietly = $('quietNote').textContent && (session.quiet ? 'Paused, because nobody talked.' : 'Nobody has talked for 5 minutes.');
+  const text = quietly ? quietly : isOff ? `Off the record for ${shortTime(recorded - session.off)}. Thoth hears nothing.` : [length && `${length} marked`, $('price').checked && priceAt(recorded)].filter(Boolean).join(' · ') || 'Recording';
+  showListening(isOff, session.quiet);
   floating?.show({ clock, isOff, text });
 }
 const LISTENING = [$('listeningTitle').textContent, $('listeningNote').textContent];
-function showListening(isOff) {
-  const [title, note] = isOff ? ['Off the record', 'Thoth hears nothing until you go back on the record.'] : LISTENING;
+function showListening(isOff, quiet) {
+  const [title, note] = quiet ? ['Paused', 'Nobody talked for 10 minutes. Thoth hears nothing until you press “Continue recording”.'] : isOff ? ['Off the record', 'Thoth hears nothing until you go back on the record.'] : LISTENING;
   if ($('listeningTitle').textContent === title) return; // A screen reader would read it again.
   $('listeningTitle').textContent = title;
   $('listeningNote').textContent = note;
-  $('listening').classList.toggle('off', isOff);
+  $('listening').classList.toggle('off', Boolean(isOff));
 }
 
 $('float').hidden = !canFloat();
@@ -1292,6 +1370,7 @@ function showPlayer(blob) {
 // Everything with a time to listen from, which only works with audio.
 function showTimes() {
   showMoments();
+  showFun();
   showBingo();
   showAnswers();
 }
@@ -1486,6 +1565,7 @@ $('record').addEventListener('click', async () => {
       showRecorder();
       drawWaveform();
       if (live) showLive();
+      checkSilence(levels);
       checkLimit();
     };
     const onSound = (blocks, rate) => {
@@ -1494,7 +1574,7 @@ $('record').addEventListener('click', async () => {
       feedLive(blocks, rate);
     };
     recording = await startRecording(source, { onLevel, onMicLost, onSound });
-    session = { marks: [], offRecord: [], off: undefined, meeting };
+    session = { marks: [], offRecord: [], off: undefined, meeting, silence: silenceMeter() };
     if (recording.tapped && $('live').checked) startLive(`${source === 'mic' ? 'Recording' : 'Call'} ${new Date().toLocaleString()}`, meeting);
     else if ($('live').checked) showError('This browser could not show the text while recording. The recording is transcribed when it ends.');
   } catch (error) {
@@ -1520,9 +1600,10 @@ $('record').addEventListener('click', async () => {
   const { mic, call } = await recording.finished;
   recording = undefined;
   const seconds = recorded;
-  if (session.off !== undefined) session.offRecord.push({ start: session.off, end: seconds });
+  if (session.off !== undefined) session.offRecord.push({ start: session.off, end: seconds, ...(session.quiet && { quiet: true }) });
   const { marks, offRecord } = session;
   session = pressed = undefined;
+  noteQuiet('');
   $('dock').classList.remove('off');
   showListening(false);
   floating?.close();
@@ -1607,7 +1688,7 @@ for (const type of ['timeupdate', 'seeked', 'loadedmetadata']) {
 }
 
 function showTab(name) {
-  for (const tab of ['text', 'cue', 'summary', 'ask', 'bingo']) {
+  for (const tab of ['text', 'cue', 'summary', 'ask', 'fun', 'bingo']) {
     $(`${tab}View`).hidden = tab !== name;
     $(`${tab}Tab`).setAttribute('aria-pressed', String(tab === name));
   }
@@ -1616,6 +1697,7 @@ $('textTab').addEventListener('click', () => showTab('text'));
 $('cueTab').addEventListener('click', () => showTab('cue'));
 $('summaryTab').addEventListener('click', () => showTab('summary'));
 $('askTab').addEventListener('click', () => showTab('ask'));
+$('funTab').addEventListener('click', () => showTab('fun'));
 $('bingoTab').addEventListener('click', () => showTab('bingo'));
 
 // Export
@@ -2010,6 +2092,7 @@ function showWriters() {
   }[fits()];
   showSummaryOptions();
   showAsk();
+  showFun();
   showModels();
 }
 
@@ -2027,6 +2110,7 @@ function endWriting() {
   writing = undefined;
   showSummary();
   showAnswers();
+  showFun();
   showModels();
   refreshControls();
   updateWakeLock();
@@ -2045,7 +2129,11 @@ function showSummary() {
   $('summaryText').replaceChildren(...markdownElements(text ?? ''));
 }
 
-async function keepSummary({ id, text, started, labels, question }, cut) {
+async function keepSummary({ id, text, started, labels, question, fun }, cut) {
+  if (fun) {
+    if (!cut) await keepFun(id, fun, text); // Half a haiku is no haiku.
+    return;
+  }
   if (labels || !text.trim()) return;
   // The user can have opened another transcript in the meantime.
   const item = current?.id === id ? current : await meetings.load(id);
@@ -2058,7 +2146,7 @@ async function keepSummary({ id, text, started, labels, question }, cut) {
 }
 
 const step = (text, progress) => {
-  const place = writing?.question ? 'ask' : 'summary';
+  const place = writing?.fun ? 'fun' : writing?.question ? 'ask' : 'summary';
   $(`${place}Step`).textContent = text;
   if (progress === undefined) $(`${place}Progress`).removeAttribute('value');
   else $(`${place}Progress`).value = progress;
@@ -2087,7 +2175,8 @@ const writerHandlers = {
     requestAnimationFrame(() => {
       if (!writing) return;
       writing.drawing = false;
-      if (writing.question) showAnswers();
+      if (writing.fun) showFun();
+      else if (writing.question) showAnswers();
       else showSummary();
     });
   },
@@ -2119,11 +2208,12 @@ const writerHandlers = {
   },
   // Part of the stored model is gone, for example because the browser made room. Starting again asks the user.
   async missing() {
-    const { id, question } = writing;
+    const { id, question, fun } = writing;
     dropWriter();
     await refreshStorage();
     if (id !== current?.id) return;
-    if (question) ask(question);
+    if (fun) makeFun(fun);
+    else if (question) ask(question);
     else writeSummary();
   },
   error({ text }) {
@@ -2176,9 +2266,10 @@ async function startWriting(job, build) {
   writer.postMessage({ type: 'write', model, mayDownload, ...build() });
   showSummary();
   showAnswers();
+  showFun();
   refreshControls();
   updateWakeLock();
-  $(job.question ? 'askWork' : 'summaryWork').scrollIntoView({ block: 'nearest' });
+  $(job.fun ? 'funWork' : job.question ? 'askWork' : 'summaryWork').scrollIntoView({ block: 'nearest' });
 }
 
 // Questions
@@ -2213,7 +2304,7 @@ function answerText(text) {
 }
 
 function showAnswers() {
-  const own = Boolean(writing?.question) && writing.id === current?.id;
+  const own = Boolean(writing?.question) && !writing.fun && writing.id === current?.id;
   $('askWork').hidden = !own;
   const cards = (current?.answers ?? []).map((answer) => {
     const card = element('article', '');
@@ -2257,7 +2348,65 @@ $('askForm').addEventListener('submit', async (event) => {
 });
 $('askModel').addEventListener('click', () => openSettings('models'));
 
-for (const id of ['summaryStop', 'askStop']) $(id).addEventListener('click', () => {
+// For fun: { haiku, said } with { text, by, date } are kept with the meeting. Fortune cookies are not, because they are always there.
+
+const FUN = { haiku: 'Write a haiku', said: 'Translate the meeting' };
+const makeFun = (kind) => startWriting({ fun: kind, question: FUN[kind] }, () =>
+  kind === 'haiku' ? haikuRequest(current, current.fun?.haiku?.text) : saidRequest(current, $('directness').value));
+
+async function keepFun(id, kind, text) {
+  const item = current?.id === id ? current : await meetings.load(id);
+  if (!item) return;
+  let result;
+  if (kind === 'haiku') result = cleanHaiku(text);
+  else {
+    const rows = readSaid(text, item);
+    result = rows.length ? saidTable(rows) : 'Everybody said exactly what they meant. Or the model found nothing.';
+  }
+  if (!result) return;
+  item.fun = { ...item.fun, [kind]: { text: result, by: summariser().name, date: new Date().toLocaleString() } };
+  await meetings.save(item);
+}
+
+function showFun() {
+  const on = (kind) => $(kind).checked;
+  const any = on('haiku') || on('said') || on('fortune');
+  $('funTab').hidden = !any;
+  if (!any && !$('funView').hidden) showTab('text');
+  $('funNote').hidden = canWrite() || !(on('haiku') || on('said'));
+  $('funWork').hidden = !(writing?.fun && writing.id === current?.id);
+  for (const kind of ['haiku', 'said']) {
+    $(`${kind}Card`).hidden = !on(kind);
+    const made = current?.fun?.[kind];
+    $(`${kind}Go`).textContent = made ? { haiku: 'Another one', said: 'Again' }[kind] : FUN[kind];
+    $(`${kind}Go`).disabled = !canWrite() || !current?.segments.length || Boolean(writing) || busy || Boolean(live) || Boolean(recording);
+    $(`${kind}By`).textContent = made ? `${made.by}, ${made.date}.` : '';
+  }
+  const haiku = current?.fun?.haiku?.text;
+  $('haikuText').hidden = !haiku;
+  $('haikuText').textContent = haiku ?? '';
+  if (haiku) {
+    const counts = haiku.split('\n').map((line) => syllables(line, mainLanguage(current.segments)));
+    $('haikuBy').textContent += counts.join() === '5,7,5' ? ' 5, 7 and 5 syllables, by Thoth\'s count.' : ` ${counts.join(', ')} syllables, by Thoth's count. The poet took liberties.`;
+  }
+  $('saidText').replaceChildren(...answerText(current?.fun?.said?.text ?? ''));
+  $('cookieCard').hidden = !on('fortune');
+  $('cookieGo').disabled = !current?.segments.length;
+  if (fortune.id !== current?.id) $('cookieText').hidden = true;
+}
+
+let fortune = {}; // { id, next }, which one of the meeting's cookies comes next
+for (const kind of ['haiku', 'said']) $(`${kind}Go`).addEventListener('click', () => makeFun(kind));
+$('cookieGo').addEventListener('click', () => {
+  const found = cookies(current);
+  if (fortune.id !== current.id) fortune = { id: current.id, next: Math.floor(Math.random() * Math.min(5, found.length)) };
+  const { text, at } = found[fortune.next % found.length] ?? {};
+  fortune.next++;
+  $('cookieText').hidden = false;
+  $('cookieText').replaceChildren(...(text ? [element('span', text), ...answerText(`[${shortTime(at)}]`)] : ['Empty. Nobody said anything wise.']));
+});
+
+for (const id of ['summaryStop', 'askStop', 'funStop']) $(id).addEventListener('click', () => {
   if (writing.text || writing.labels) {
     step('Stopping…');
     writer.postMessage({ type: 'stop' }); // Keeps what is written, and the model.
@@ -2472,9 +2621,19 @@ for (const id of ['bingo', 'phrases']) $(id).addEventListener('change', showBing
 for (const id of ['price', 'people', 'rate', 'unit']) {
   $(id).addEventListener('change', () => {
     showRecorder();
-    showFacts();
+    showCost();
+    showBitterbal();
+    loadBitterbal();
   });
 }
+showBitterbal();
+loadBitterbal();
+fill('directness', namesOf(DIRECTNESS), 'hague');
+for (const id of ['haiku', 'said', 'fortune']) {
+  $(id).checked = settings[id] === true;
+  $(id).addEventListener('change', showFun);
+}
+$('quiet').checked = settings.quiet !== false;
 showBingo();
 $('openFile').checked = settings.openFile === true;
 const showOpenFile = () => ($('choose').hidden = $('chooseHere').hidden = !$('openFile').checked);
@@ -2483,7 +2642,7 @@ showOpenFile();
 for (const id of ['limit', 'limitMinutes']) $(id).addEventListener('change', setLimit);
 setLimit();
 
-const SETTINGS = ['speech', 'language', 'mode', 'source', 'limit', 'limitMinutes', 'live', 'openFile', 'autoSave', 'deviceSummary', 'summariser', 'writer', 'style', 'detail', 'notes', 'times', 'hideNames', 'own', 'words', 'bingo', 'phrases', 'price', 'people', 'rate', 'unit'];
+const SETTINGS = ['speech', 'language', 'mode', 'source', 'limit', 'limitMinutes', 'live', 'openFile', 'autoSave', 'deviceSummary', 'summariser', 'writer', 'style', 'detail', 'notes', 'times', 'hideNames', 'own', 'words', 'bingo', 'phrases', 'price', 'people', 'rate', 'unit', 'quiet', 'haiku', 'said', 'fortune', 'directness'];
 for (const id of SETTINGS) {
   $(id).addEventListener('change', () =>
     store.saveSettings(Object.fromEntries(SETTINGS.map((name) => [name, $(name).type === 'checkbox' ? $(name).checked : $(name).value]))),
