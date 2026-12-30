@@ -8,6 +8,7 @@ These features are only in [the dev version](https://matjanss.github.io/thoth/de
 - [A phone as a pocket recorder](#a-phone-as-a-pocket-recorder)
 - [Your own language](#your-own-language)
 - [Photos from your phone, for a recording on your computer](#photos-from-your-phone-for-a-recording-on-your-computer)
+- [Deleting a file after adding it](#deleting-a-file-after-adding-it)
 - [Correcting the words](#correcting-the-words)
 - [Your own word list](#your-own-word-list)
 - [Marking a moment](#marking-a-moment)
@@ -111,6 +112,20 @@ What was made before or after the recording goes at the end. If you send the sam
 Without Thoth on the phone it also works: drop photos from the normal camera on Thoth while no meeting is open. They need the time that the camera stored in them. Some ways of sending take that out, and then Thoth puts them at the end.
 
 Phone and computer need the same time, which they have if both set their clock automatically.
+
+## Deleting a file after adding it
+
+When a file is in Thoth, you may not need it in your Downloads folder any more. In Edge and Chrome, Thoth then offers **Delete the file from this computer**. That goes for meetings and photos from your phone, documents and audio files, whether you drop or choose them.
+
+- Thoth only offers it when everything in the file has arrived, and checks that again just before deleting. If the file changed in the meantime, it stays.
+- Your browser asks first whether Thoth may change the file. In Chrome, the button for yes says **Save changes**.
+- Deleting is for good: the file doesn't go to the bin.
+- Of a photo, Thoth keeps a copy of at most 2400 pixels a side, without camera data. Of an audio or video file, it keeps an MP3 of lower quality. Press **Keep** if you want the original.
+- Thoth never offers it for files in your archive folder, or for a meeting file that it can't vouch for, such as one without a signature.
+
+Safari and Firefox don't let a page delete a file. After adding a file with meetings, Thoth reminds you there that you can remove it yourself.
+
+This version also repairs a mistake: sound and photos that came from a ZIP file could be lost if you moved, changed or deleted that ZIP. Thoth now keeps its own copy, and also makes one of what you added before. If it is too late for a meeting, Thoth says so.
 
 ## Correcting the words
 
@@ -316,6 +331,7 @@ On a computer without a graphics chip, so slowly, and only in Chromium:
 - The receipt, next to a list of all requests that the browser made.
 - The phone version and the full version on a tablet with the screen sizes of an iPhone and an iPad, not on real ones.
 - Photos from a phone in Chromium, with made-up photos, not with a real phone, AirDrop or its camera.
+- Deleting files after adding them with real files and the real question of the browser, in Chromium on Linux.
 - A recording that is cut off by reloading the page.
 - Every screen in the six languages, for leftover English and texts that don't fit. The translations were written by a language model, and no native speaker has checked them yet.
 

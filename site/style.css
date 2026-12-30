@@ -135,8 +135,10 @@ button.nav .icon:first-child { margin-left: 0; }
 
 /* Main area */
 main { display: flex; flex-direction: column; overflow-y: auto; }
-main > .alert, #working, #cleanNote, #importNote, #ongoing { margin: 1rem 1.75rem 0; }
-#cleanNote, #copyNote, #ongoing, #setup { display: flex; align-items: center; gap: 1rem; }
+main > .alert, #working, #cleanNote, #importNote, #originalNote, #ongoing { margin: 1rem 1.75rem 0; }
+#originalNote { flex-wrap: wrap; }
+#originalText { flex-basis: 22rem; }
+#cleanNote, #originalNote, #copyNote, #ongoing, #setup { display: flex; align-items: center; gap: 1rem; }
 #working, .work { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; align-items: center; background: var(--tint); border-radius: 10px; padding: 0.6rem 0.6rem 0.75rem 1rem; }
 #working progress, .work progress { margin-right: 0.4rem; }
 .drop main { outline: 3px dashed var(--accent); outline-offset: -12px; }
@@ -541,7 +543,7 @@ body.floating.off { background: var(--alert); border-color: var(--text); }
   .viewing aside { display: none; }
   #desk { border: 0; border-top: 1px solid var(--line); overflow: visible; }
   #askAll { max-height: none; }
-  main > .alert, #working, #cleanNote, #importNote, #ongoing { margin-inline: 1rem; }
+  main > .alert, #working, #cleanNote, #importNote, #originalNote, #ongoing { margin-inline: 1rem; }
   #empty, #listening { padding: 2rem 1rem; }
   #document, #library { padding-inline: 1rem; }
   .filters { grid-template-columns: 1fr 1fr; }

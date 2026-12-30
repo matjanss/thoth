@@ -8,7 +8,7 @@ import { isLocked, lock, unlock } from './lock.js';
 import * as meetings from './meetings.js';
 import { checkFiles, checkSound, makeZip, meetingFiles, readPackage } from './package.js';
 import { allTexts, guessNames, plannedCleanup, withoutPeople } from './privacy.js';
-import { getRecording, loadChoice, putRecording, saveChoice } from './recordings.js';
+import { getRecording, loadChoice, ownCopy, putRecording, saveChoice } from './recordings.js';
 import { codeOf, makeSeal, ownPem, readSeal } from './seal.js';
 
 // Settings of the archive
@@ -226,13 +226,44 @@ export async function markCopied(list) {
   }
 }
 
+// Earlier versions kept what came out of a ZIP as a reference to that ZIP; see ownCopy(). Makes real copies, once. Gives
+// the meetings of which something can't be read any more.
+export async function copyReferences() {
+  if (await loadChoice('ownCopies')) return [];
+  const broken = new Set();
+  for (const meeting of meetings.all()) {
+    const failed = (error) => {
+      if (!['NotFoundError', 'NotReadableError'].includes(error?.name)) throw error; // Such as no room. Then it is tried again next time.
+      broken.add(meeting);
+    };
+    try {
+      const sound = meeting.origin && meeting.recording && (await getRecording(meeting.recording));
+      if (sound) await putRecording({ ...sound, blob: await ownCopy(sound.blob) });
+    } catch (error) {
+      failed(error);
+    }
+    for (const file of meetings.hasFiles(meeting) ? await meetings.documentsOf(meeting.id) : []) await meetings.copyDocument(file).catch(failed);
+  }
+  await saveChoice('ownCopies', true);
+  return [...broken];
+}
+
+// Whether the sound and files of a meeting that was read are all here.
+export async function holds(id, { sound, documents }) {
+  if (sound) {
+    const { recording } = meetings.get(id) ?? {};
+    if ((recording && (await getRecording(recording)))?.blob.size !== sound.blob.size) return false;
+  }
+  return Boolean(meetings.get(id)) && meetings.holds(id, documents);
+}
+
 export async function add({ meeting, sound, documents, seal, check }) {
   const { id, when, created, changed, title, titleBy, category, categoryBy, tags, notes, keep, anonymised, parked, ticked, agenda, planned, noted, follows, ...rest } = meeting;
   const before = meetings.get(id);
   let recording = null;
   if (sound) {
     recording = crypto.randomUUID();
-    await putRecording({ id: recording, blob: sound.blob, peaks: sound.peaks, seconds: sound.seconds });
+    await putRecording({ id: recording, blob: await ownCopy(sound.blob), peaks: sound.peaks, seconds: sound.seconds });
   }
   for (const file of before ? await meetings.documentsOf(id) : []) await meetings.removeDocument(file.id);
   await meetings.save({ id, ...rest, recording }, {

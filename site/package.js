@@ -118,6 +118,7 @@ async function readMeeting(get, own) {
     meeting,
     sound: mp3 && { blob: new Blob([mp3], { type: 'audio/mpeg' }), peaks: sound.peaks, seconds: sound.seconds || meeting.duration },
     documents: files,
+    whole: files.length === documents.length,
     seal,
     check: contents ? await checkFiles(contents, get, own) : { state: 'unsigned' },
   };

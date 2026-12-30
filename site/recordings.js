@@ -62,6 +62,10 @@ function tabName() {
 const tab = tabName();
 const lockOf = (name) => `${TAB}-${name}`;
 
+// The browser can store no more than a reference to a file on the disk, or to a part of it. Then the content is gone once
+// that file is changed or deleted. So what comes out of a file is first read into memory.
+export const ownCopy = async (blob) => new Blob([await blob.arrayBuffer()], { type: blob.type });
+
 export const putRecording = (recording) => run('readwrite', (store) => store.put({ ...recording, tab }));
 export const getRecording = (id) => run('readonly', (store) => store.get(id));
 export const deleteRecordings = (ids) =>

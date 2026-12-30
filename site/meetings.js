@@ -6,7 +6,7 @@ import { MEETINGS } from './edition.js';
 import { HANDHELD, TABLET } from './device.js';
 import { countWords, listSpeakers, mainLanguage, readDate } from './format.js';
 import { plain } from './labels.js';
-import { deleteRecordings, loadChoice, run, saveChoice, tidyRecordings } from './recordings.js';
+import { deleteRecordings, loadChoice, ownCopy, run, saveChoice, tidyRecordings } from './recordings.js';
 import { dropOldHistory, oldHistory } from './store.js';
 
 const ON_PHONE = 20; // Meetings that a phone keeps, because it has little room. What was never sent stays as well.
@@ -129,13 +129,22 @@ export async function removeSound(id) {
 // Documents
 
 export const documentsOf = (meeting) => run('readonly', (table) => table.index('meeting').getAll(meeting), 'documents');
+export async function copyDocument(file) {
+  const copy = { ...file, blob: await ownCopy(file.blob) };
+  await run('readwrite', (table) => table.put(copy), 'documents');
+}
 export async function putDocument(file) {
-  await run('readwrite', (table) => table.put(file), 'documents');
+  await copyDocument(file);
   await countDocuments(file.meeting);
 }
 // Counts files that were added before their meeting was in the archive, such as photos during the recording.
 export const countWaiting = async (meeting) => {
   if (!hasFiles(cache.get(meeting)) && (await documentsOf(meeting)).length) await countDocuments(meeting);
+};
+// Whether a meeting has these files, { name, blob }.
+export const holds = async (id, files) => {
+  const here = cache.has(id) ? await documentsOf(id) : [];
+  return files.every(({ name, blob }) => here.some((file) => file.name === name && file.blob.size === blob.size));
 };
 export const hasFiles = ({ documents, photos } = {}) => Boolean(documents?.length || photos?.length);
 export const removeDocument = (id) => run('readwrite', (table) => table.delete(id), 'documents');

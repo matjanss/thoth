@@ -8,6 +8,7 @@ import { $, download, element, icon, megabytes } from './dom.js';
 import { personShown, shortTime } from './format.js';
 import * as meetings from './meetings.js';
 import { countText } from './batches.js';
+import { chooseFor, filesOfInput, offerDelete } from './originals.js';
 import { placeBatch } from './place-batch.js';
 import { agendaOf } from './agenda.js';
 import { lastTime, pointsFor } from './open-points.js';
@@ -377,6 +378,7 @@ function tagsOf(meeting) {
 // the time from the camera.
 // `now` is when a photo was made, for the camera of a phone.
 export async function attach(id, list, at, now) {
+  const added = [];
   for (const file of list) {
     if (file.size > LARGEST) {
       app.showError(t`“${file.name}” is too large to add. The limit is ${megabytes(LARGEST)}.`);
@@ -386,6 +388,7 @@ export async function attach(id, list, at, now) {
     if (photo) {
       const { name, blob, taken } = photo;
       await meetings.putDocument({ id: crypto.randomUUID(), meeting: id, name, kind: 'photo', use: false, added: Date.now(), blob, at: at ?? (meetings.get(id).batch ? placeInBatch(taken, meetings.get(id), now) : placeInMeeting(taken, meetings.get(id))) });
+      added.push([file, 'photo', { name, blob }]);
       continue;
     }
     if (isPicture(file)) app.showError(t`This browser can’t show “${file.name}”, so it is added as a document. As JPEG or PNG it would be shown in the transcript.`);
@@ -394,9 +397,11 @@ export async function attach(id, list, at, now) {
     const blob = new Blob([await file.arrayBuffer()], { type: opensAs(file.name) ?? 'application/octet-stream' });
     const text = await readText(blob, file.name);
     await meetings.putDocument({ id: crypto.randomUUID(), meeting: id, name: file.name, kind, use: kind !== 'document', added: Date.now(), text, blob });
+    added.push([file, 'document', { name: file.name, blob }]);
   }
   await app.documentsChanged(id);
   await showDetails();
+  for (const [file, kind, copy] of added) await offerDelete(file, kind, () => meetings.holds(id, [copy]));
 }
 
 function documentList(meeting, files) {
@@ -434,9 +439,9 @@ function documentList(meeting, files) {
     list.append(item);
   }
   const input = element('input', '', { type: 'file', multiple: true, hidden: true });
-  input.onchange = () => attach(meeting.id, [...input.files]);
+  input.onchange = () => attach(meeting.id, filesOfInput(input));
   const hint = files.length ? [] : [element('p', t('Add the agenda, a template for the notes, slides or photos, or drop them here. A summary can use the text of Word, PowerPoint, OpenDocument and text files.'), { className: 'muted' })];
-  return [...(files.length ? [list] : []), ...hint, button(t('Add files'), () => input.click(), 'file'), input];
+  return [...(files.length ? [list] : []), ...hint, button(t('Add files'), () => chooseFor(input), 'file'), input];
 }
 
 // Authenticity
@@ -626,11 +631,13 @@ const askPassword = (name) => (wrong) => {
 // `onRead` gets the id of every meeting that is here afterwards, and what was read.
 export async function importFiles(list, onRead = async () => {}) {
   const items = [];
+  const read = new Map(); // What was in each file
   for (const [i, file] of list.entries()) {
     if (list.length > 1) app.note(t`Reading file ${i + 1} of ${list.length}, and checking whether it was changed…`);
     try {
-      const read = (await archive.readFile(file, askPassword(file.name))) ?? [];
-      items.push(...read.map((item) => ({ ...item, file: file.name, alone: read.length === 1 && !/\.thoth$/i.test(file.name) })));
+      const found = (await archive.readFile(file, askPassword(file.name))) ?? [];
+      read.set(file, found.map((item) => ({ ...item, file: file.name, alone: found.length === 1 && !/\.thoth$/i.test(file.name) })));
+      items.push(...read.get(file));
     } catch (error) {
       app.showError(t`“${file.name}” could not be added: ${error.message}`);
     }
@@ -639,6 +646,12 @@ export async function importFiles(list, onRead = async () => {}) {
   const batches = items.filter(({ meeting }) => meeting.batch);
   if (batches.length < items.length) await importMeetings(items.filter(({ meeting }) => !meeting.batch), onRead);
   for (const batch of batches) await importBatch(batch, onRead);
+  // Only if everything in a file was taken over. A meeting that was already here can have less than the file.
+  for (const [file, parts] of read) {
+    if (parts.length && parts.every(({ whole, check, placed }) => whole && check.state === 'same' && placed)) {
+      await offerDelete(file, 'meetings', async () => (await Promise.all(parts.map(({ placed, sound, documents }) => archive.holds(placed, { sound, documents })))).every(Boolean));
+    }
+  }
 }
 
 // Photos and marks from a phone go to the meeting that was recorded at that time.
@@ -649,12 +662,14 @@ export async function importBatch(item, onRead = async () => {}) {
       title: (meeting) => `${meetings.titleOf(meeting)} · ${moment(meetings.timeOf(meeting))}`,
       about: item.check && item.check.state !== 'unsigned' ? describe(item.check) : '',
     });
+    item.placed = done?.apart ? item.meeting.id : done?.id;
     if (done?.apart) {
       await onRead(item.meeting.id, item);
       chosen = item.meeting.id;
       openLibrary();
     } else if (done && !app.isRunning()) await app.open(done.id);
     if (done?.id) app.note(t`Added to “${meetings.titleOf(meetings.get(done.id))}”.`);
+    return item.placed;
   } catch (error) {
     app.showError(t`The photos and marks could not be added: ${error.message}`);
   }
@@ -704,6 +719,7 @@ async function importMeetings(items, onRead) {
       if (wanted.length > 1) app.note(t`Adding meeting ${count + 1} of ${wanted.length}…`);
       await archive.add(item);
       await onRead(item.meeting.id, item);
+      item.placed = item.meeting.id;
       count++;
     }
   } catch (error) {
@@ -826,10 +842,10 @@ export function setUpLibrary(hooks) {
   });
   $('copyAll').addEventListener('click', () => app.copy(copyAll));
   $('prepare').addEventListener('click', () => prepareMeeting());
-  $('importOpen').addEventListener('click', () => $('importFile').click());
+  $('importOpen').addEventListener('click', () => chooseFor($('importFile')));
   for (const [id, act] of [['importFile', importFiles], ['checkFile', ([file]) => file && checkFile(file)]]) {
     $(id).addEventListener('change', () => {
-      act([...$(id).files]);
+      act(filesOfInput($(id)));
       $(id).value = '';
     });
   }

@@ -18,6 +18,7 @@ import { holdsMeetings } from './package.js';
 import { labelRequest, readLabels } from './labels.js';
 import { askNames, attach, exportMeetings, importBatch, importFiles, labelsOf, lengthOf, listedMeetings, moment, openLibrary, prepareMeeting, refreshLibrary, removeMeetings, removeSound, setUpLibrary, showDetails, showOptions } from './library.js';
 import * as meetings from './meetings.js';
+import { chooseFor, filesOfDrop, filesOfInput, offerDelete, setUpOriginals } from './originals.js';
 import { markdownElements } from './markdown.js';
 import { MODELS, SPEAKERS, SPEECH, SUMMARIES, summaryFits } from './models.js';
 import * as store from './store.js';
@@ -1355,7 +1356,7 @@ $('takePhotos').addEventListener('click', async () => {
 });
 $('takePhoto').addEventListener('click', () => $('cameraFile').click());
 $('cameraFile').addEventListener('change', () => {
-  attach(current.id, [...$('cameraFile').files], undefined, Date.now()).catch((error) => showError(t`The photo could not be kept: ${error.message}`));
+  attach(current.id, filesOfInput($('cameraFile')), undefined, Date.now()).catch((error) => showError(t`The photo could not be kept: ${error.message}`));
   $('cameraFile').value = '';
 });
 $('markNow').addEventListener('click', () => {
@@ -1369,19 +1370,22 @@ const dropEmptyBatches = () => meetings.remove(meetings.all().filter((meeting) =
 async function placePhotos(list) {
   const at = Date.now();
   const documents = [];
+  const read = [];
   for (const file of list) {
     const photo = await readPhoto(file);
+    if (photo) read.push([file, { name: photo.name, blob: photo.blob }]);
     if (photo) documents.push({ name: photo.name, blob: photo.blob, kind: 'photo', use: false, added: file.lastModified || at, ...(photo.taken && { at: (photo.taken - at) / 1000 }) });
     else showError(t`This browser can’t show “${file.name}”. Save it as JPEG first.`);
   }
   if (!documents.length) return;
   const now = new Date(at).toLocaleString();
-  await importBatch({ meeting: { id: crypto.randomUUID(), source: `${english('Photos')} ${now}`, date: now, at, created: at, changed: at, batch: true, duration: 0, names: {}, marks: [], segments: [] }, documents, check: { state: 'unsigned' } });
+  const placed = await importBatch({ meeting: { id: crypto.randomUUID(), source: `${english('Photos')} ${now}`, date: now, at, created: at, changed: at, batch: true, duration: 0, names: {}, marks: [], segments: [] }, documents, check: { state: 'unsigned' } });
+  if (placed) for (const [file, copy] of read) await offerDelete(file, 'photo', () => meetings.holds(placed, [copy]));
 }
 
-$('photo').addEventListener('click', () => $('photoFile').click());
+$('photo').addEventListener('click', () => chooseFor($('photoFile')));
 $('photoFile').addEventListener('change', () => {
-  addPhotos([...$('photoFile').files]);
+  addPhotos(filesOfInput($('photoFile')));
   $('photoFile').value = '';
 });
 document.addEventListener('paste', (event) => {
@@ -1563,6 +1567,7 @@ async function openAudio(blob, name, { call, sound, pieces, at, meeting = planne
     return;
   }
   showAudio(name, tracks, { sound, pieces, at, meeting, begun, marks, offRecord });
+  audio.file = blob;
   transcribe();
 }
 
@@ -1589,7 +1594,9 @@ async function makeMp3(item, samples, sound) {
     return;
   }
   refreshControls();
-  await keepRecording(item);
+  if (!(await keepRecording(item))) return;
+  const { recording, meeting, mp3, file } = item;
+  await offerDelete(file, 'sound', async () => meetings.get(meeting)?.recording === recording && (await getRecording(recording))?.blob.size === mp3.size);
 }
 
 // Puts the recording in the archive, with its seal, also when there is no transcript yet.
@@ -1743,7 +1750,7 @@ async function transcribeHere() {
 }
 $('transcribeHere').addEventListener('click', transcribeHere);
 $('sendOne').addEventListener('click', () => exportMeetings([current.id]));
-$('addPhoto').addEventListener('click', () => $('photoFile').click());
+$('addPhoto').addEventListener('click', () => chooseFor($('photoFile')));
 
 const HOLDS = 3; // Seconds without sound before Thoth says that the phone stopped it
 
@@ -1854,9 +1861,9 @@ $('noTextGo').addEventListener('click', async () => {
   return importBatch({ meeting: { ...meetings.get(current.id), segments: [] }, documents: (await meetings.documentsOf(current.id)) });
 });
 
-for (const id of ['choose', 'chooseHere']) $(id).addEventListener('click', () => $('file').click());
+for (const id of ['choose', 'chooseHere']) $(id).addEventListener('click', () => chooseFor($('file')));
 $('file').addEventListener('change', () => {
-  const [file] = $('file').files;
+  const [file] = filesOfInput($('file'));
   if (file) openAudio(file, file.name);
   $('file').value = '';
 });
@@ -1884,7 +1891,7 @@ window.addEventListener('dragleave', (event) => {
 window.addEventListener('drop', (event) => {
   event.preventDefault();
   document.body.classList.remove('drop');
-  const list = [...event.dataTransfer.files];
+  const list = filesOfDrop(event.dataTransfer);
   const [file] = list;
   if (!file || document.querySelector('dialog[open]')) return;
   // Documents go to the meeting in view, archives are added, and anything else is audio.
@@ -3328,6 +3335,7 @@ $('libraryOpen').addEventListener('click', () => toggleLibrary(true));
 $('backLabel').textContent = MOBILE ? t('Back') : t('Recordings');
 $('sendAll').addEventListener('click', () => exportMeetings(archive.withoutCopy().map(({ id }) => id)));
 
+setUpOriginals({ folder: () => folder });
 setUpLibrary({
   mobile: MOBILE,
   safari: SAFARI,
@@ -3577,5 +3585,8 @@ checkModel();
   await lookInFolder();
   await restoreRecordings();
   await dropEmptyBatches();
+  archive.copyReferences().then((broken) => {
+    if (broken.length) showError(t`Thoth can’t read all sound or documents of ${broken.map((meeting) => `“${meetings.titleOf(meeting)}”`).join(', ')} any more, because the file they came from was moved, changed or deleted. If you still have that file, delete the meeting here and add the file again.`);
+  }).catch(() => {});
   setInterval(cleanUp, 15 * 60 * 1000);
 })();
