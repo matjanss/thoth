@@ -40,7 +40,7 @@ Choose in **Settings > Saving > Save automatically**. This is for computers.
 | --- | --- |
 | **Off** | Nothing. You save what you want to keep |
 | **To Downloads** | The browser downloads the ZIP file. Later changes are not in it |
-| **To an archive folder you choose** | The ZIP file goes to your folder, and follows the changes you make in Thoth. Only in Edge and Chrome |
+| **To an archive folder you choose** | The ZIP file goes to your folder, and follows the changes you make in Thoth. [Only in Edge and Chrome](browsers.md#saving-to-a-folder) |
 
 If that folder is synchronised, for example with OneDrive or iCloud, the files leave your computer. Choose a folder that isn't, if you don't want that.
 

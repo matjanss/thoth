@@ -1,6 +1,6 @@
 # Recording
 
-[Contents](README.md) · Previous: [Getting started](getting-started.md) · Next: [The transcript](transcript.md)
+[Contents](README.md) · Previous: [Browsers](browsers.md) · Next: [The transcript](transcript.md)
 
 Tell the people in the meeting that you record. In many countries and organisations you need their permission.
 
@@ -27,7 +27,7 @@ The languages are English, Dutch, Arabic, Chinese (Mandarin), French, German, Gr
 | **Microphone and a browser tab** | Teams or Webex in the browser | Pick the tab of the meeting, and make sure that sharing its audio is on |
 | **Microphone and all computer sound** | The Teams or Webex app | Pick your entire screen, and switch on sharing the system audio. Other sounds of the computer are recorded too |
 
-The last two are only offered in browsers that can share sound: Edge and Chrome. Your browser asks what to share, because it only gives sound together with a picture. Thoth stops the picture at once and keeps none of it.
+The last two are only offered in browsers that can share sound: Edge and Chrome, [not Firefox and Safari](browsers.md#recording-a-call). Your browser asks what to share, because it only gives sound together with a picture. Thoth stops the picture at once and keeps none of it.
 
 With a call, your microphone and the call are two separate tracks. So Thoth knows which side said what, also when people talk at the same time. Headphones help: without them, the microphone also hears the call. Thoth leaves out most of that echo.
 
@@ -92,7 +92,7 @@ For calls there is also **Settings > Recording > Say so when my side of a call t
 
 **Float**, next to the other buttons, opens a small window that stays on top of other programs, with the time, **Mark**, **Off the record** and **Stop**. The M and O keys work there after you click in it.
 
-The button is only there if your browser can do this. Edge and Chrome can, and Safari can't.
+The button is only there if your browser can do this. Edge, Chrome and Firefox can, and Safari can't.
 
 ### When nobody talks
 

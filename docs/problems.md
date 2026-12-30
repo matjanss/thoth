@@ -6,12 +6,12 @@
 
 | What you see | What to do |
 | --- | --- |
-| *Thoth needs WebGPU* | Use a [browser that has it](getting-started.md#what-you-need), and switch on hardware acceleration in its settings |
+| *Thoth needs WebGPU* | Use a [browser that has it](browsers.md#transcribing-needs-the-graphics-chip), and switch on hardware acceleration in its settings |
 | *The microphone could not be used* | Allow the microphone for this page, with the icon next to the address. On a Mac, also in System Settings > Privacy & Security > Microphone |
 | *Nothing was shared* | Try again and choose a tab or screen. If the browser gave no choice, your organisation may have blocked sharing |
 | *The call was shared without its sound* | Try again, and switch on sharing the audio where you choose the tab or screen |
 | *No sound from the call yet* | Fine if nobody talks. Otherwise you share the wrong tab or screen |
-| Only the microphone can be chosen | This browser can't record a call. Use Edge or Chrome |
+| Only the microphone can be chosen | This browser [can't record a call](browsers.md#recording-a-call). Use Edge or Chrome |
 | *No speech was found* | Listen to the recording. If it is silent, the wrong microphone was used. Choose another one in the browser or the system, and record again |
 | *This browser could not read the audio* | Convert the file to MP3 or WAV with another program |
 | One person appears as two speakers | Give both the same name |
@@ -27,6 +27,7 @@
 
 ## Limits
 
+- **Firefox and Safari can do less** than Edge and Chrome: no sound of a call, and no archive folder. See [Browsers](browsers.md).
 - **The models make mistakes**, mostly with names, numbers, people who talk at the same time, and people far from the microphone.
 - **Speakers:** at most eight, or eight on each side of a call. Thoth keeps no voice profiles.
 - **PDF:** kept with a meeting, but not read for a summary.
@@ -62,5 +63,6 @@ Newer parts, on a computer without a graphics chip:
 - Every screen in the six languages, for leftover English and texts that don't fit. The translations were written by a language model, and no native speaker has checked them yet.
 - Merging, with short made-up recordings: the sound, the silence in between, the times, the names and the signature.
 - Updating from the version of 29 December 2026 with 31 meetings, their audio, documents, signatures and settings.
+- Firefox 162 on Linux: recording, listening back, minutes, ZIP files, signatures and use offline, [with a stand-in for the speech model](browsers.md#how-this-was-checked).
 
-Not tested systematically: Edge on Windows, Firefox and Safari, a real iPhone, iPad or Android phone, Microsoft Word itself, the print window, recording real Teams and Webex calls, recording all computer sound, meetings of an hour or more, and archives of many gigabytes. So try it with a short meeting on your own laptop before you rely on it.
+Not tested systematically: Edge on Windows, Safari, Firefox with the real models, a real iPhone, iPad or Android phone, Microsoft Word itself, the print window, recording real Teams and Webex calls, recording all computer sound, meetings of an hour or more, and archives of many gigabytes. So try it with a short meeting on your own laptop before you rely on it.

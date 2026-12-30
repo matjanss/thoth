@@ -1,13 +1,13 @@
 # Getting started
 
-[Contents](README.md) · Next: [Recording](recording.md)
+[Contents](README.md) · Next: [Browsers](browsers.md)
 
 ## What you need
 
 | Computer | Browser |
 | --- | --- |
-| Windows | Edge or Chrome |
-| Mac | Edge, Chrome, Firefox or Safari |
+| Windows | Edge or Chrome. Firefox works too, with limits |
+| Mac | Edge or Chrome. Firefox (Apple silicon) and Safari (macOS 26 or later) work too, with limits |
 | Phone or tablet | Safari or Chrome, as a [recorder](phone.md) |
 
 Thoth uses the graphics chip of your computer through WebGPU, a feature of current browsers. Without it, transcribing would be far too slow, so Thoth then says that it can't work:
@@ -16,7 +16,7 @@ Thoth uses the graphics chip of your computer through WebGPU, a feature of curre
 
 If you see this in a current browser, check that hardware acceleration is switched on in the browser's settings. On a managed laptop your organisation may have switched it off.
 
-Only Edge and Chrome can record the sound of a call, and save to a folder you choose.
+**Only Edge and Chrome can record the sound of a call, and save to a folder you choose.** [What works in which browser](browsers.md) has the whole list, with the reasons.
 
 ## The first time
 

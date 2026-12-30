@@ -4,6 +4,8 @@ Thoth turns a meeting into a transcript that says who said what, and into a summ
 
 **Open Thoth: [matjanss.github.io/thoth](https://matjanss.github.io/thoth/)**
 
+> **Which browser?** Edge or Chrome, if you can choose. Firefox and Safari can't record the sound of a Teams or Webex call, and can't save to a folder you choose. See [what works in which browser](browsers.md).
+
 ![Thoth with an open transcript. The numbers are explained below.](images/window.webp)
 
 | | | |
@@ -26,29 +28,30 @@ Thoth turns a meeting into a transcript that says who said what, and into a summ
 
 **Using Thoth**
 
-1. [Getting started](getting-started.md): browsers, the first download, your first transcript, your language
-2. [Recording](recording.md): a meeting in the room, a call in Teams or Webex, or a file you already have. Marking moments, off the record, notes and the agenda
-3. [The transcript](transcript.md): naming speakers, correcting, photos, asking questions, downloading
-4. [Summaries](summaries.md): on your own computer, or with another AI service. Also the mind map
-5. [Recordings](recordings.md): searching, tagging, preparing a meeting, merging parts, asking all meetings
-6. [Files and copies](files.md): saving automatically, the archive folder, passwords, minutes in Word or PDF, open formats
-7. [Privacy and proof](privacy.md): automatic clean-up, taking out names, signatures, the receipt
-8. [On a phone](phone.md): recording, taking photos, and bringing both to your computer
-9. [Extras](extras.md): bingo, the price of a meeting, and other fun
-10. [All settings](settings.md)
-11. [Problems and limits](problems.md)
+1. [Getting started](getting-started.md): the first download, your first transcript, your language
+2. [Browsers](browsers.md): **what works in Edge, Chrome, Firefox and Safari, what doesn't, and why**
+3. [Recording](recording.md): a meeting in the room, a call in Teams or Webex, or a file you already have. Marking moments, off the record, notes and the agenda
+4. [The transcript](transcript.md): naming speakers, correcting, photos, asking questions, downloading
+5. [Summaries](summaries.md): on your own computer, or with another AI service. Also the mind map
+6. [Recordings](recordings.md): searching, tagging, preparing a meeting, merging parts, asking all meetings
+7. [Files and copies](files.md): saving automatically, the archive folder, passwords, minutes in Word or PDF, open formats
+8. [Privacy and proof](privacy.md): automatic clean-up, taking out names, signatures, the receipt
+9. [On a phone](phone.md): recording, taking photos, and bringing both to your computer
+10. [Extras](extras.md): bingo, the price of a meeting, and other fun
+11. [All settings](settings.md)
+12. [Problems and limits](problems.md)
 
 **How it works**
 
-12. [Architecture](architecture.md): how the parts work together, what is stored where, and **exactly what does and doesn't go over the internet**
-13. [Development](development.md): running it yourself, publishing, and the software it uses
+13. [Architecture](architecture.md): how the parts work together, what is stored where, and **exactly what does and doesn't go over the internet**
+14. [Development](development.md): running it yourself, publishing, and the software it uses
 
 ## In short
 
 - Audio, transcripts, names, summaries and documents are not sent anywhere. Thoth contacts two places: GitHub, which hosts the page, and Hugging Face, for the models, after you agree.
 - It works without a connection after the first use.
 - It understands 14 languages and can switch between them within a meeting, for example between Dutch and English.
-- It needs a browser with WebGPU: Edge or Chrome, or Firefox or Safari on a Mac.
+- It needs a browser with WebGPU. Edge and Chrome can do everything. [Firefox and Safari can do less](browsers.md).
 - Thoth is a demo. The models make mistakes, so check names, numbers and decisions against the audio.
 
 The meetings and people in the pictures are made up.
