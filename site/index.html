@@ -305,7 +305,7 @@
             <summary>More<svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg></summary>
             <div>
               <button id="prepareNext" type="button" data-computer>Prepare the next meeting</button>
-              <button id="again" type="button">Transcribe again</button>
+              <button id="again" type="button">Transcribe again…</button>
               <button id="removeNames" type="button">Remove names…</button>
               <button id="removeSound" type="button">Remove audio…</button>
               <button id="removeMeeting" type="button">Delete meeting…</button>
@@ -854,6 +854,7 @@ On a computer, all meetings stay in this browser until you remove them, or until
     <form method="dialog">
       <h2 id="askTitle"></h2>
       <p id="askText"></p>
+      <label id="askSpoken" class="field">Spoken language <select id="askLanguage"></select></label>
       <p id="askSmall" class="muted"></p>
       <div class="row">
         <button id="askYes" value="yes" class="primary"></button>

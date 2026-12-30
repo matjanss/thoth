@@ -232,13 +232,16 @@ document.addEventListener('visibilitychange', updateWakeLock);
 // Permission
 
 // Every contact with another site goes through here first. Resolves to true if the user agrees.
-function askFirst({ title, text, small, yes }) {
+// With `language`, it also asks for the spoken language, which is then in #askLanguage.
+function askFirst({ title, text, small, yes, language }) {
   const dialog = $('ask');
   $('askTitle').textContent = title;
   $('askText').textContent = text;
   $('askSmall').textContent = small;
   $('askSmall').hidden = !small;
   $('askYes').textContent = yes;
+  $('askSpoken').hidden = language === undefined;
+  $('askLanguage').value = language ?? '';
   dialog.returnValue = 'no'; // Also the answer when the dialog is closed with Escape.
   dialog.showModal();
   return new Promise((resolve) => {
@@ -682,6 +685,9 @@ function startTranscript(id, source, duration, names = {}) {
   readDocuments();
 }
 
+// Asked for this recording, or else as in the recording settings
+const spokenLanguage = () => audio.language ?? $('language').value;
+
 async function transcribe(names = {}) {
   showError();
   if (!(await loadModel())) {
@@ -707,7 +713,7 @@ async function transcribe(names = {}) {
   refreshControls();
   updateWakeLock();
   showMain();
-  getWorker().postMessage({ type: 'transcribe', tracks: audio.tracks, language: $('language').value, mode: $('mode').value });
+  getWorker().postMessage({ type: 'transcribe', tracks: audio.tracks, language: spokenLanguage(), mode: $('mode').value });
 }
 
 function finish(note) {
@@ -1780,18 +1786,32 @@ async function transcribeNext() {
   if (toTranscribe.length) nextCheck = setTimeout(transcribeNext, 2000);
 }
 
-$('again').addEventListener('click', () => (MOBILE ? transcribeHere() : transcribeAgain()));
-$('again').addEventListener('click', () => ($('more').open = false));
+async function askToTranscribe(question) {
+  const asked = audio;
+  if (!(await askFirst({ ...question, language: spokenLanguage() })) || audio !== asked) return;
+  audio.language = $('askLanguage').value;
+  transcribeAgain();
+}
+$('again').addEventListener('click', () => {
+  $('more').open = false;
+  if (MOBILE) transcribeHere();
+  else askToTranscribe({
+    title: t('Transcribe again?'),
+    text: t('The new text replaces this one, with your corrections and the summary.'),
+    small: '',
+    yes: t('Transcribe again'),
+  });
+});
 
 // On a phone
 
-async function transcribeHere() {
-  if (await askFirst({
+function transcribeHere() {
+  askToTranscribe({
     title: t('Transcribe on this phone?'),
     text: t('This is slow and drains the battery. On an iPhone it can also fail, because the browser may run out of memory. Keep Thoth in front until it is done.'),
     small: t('If it fails, the recording is still here, and you can send it to a computer.'),
     yes: t('Transcribe here'),
-  })) transcribeAgain();
+  });
 }
 $('transcribeHere').addEventListener('click', transcribeHere);
 $('sendOne').addEventListener('click', () => exportMeetings([current.id]));
@@ -3434,7 +3454,7 @@ $('clearHistory').addEventListener('click', async () => {
 
 // Settings and start
 
-$('language').append(...Object.entries(LANGUAGES).map(([code, name]) => new Option(name, code)));
+for (const id of ['language', 'askLanguage']) $(id).append(...Object.entries(LANGUAGES).map(([code, name]) => new Option(name, code)));
 const settings = store.loadSettings();
 if (MOBILE) for (const name of ['words', 'bingo', 'price', 'haiku', 'said', 'fortune', 'live', 'openFile']) delete settings[name]; // For computers only
 settings.summariser ??= settings.summarizer; // Its name in settings saved before 30 December 2026

@@ -45,7 +45,7 @@ Everything now has one place. The other pages of this manual still describe the 
 
 - **Recordings**, at the top left, goes back to the list. The pen next to the title renames the meeting.
 - **Download** has every file: transcript, subtitles, summary, mind map, minutes, audio, and everything in one ZIP.
-- **More** has **Transcribe again**, **Remove names**, **Remove audio** and **Delete meeting**.
+- **More** has **Transcribe again**, **Remove names**, **Remove audio** and **Delete meeting**. **Transcribe again** first asks which language was spoken, for this recording only.
 - Next to the tabs is what you can do with the tab you see, such as **Copy** or **Undo correction**.
 - **Summary** shows only the summary. **New summary** brings back the choices, and what few people need is under **More options**. Click a time in the summary to listen.
 - **Details** has the date, category, tags, documents, photos and notes, how the transcript was made, the signature and the clean-up. **Check this recording** and **Check a saved copy** are both here.
