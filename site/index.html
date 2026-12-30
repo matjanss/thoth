@@ -318,6 +318,10 @@
           <button id="takePhoto" type="button" class="primary"><svg class="icon" aria-hidden="true"><use href="#i-photo"/></svg>Take a photo</button>
           <button id="markNow" type="button"><svg class="icon" aria-hidden="true"><use href="#i-star"/></svg>Mark this moment</button>
         </div>
+        <div id="savePhotosRow" hidden>
+          <button id="savePhotos" type="button"><svg class="icon" aria-hidden="true"><use href="#i-down"/></svg><span id="savePhotosText"></span></button>
+          <p class="muted">Then choose “Save Image” in the list.</p>
+        </div>
         <button id="sendOne" type="button" class="primary"><svg class="icon" aria-hidden="true"><use href="#i-out"/></svg>Send to computer</button>
         <div class="row">
           <button id="addPhoto" type="button"><svg class="icon" aria-hidden="true"><use href="#i-photo"/></svg>Add a photo</button>
@@ -543,6 +547,7 @@
       <button id="mark" type="button" title="Mark this moment (M)"><svg class="icon" aria-hidden="true"><use href="#i-star"/></svg><span id="markLabel">Mark</span></button>
       <button id="off" type="button" aria-pressed="false" title="Click, or hold the button or the O key: Thoth hears nothing until you go back"><svg class="icon" aria-hidden="true"><use href="#i-ear"/></svg><span id="offLabel">Off the record</span></button>
       <button id="photo" type="button" title="Add a photo or a screenshot at this moment. Pasting one works too"><svg class="icon" aria-hidden="true"><use href="#i-photo"/></svg><span id="photoLabel">Photo</span></button>
+      <button id="photoOther" class="only-phone" type="button"><svg class="icon" aria-hidden="true"><use href="#i-file"/></svg>Add a photo</button>
       <button id="float" data-computer type="button" title="Show a small recorder on top of other programs" hidden><svg class="icon" aria-hidden="true"><use href="#i-float"/></svg><span>Float</span></button>
     </div>
     <div id="track">
@@ -579,6 +584,10 @@
         <p id="settingsLocked" class="notice" hidden>Some settings can't be changed while Thoth records or transcribes.</p>
         <section id="recordingPane">
           <div id="phoneLimit" class="only-phone"></div>
+          <div class="setting only-phone">
+            <label class="check"><input id="photosToo" class="switch" type="checkbox" checked> Keep photos in this phone’s own photos too</label>
+            <p id="photosTooHint" class="muted"></p>
+          </div>
           <div id="fullVersionRow" class="setting" hidden>
             <label class="check"><input id="fullVersion" class="switch" type="checkbox"> Use the full version on this tablet</label>
             <p class="muted">Everything Thoth does on a computer, with the archive, summaries and all settings. It needs a powerful tablet, such as a recent iPad. When this is off, the tablet is a simple recorder. Thoth opens again to change it, and your recordings stay.</p>

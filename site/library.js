@@ -8,6 +8,7 @@ import { $, download, element, icon, megabytes } from './dom.js';
 import { personShown, shortTime } from './format.js';
 import * as meetings from './meetings.js';
 import { countText } from './batches.js';
+import { IPHONE } from './device.js';
 import { chooseFor, filesOfInput, offerDelete } from './originals.js';
 import { placeBatch } from './place-batch.js';
 import { agendaOf } from './agenda.js';
@@ -377,7 +378,10 @@ function tagsOf(meeting) {
 // `at` is the moment in the recording that photos belong to. Without it, a photo that was taken during the recording gets
 // the time from the camera.
 // `now` is when a photo was made, for the camera of a phone.
-export async function attach(id, list, at, now) {
+const wantsOriginals = () => app.mobile && $('photosToo').checked;
+
+// `now` is given for a photo that was made just now without a recording, and `fresh` tells that the camera was opened here.
+export async function attach(id, list, at, now, fresh) {
   const added = [];
   for (const file of list) {
     if (file.size > LARGEST) {
@@ -387,7 +391,8 @@ export async function attach(id, list, at, now) {
     const photo = isPicture(file) && (await readPhoto(file));
     if (photo) {
       const { name, blob, taken } = photo;
-      await meetings.putDocument({ id: crypto.randomUUID(), meeting: id, name, kind: 'photo', use: false, added: Date.now(), blob, at: at ?? (meetings.get(id).batch ? placeInBatch(taken, meetings.get(id), now) : placeInMeeting(taken, meetings.get(id))) });
+      await meetings.putDocument({ id: crypto.randomUUID(), meeting: id, name, kind: 'photo', use: false, added: Date.now(), blob, ...(fresh && IPHONE && wantsOriginals() && { original: file }), at: at ?? (meetings.get(id).batch ? placeInBatch(taken, meetings.get(id), now) : placeInMeeting(taken, meetings.get(id))) });
+      if (fresh && !IPHONE && wantsOriginals()) download(file, `Thoth ${new Date().toLocaleString('sv').replaceAll(':', '.')}.jpg`);
       added.push([file, 'photo', { name, blob }]);
       continue;
     }
@@ -547,6 +552,8 @@ export function exportMeetings(ids) {
   if (!some.length) return;
   const bytes = some.reduce((sum, id) => sum + (meetings.get(id).bytes ?? 0), 0);
   const isPhone = app.mobile;
+  // Chrome on Android shares no ZIP files, so there it becomes a download.
+  if (isPhone && !IPHONE) $('exportWay').textContent = t('The file goes to the Downloads folder of this phone. To Windows, use Quick Share or a cable. A Mac needs a program that can receive files from Android. If the file has to go through e-mail or a cloud service, set a password first, because it then leaves your own devices.');
   const share = isPhone && navigator.canShare?.({ files: [new File(['x'], 'x.zip', { type: 'application/zip' })] });
   $('exportTitle').textContent = isPhone ? t('Send to computer') : t`Save ${quoted(some)} as a file`;
   $('exportText').textContent = app.mobile
@@ -628,8 +635,9 @@ const askPassword = (name) => (wrong) => {
   });
 };
 
-// `onRead` gets the id of every meeting that is here afterwards, and what was read.
-export async function importFiles(list, onRead = async () => {}) {
+// `onRead` gets the id of every meeting that is here afterwards, and what was read. It is only given for the archive
+// folder. What the user adds without a transcript, such as from a phone, gets one.
+export async function importFiles(list, onRead) {
   const items = [];
   const read = new Map(); // What was in each file
   for (const [i, file] of list.entries()) {
@@ -644,8 +652,10 @@ export async function importFiles(list, onRead = async () => {}) {
   }
   app.note('');
   const batches = items.filter(({ meeting }) => meeting.batch);
-  if (batches.length < items.length) await importMeetings(items.filter(({ meeting }) => !meeting.batch), onRead);
+  if (batches.length < items.length) await importMeetings(items.filter(({ meeting }) => !meeting.batch), onRead ?? (async () => {}));
   for (const batch of batches) await importBatch(batch, onRead);
+  // One without a time was a file somewhere else, and not recorded by Thoth.
+  if (!onRead) app.transcribe(items.filter(({ placed, sound, meeting }) => placed && sound && meeting.at && !meeting.batch && !meeting.segments.length).map(({ placed }) => placed));
   // Only if everything in a file was taken over. A meeting that was already here can have less than the file.
   for (const [file, parts] of read) {
     if (parts.length && parts.every(({ whole, check, placed }) => whole && check.state === 'same' && placed)) {

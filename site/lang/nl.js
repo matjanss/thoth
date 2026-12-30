@@ -989,4 +989,12 @@ export default {
   'Not deleted, because the file changed or Thoth no longer has all of it: {0}.': 'Niet verwijderd, omdat het bestand is gewijzigd of Thoth niet meer alles ervan heeft: {0}.',
   'Still on this computer: {0}.': 'Staat nog op deze computer: {0}.',
   'Thoth can’t read all sound or documents of {0} any more, because the file they came from was moved, changed or deleted. If you still have that file, delete the meeting here and add the file again.': 'Thoth kan niet al het geluid of alle documenten van {0} meer lezen, omdat het bestand waar ze uit kwamen is verplaatst, gewijzigd of verwijderd. Heb je dat bestand nog? Verwijder de vergadering dan hier en voeg het bestand opnieuw toe.',
+  'For photos you take in Thoth. A web page can’t do this by itself on an iPhone or iPad, so Thoth shows one button for all new photos of a meeting.': 'Voor foto’s die je in Thoth maakt. Op een iPhone of iPad kan een webpagina dit niet vanzelf, dus toont Thoth één knop voor alle nieuwe foto’s van een vergadering.',
+  'For photos you take in Thoth. They go to the Downloads folder, which most photo apps show as an album.': 'Voor foto’s die je in Thoth maakt. Ze komen in de map Downloads, die de meeste foto-apps als album tonen.',
+  'Keep photos in this phone’s own photos too': 'Foto’s ook bij de eigen foto’s van deze telefoon bewaren',
+  'Save the photo to Photos too': 'Foto ook bij Foto’s bewaren',
+  'Save {0} photos to Photos too': '{0} foto’s ook bij Foto’s bewaren',
+  'The photos could not be saved: {0}': 'De foto’s konden niet worden bewaard: {0}',
+  'Then choose “Save Image” in the list.': 'Kies daarna “Bewaar afbeelding” in de lijst.',
+  'The file goes to the Downloads folder of this phone. To Windows, use Quick Share or a cable. A Mac needs a program that can receive files from Android. If the file has to go through e-mail or a cloud service, set a password first, because it then leaves your own devices.': 'Het bestand komt in de map Downloads van deze telefoon. Gebruik naar Windows Quick Share of een kabel. Een Mac heeft een programma nodig dat bestanden van Android kan ontvangen. Moet het bestand via e-mail of een clouddienst? Stel dan eerst een wachtwoord in, want dan verlaat het je eigen apparaten.',
 };

@@ -11,7 +11,7 @@ import { mp3Writer, toMp3 } from './mp3.js';
 import { askAccess, canPick, deleteFile, fileExists, fileIn, freeName, isAllowed, listFiles, pickFolder, writeFile } from './folder.js';
 import { cutOff, deletePieces, getRecording, loadChoice, loadFolder, saveChoice, putPiece, putRecording, saveFolder } from './recordings.js';
 import * as archive from './archive.js';
-import { HANDHELD, MOBILE, SAFARI, TABLET } from './device.js';
+import { HANDHELD, IPHONE, MOBILE, SAFARI, TABLET } from './device.js';
 import { KINDS, opensAs } from './documents.js';
 import { $, download, element, icon, megabytes } from './dom.js';
 import { holdsMeetings } from './package.js';
@@ -188,6 +188,9 @@ function refreshControls() {
   $('prepareNext').hidden = !hasText;
   $('phoneActions').hidden = !idle || kind === 'planned';
   $('batchActions').hidden = !isBatch;
+  const unsaved = unsavedPhotos().length;
+  $('savePhotosRow').hidden = !unsaved;
+  $('savePhotosText').textContent = unsaved === 1 ? t('Save the photo to Photos too') : t`Save ${unsaved} photos to Photos too`;
   $('sendOne').disabled = isBatch && isEmpty(meeting);
   $('takePhotos').disabled = cannotRecord;
   $('transcribeHere').hidden = kind !== 'recording' || !supported;
@@ -458,6 +461,7 @@ const handlers = {
     else loadModel();
   },
   error({ text: reason }) {
+    toTranscribe = [];
     dropWorker();
     let text = t(reason);
     if ($('speech').value === 'full') text += t('. The full model may be too much for this computer: Nano needs far less memory');
@@ -650,6 +654,7 @@ async function readDocuments() {
   const found = id && meetings.hasFiles(meetings.get(id)) ? await meetings.documentsOf(id).catch(() => []) : [];
   if (id !== current?.id) return;
   files = found;
+  if (MOBILE) refreshControls();
   showFiles();
   if (photoState() !== shownPhotos) showPhotos();
 }
@@ -680,6 +685,7 @@ function startTranscript(id, source, duration, names = {}) {
 async function transcribe(names = {}) {
   showError();
   if (!(await loadModel())) {
+    toTranscribe = [];
     finish(t('Not transcribed: the speech models are not on this computer.'));
     return;
   }
@@ -720,7 +726,7 @@ function finish(note) {
     note = [note, t('The transcript that was there before is kept.')].filter(Boolean).join(' ');
   } else if (current && !current.segments.length) {
     const { id } = current;
-    if (audio && !audio.at && meetings.get(id)?.recording === audio.recording && !meetings.hasFiles(meetings.get(id))) {
+    if (audio && !audio.at && meetings.get(id)?.recording === audio.recording && !meetings.get(id).origin && !meetings.hasFiles(meetings.get(id))) {
       audio.dropped = true; // An opened file still exists outside Thoth. A recording doesn't, so that one stays.
       meetings.remove([id]);
     } else if (audio?.at) note = [note, t('The recording is kept, so you can try again.')].filter(Boolean).join(' ');
@@ -735,6 +741,7 @@ function finish(note) {
 }
 
 $('stop').addEventListener('click', () => {
+  toTranscribe = [];
   if (job.started) {
     $('workText').textContent = t('Stopping…');
     worker.postMessage({ type: 'stop' });
@@ -1323,7 +1330,7 @@ function showPhotos() {
 }
 
 // Adds photos to the running recording at this moment, or to the meeting on screen.
-async function addPhotos(list, at) {
+async function addPhotos(list, at, fresh) {
   if (session) {
     if (session.off !== undefined) {
       showError(t('Off the record, Thoth takes no photos either. Go back on the record first.'));
@@ -1334,7 +1341,7 @@ async function addPhotos(list, at) {
     own.photos += list.length;
     showRecorder();
     // The meeting can still be without an entry in the archive. That counts the photos once it is there.
-    own.adding = own.adding.then(() => attach(own.meeting, list, now)).catch((error) => showError(t`The photo could not be kept: ${error.message}`));
+    own.adding = own.adding.then(() => attach(own.meeting, list, now, undefined, fresh)).catch((error) => showError(t`The photo could not be kept: ${error.message}`));
     return;
   }
   const id = libraryOpen ? undefined : current?.id;
@@ -1356,7 +1363,9 @@ $('takePhotos').addEventListener('click', async () => {
 });
 $('takePhoto').addEventListener('click', () => $('cameraFile').click());
 $('cameraFile').addEventListener('change', () => {
-  attach(current.id, filesOfInput($('cameraFile')), undefined, Date.now()).catch((error) => showError(t`The photo could not be kept: ${error.message}`));
+  const list = filesOfInput($('cameraFile'));
+  if (session) addPhotos(list, undefined, true);
+  else attach(current.id, list, undefined, Date.now(), true).catch((error) => showError(t`The photo could not be kept: ${error.message}`));
   $('cameraFile').value = '';
 });
 $('markNow').addEventListener('click', () => {
@@ -1383,7 +1392,28 @@ async function placePhotos(list) {
   if (placed) for (const [file, copy] of read) await offerDelete(file, 'photo', () => meetings.holds(placed, [copy]));
 }
 
-$('photo').addEventListener('click', () => chooseFor($('photoFile')));
+// While recording, a phone opens its camera at once, and has another button for photos that are there already.
+$('photoOther').addEventListener('click', () => $('photoFile').click());
+$('photo').addEventListener('click', () => (MOBILE ? $('cameraFile').click() : chooseFor($('photoFile'))));
+
+// Photos made here also go to the phone's own photos, if the user wants that. Android gets them as a download by itself.
+// An iPhone leaves it to the user to save what a page shares, so there they wait for one tap; see `original` in library.js.
+const unsavedPhotos = () => (IPHONE && $('photosToo').checked ? files.filter(({ original }) => original) : []);
+$('photosToo').addEventListener('change', refreshControls);
+$('savePhotos').addEventListener('click', async () => {
+  const list = unsavedPhotos();
+  const id = current.id;
+  try {
+    // Without a title or text, because then “Save Image” can be missing.
+    await navigator.share({ files: list.map(({ original, added }) => new File([original], `Thoth ${new Date(added).toLocaleString('sv').replaceAll(':', '.')}.${original.type === 'image/png' ? 'png' : 'jpg'}`, { type: original.type || 'image/jpeg' })) });
+  } catch (error) {
+    if (error.name !== 'AbortError') showError(t`The photos could not be saved: ${error.message}`);
+    return;
+  }
+  for (const { id: photo } of list) await meetings.dropOriginal(photo);
+  shownPhotos = undefined; // What is on screen still has the originals.
+  if (id === current?.id) await readDocuments();
+});
 $('photoFile').addEventListener('change', () => {
   addPhotos(filesOfInput($('photoFile')));
   $('photoFile').value = '';
@@ -1419,10 +1449,10 @@ function showRecorder() {
   $('recordTime').textContent = clock;
   $('recordPrice').hidden = !$('price').checked;
   $('recordPrice').textContent = $('price').checked ? priceAt(recorded) : '';
-  const mark = MOBILE ? t('Mark this moment') : t('Mark');
+  const mark = t('Mark');
   $('markLabel').textContent = length ? `${mark} (${length})` : mark;
-  $('mark').disabled = $('photo').disabled = isOff;
-  $('photoLabel').textContent = session.photos ? t`Photo (${session.photos})` : t('Photo');
+  $('mark').disabled = $('photo').disabled = $('photoOther').disabled = isOff;
+  $('photoLabel').textContent = MOBILE ? t('Take a photo') + (session.photos ? ` (${session.photos})` : '') : session.photos ? t`Photo (${session.photos})` : t('Photo');
   $('offLabel').textContent = session.quiet ? t('Continue recording') : MOBILE ? (isOff ? t('Continue') : t('Pause')) : isOff ? t('Back on the record') : t('Off the record');
   $('off').setAttribute('aria-pressed', String(isOff));
   $('dock').classList.toggle('off', isOff);
@@ -1735,6 +1765,21 @@ async function transcribeAgain() {
   if (audio.mp3 && !meetings.get(audio.meeting)?.recording) await keepRecording(audio); // The meeting can have been deleted.
   transcribe(wasCall && (current.live || !audio.tracks.call) ? {} : { ...current?.names });
 }
+// Recordings that were added without a transcript, such as from a phone. They wait until Thoth and the user are free.
+let toTranscribe = [];
+let nextCheck;
+async function transcribeNext() {
+  clearTimeout(nextCheck);
+  if (!toTranscribe.length) return;
+  const isInUse = isRunning() || writing || !player.paused || document.querySelector('dialog[open]') || document.activeElement?.matches('input:not([type=checkbox]), textarea, [contenteditable]');
+  if (!isInUse) {
+    const id = toTranscribe.shift();
+    const meeting = meetings.get(id);
+    if (meeting && meetings.kindOf(meeting) === 'recording' && (await openMeeting(id)) && audio?.meeting === id) await transcribeAgain();
+  }
+  if (toTranscribe.length) nextCheck = setTimeout(transcribeNext, 2000);
+}
+
 $('again').addEventListener('click', () => (MOBILE ? transcribeHere() : transcribeAgain()));
 $('again').addEventListener('click', () => ($('more').open = false));
 
@@ -3361,6 +3406,11 @@ setUpLibrary({
   documentsChanged: (id) => id === current?.id && readDocuments(),
   rename: renameMeeting,
   isRunning,
+  transcribe(ids) {
+    if (MOBILE || modelState === 'unsupported') return;
+    toTranscribe.push(...ids);
+    transcribeNext();
+  },
   isRecording: (id) => session?.meeting === id,
   listChanged: showAskAll,
   transcriptFacts,
@@ -3467,7 +3517,7 @@ setLimit();
 $('interface').append(...Object.entries(INTERFACES).map(([code, name]) => new Option(name, code)));
 $('interface').value = Object.hasOwn(INTERFACES, settings.interface ?? '') ? settings.interface : '';
 
-const PHONE_SETTINGS = ['interface', 'speech', 'language', 'mode', 'limit', 'limitMinutes', 'quiet'];
+const PHONE_SETTINGS = ['photosToo', 'interface', 'speech', 'language', 'mode', 'limit', 'limitMinutes', 'quiet'];
 const SETTINGS = MOBILE ? PHONE_SETTINGS : ['interface', 'speech', 'language', 'mode', 'source', 'limit', 'limitMinutes', 'live', 'openFile', 'autoSave', 'deviceSummary', 'summariser', 'writer', 'style', 'detail', 'notes', 'times', 'hideNames', 'own', 'words', 'bingo', 'phrases', 'price', 'people', 'rate', 'unit', 'quiet', 'talk', 'haiku', 'said', 'fortune', 'directness'];
 for (const id of SETTINGS) {
   $(id).addEventListener('change', () =>
@@ -3476,6 +3526,9 @@ for (const id of SETTINGS) {
 }
 // Opening the page again is the only way to translate everything on it.
 $('interface').addEventListener('change', () => location.reload());
+$('photosTooHint').textContent = IPHONE
+  ? t('For photos you take in Thoth. A web page can’t do this by itself on an iPhone or iPad, so Thoth shows one button for all new photos of a meeting.')
+  : t('For photos you take in Thoth. They go to the Downloads folder, which most photo apps show as an album.');
 $('fullVersionRow').hidden = !TABLET;
 $('fullVersion').checked = !MOBILE;
 $('fullVersion').addEventListener('change', () => {

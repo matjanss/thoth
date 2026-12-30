@@ -617,11 +617,12 @@ html:has(.phone) { height: auto; }
 .phone.recording #waveform { height: 72px; }
 .phone #recordBar { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
 .phone #recordBar > * { grid-column: 1 / -1; }
-.phone #recordBar > :is(#off, #photo) { grid-column: auto; min-height: 3.5rem; }
+.phone #recordBar > :is(#mark, #photo, #off, #photoOther) { grid-column: auto; min-height: 3.5rem; }
+.phone #recordBar > :is(#off, #photoOther) { order: 1; }
 .phone #recordBar .clock { order: -1; justify-items: center; }
 .phone #recordTime { font-size: 3.5rem; line-height: 1.1; }
-.phone #mark { min-height: 4.25rem; font-size: 1.125rem; }
-.phone #recordStop { order: 1; position: sticky; bottom: calc(1rem + env(safe-area-inset-bottom)); /* In view on a small phone too */ min-height: 4.25rem; font-size: 1.125rem; }
+.phone #recordBar > :is(#mark, #photo) { min-height: 5rem; font-size: 1.0625rem; }
+.phone #recordStop { order: 2; position: sticky; bottom: calc(1rem + env(safe-area-inset-bottom)); /* In view on a small phone too */ min-height: 4.25rem; font-size: 1.125rem; }
 .phone #dock.off #off { background: var(--text); color: var(--side); }
 
 .phone #phoneActions { display: grid; gap: 0.6rem; margin-top: 1.1rem; }
@@ -631,6 +632,8 @@ html:has(.phone) { height: auto; }
 .phone.recording #takePhotos { display: none; }
 .phone #batchActions { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; }
 .phone #batchActions button { min-height: 4.5rem; }
+.phone #savePhotosRow:not([hidden]) { display: grid; gap: 0.3rem; }
+.phone #savePhotosRow p { text-align: center; }
 .phone #phoneHint:empty { display: none; }
 .phone #transcript { max-height: none; overflow: visible; }
 .phone #textView { display: flex; flex-direction: column; gap: 1rem; }

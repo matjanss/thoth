@@ -8,6 +8,8 @@ These features are only in [the dev version](https://matjanss.github.io/thoth/de
 - [A phone as a pocket recorder](#a-phone-as-a-pocket-recorder)
 - [Your own language](#your-own-language)
 - [Photos from your phone, for a recording on your computer](#photos-from-your-phone-for-a-recording-on-your-computer)
+- [Photos in the phone's own photos too](#photos-in-the-phones-own-photos-too)
+- [Transcribing what comes from a phone](#transcribing-what-comes-from-a-phone)
 - [Deleting a file after adding it](#deleting-a-file-after-adding-it)
 - [Correcting the words](#correcting-the-words)
 - [Your own word list](#your-own-word-list)
@@ -73,7 +75,7 @@ Everything now has one place. The other pages of this manual still describe the 
 A phone or tablet now records, and the computer is where you work.
 
 - **Record** works at once, without downloading a model. While it runs you have **Mark this moment**, **Pause**, **Photo** and **Stop recording**.
-- **After stopping**, nothing happens by itself. **Send to computer** puts the recording, marks and photos in one file, which you share with AirDrop or a cable. On the computer, press **Recordings > Add from file**, and then **Transcribe**.
+- **After stopping**, nothing happens by itself. **Send to computer** puts the recording, marks and photos in one file, which you share with AirDrop or a cable. On Android, it goes to the Downloads folder, and you bring it over with Quick Share or a cable. On the computer, drop it on Thoth, which then writes the transcript.
 - **Transcribe here** is still possible, but slow, and it can fail on an iPhone. The recording is kept first, so it stays if that happens.
 - **On a recording** you can play it, rename it, add photos and notes at the marks, and read the transcript if there is one.
 
@@ -102,7 +104,7 @@ It changes the interface only. Your transcripts and summaries stay in their own 
 Your computer records the meeting, and you take photos with your phone. They find their place by the time they were taken:
 
 1. On the phone, press **Take photos**, and then **Take a photo** or **Mark this moment** as often as you like. Nothing is recorded. **Add a photo** adds earlier ones from the phone's own camera.
-2. After the meeting, press **Send to computer**, and bring the one file over with AirDrop or a cable.
+2. After the meeting, press **Send to computer**, and bring the one file over with AirDrop, Quick Share or a cable.
 3. Drop the file anywhere on Thoth. It shows which meeting was recorded at that time and how much fits. Press **Add to this meeting**, or choose another one.
 
 ![Thoth found the meeting that the photos belong to](images/new-match.webp)
@@ -112,6 +114,19 @@ What was made before or after the recording goes at the end. If you send the sam
 Without Thoth on the phone it also works: drop photos from the normal camera on Thoth while no meeting is open. They need the time that the camera stored in them. Some ways of sending take that out, and then Thoth puts them at the end.
 
 Phone and computer need the same time, which they have if both set their clock automatically.
+
+## Photos in the phone's own photos too
+
+Photos that you take with Thoth on a phone can also go to the phone's own photos, in full quality. This is on by default; you can turn it off under **Settings > Recording**.
+
+- On an iPhone or iPad, a web page can't put anything in Photos by itself. So Thoth collects the new photos and shows one button, such as **Save 3 photos to Photos too**. Press it, and choose **Save Images** in the list.
+- On Android, each photo is downloaded at once. Most photo apps show the Downloads folder as an album. The browser can ask once whether Thoth may download several files.
+
+While you record on a phone, **Take a photo** opens the camera at once. For photos that you already have, use **Add a photo** below it.
+
+## Transcribing what comes from a phone
+
+When you add a recording from a phone to Thoth on a computer, it now starts writing the transcript by itself. If you add several, they go one by one. The next one waits while you type, play sound or record. **Stop** also stops the ones that wait. The recordings in your archive folder don't start by themselves.
 
 ## Deleting a file after adding it
 

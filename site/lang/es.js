@@ -989,4 +989,12 @@ export default {
   'Not deleted, because the file changed or Thoth no longer has all of it: {0}.': 'No eliminado, porque el archivo cambió o Thoth ya no lo tiene todo: {0}.',
   'Still on this computer: {0}.': 'Todavía en este ordenador: {0}.',
   'Thoth can’t read all sound or documents of {0} any more, because the file they came from was moved, changed or deleted. If you still have that file, delete the meeting here and add the file again.': 'Thoth ya no puede leer todo el sonido o los documentos de {0}, porque el archivo de origen se movió, cambió o eliminó. Si aún tienes ese archivo, elimina aquí la reunión y vuelve a añadirlo.',
+  'For photos you take in Thoth. A web page can’t do this by itself on an iPhone or iPad, so Thoth shows one button for all new photos of a meeting.': 'Para las fotos que haces en Thoth. En un iPhone o iPad, una página web no puede hacerlo sola, así que Thoth muestra un botón para todas las fotos nuevas de una reunión.',
+  'For photos you take in Thoth. They go to the Downloads folder, which most photo apps show as an album.': 'Para las fotos que haces en Thoth. Van a la carpeta Descargas, que la mayoría de las apps de fotos muestra como álbum.',
+  'Keep photos in this phone’s own photos too': 'Guardar las fotos también en las de este teléfono',
+  'Save the photo to Photos too': 'Guardar la foto también en Fotos',
+  'Save {0} photos to Photos too': 'Guardar {0} fotos también en Fotos',
+  'The photos could not be saved: {0}': 'No se pudieron guardar las fotos: {0}',
+  'Then choose “Save Image” in the list.': 'Después elige “Guardar imagen” en la lista.',
+  'The file goes to the Downloads folder of this phone. To Windows, use Quick Share or a cable. A Mac needs a program that can receive files from Android. If the file has to go through e-mail or a cloud service, set a password first, because it then leaves your own devices.': 'El archivo va a la carpeta Descargas de este teléfono. A Windows, usa Quick Share o un cable. Un Mac necesita un programa que pueda recibir archivos de Android. Si el archivo tiene que pasar por correo o un servicio en la nube, pon antes una contraseña, porque entonces sale de tus propios dispositivos.',
 };

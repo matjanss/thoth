@@ -989,4 +989,12 @@ export default {
   'Not deleted, because the file changed or Thoth no longer has all of it: {0}.': 'Non eliminato, perché il file è cambiato o Thoth non ha più tutto il contenuto: {0}.',
   'Still on this computer: {0}.': 'Ancora su questo computer: {0}.',
   'Thoth can’t read all sound or documents of {0} any more, because the file they came from was moved, changed or deleted. If you still have that file, delete the meeting here and add the file again.': 'Thoth non può più leggere tutto l’audio o tutti i documenti di {0}, perché il file da cui provengono è stato spostato, modificato o eliminato. Se hai ancora quel file, elimina qui la riunione e aggiungilo di nuovo.',
+  'For photos you take in Thoth. A web page can’t do this by itself on an iPhone or iPad, so Thoth shows one button for all new photos of a meeting.': 'Per le foto che scatti in Thoth. Su iPhone e iPad una pagina web non può farlo da sola, quindi Thoth mostra un pulsante per tutte le nuove foto di una riunione.',
+  'For photos you take in Thoth. They go to the Downloads folder, which most photo apps show as an album.': 'Per le foto che scatti in Thoth. Vanno nella cartella Download, che la maggior parte delle app di foto mostra come album.',
+  'Keep photos in this phone’s own photos too': 'Conserva le foto anche tra quelle di questo telefono',
+  'Save the photo to Photos too': 'Salva la foto anche in Foto',
+  'Save {0} photos to Photos too': 'Salva {0} foto anche in Foto',
+  'The photos could not be saved: {0}': 'Non è stato possibile salvare le foto: {0}',
+  'Then choose “Save Image” in the list.': 'Poi scegli “Salva immagine” nell’elenco.',
+  'The file goes to the Downloads folder of this phone. To Windows, use Quick Share or a cable. A Mac needs a program that can receive files from Android. If the file has to go through e-mail or a cloud service, set a password first, because it then leaves your own devices.': 'Il file va nella cartella Download di questo telefono. Verso Windows, usa Quick Share o un cavo. Un Mac ha bisogno di un programma che riceva file da Android. Se il file deve passare per e-mail o un servizio cloud, imposta prima una password, perché così lascia i tuoi dispositivi.',
 };

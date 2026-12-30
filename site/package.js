@@ -44,7 +44,7 @@ export async function meetingFiles(meeting, { sound, documents = [], signer }) {
     used.add(result.toLowerCase());
     return `${folder}/${result}`;
   };
-  const about = documents.map(({ id: _, meeting: __, blob: ___, text: ____, ...facts }) => ({ ...facts, file: free(facts.name, facts.kind === 'photo' ? 'photos' : 'documents') }));
+  const about = documents.map(({ id: _, meeting: __, blob: ___, text: ____, original: _____, ...facts }) => ({ ...facts, file: free(facts.name, facts.kind === 'photo' ? 'photos' : 'documents') }));
   const photos = about.filter(({ kind }) => kind === 'photo');
   if (segments.length) files.push({ name: 'transcript.md', blob: new Blob([toMarkdown({ title, source, date, segments, names, marks: meeting.marks, offRecord: meeting.offRecord, photos })]) });
   if (meeting.original) files.push({ name: 'transcript-first-version.md', blob: new Blob([toMarkdown({ title, source, date, segments: meeting.original, names })]) });

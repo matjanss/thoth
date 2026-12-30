@@ -989,4 +989,12 @@ export default {
   'Not deleted, because the file changed or Thoth no longer has all of it: {0}.': 'Nicht gelöscht, weil die Datei geändert wurde oder Thoth nicht mehr alles davon hat: {0}.',
   'Still on this computer: {0}.': 'Noch auf diesem Computer: {0}.',
   'Thoth can’t read all sound or documents of {0} any more, because the file they came from was moved, changed or deleted. If you still have that file, delete the meeting here and add the file again.': 'Thoth kann den Ton oder die Dokumente von {0} nicht mehr vollständig lesen, weil die Datei, aus der sie stammen, verschoben, geändert oder gelöscht wurde. Wenn Sie die Datei noch haben, löschen Sie die Besprechung hier und fügen Sie die Datei erneut hinzu.',
+  'For photos you take in Thoth. A web page can’t do this by itself on an iPhone or iPad, so Thoth shows one button for all new photos of a meeting.': 'Für Fotos, die Sie in Thoth aufnehmen. Auf iPhone und iPad kann eine Webseite das nicht von selbst, daher zeigt Thoth eine Taste für alle neuen Fotos einer Besprechung.',
+  'For photos you take in Thoth. They go to the Downloads folder, which most photo apps show as an album.': 'Für Fotos, die Sie in Thoth aufnehmen. Sie kommen in den Ordner „Downloads“, den die meisten Foto-Apps als Album zeigen.',
+  'Keep photos in this phone’s own photos too': 'Fotos auch in den eigenen Fotos dieses Telefons behalten',
+  'Save the photo to Photos too': 'Foto auch in „Fotos“ sichern',
+  'Save {0} photos to Photos too': '{0} Fotos auch in „Fotos“ sichern',
+  'The photos could not be saved: {0}': 'Die Fotos konnten nicht gesichert werden: {0}',
+  'Then choose “Save Image” in the list.': 'Wählen Sie dann „Bild sichern“ in der Liste.',
+  'The file goes to the Downloads folder of this phone. To Windows, use Quick Share or a cable. A Mac needs a program that can receive files from Android. If the file has to go through e-mail or a cloud service, set a password first, because it then leaves your own devices.': 'Die Datei kommt in den Ordner „Downloads“ dieses Telefons. Zu Windows geht es mit Quick Share oder Kabel. Ein Mac braucht ein Programm, das Dateien von Android empfangen kann. Muss die Datei per E-Mail oder über einen Cloud-Dienst gehen, legen Sie zuerst ein Passwort fest, denn dann verlässt sie Ihre eigenen Geräte.',
 };

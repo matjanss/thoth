@@ -129,10 +129,19 @@ export async function removeSound(id) {
 // Documents
 
 export const documentsOf = (meeting) => run('readonly', (table) => table.index('meeting').getAll(meeting), 'documents');
+// `original` is a photo as the camera made it, until it is in the phone's own photos.
 export async function copyDocument(file) {
-  const copy = { ...file, blob: await ownCopy(file.blob) };
+  const copy = { ...file, blob: await ownCopy(file.blob), ...(file.original && { original: await ownCopy(file.original) }) };
   await run('readwrite', (table) => table.put(copy), 'documents');
 }
+export const dropOriginal = (id) => run('readwrite', (table) => {
+  const found = table.get(id);
+  found.onsuccess = () => {
+    if (!found.result) return;
+    const { original, ...file } = found.result;
+    table.put(file);
+  };
+}, 'documents');
 export async function putDocument(file) {
   await copyDocument(file);
   await countDocuments(file.meeting);
