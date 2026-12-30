@@ -48,6 +48,10 @@ test('a heading can have a number, and its text on the next line', () => {
   assert.deepEqual(texts(tree[2].children), ['Door.']);
 });
 
+test('lines of text without a full stop stay apart', () => {
+  assert.deepEqual(texts(outline('Eerste punt [00:11]\nTweede punt gaat\nhier verder')), ['Eerste punt', 'Tweede punt gaat hier verder']);
+});
+
 test('knows when there is nothing', () => {
   for (const text of ['None.', 'Geen', 'Nothing was parked.', 'Er is niets geparkeerd.', 'There were no open questions.', 'Er zijn geen punten geparkeerd', '-']) assert.ok(isNothing(text), text);
   for (const text of ['No smoking policy for the garden', 'Geen besluit over de prijs', 'Nothing about the budget before the board meets', 'Normen']) assert.ok(!isNothing(text), text);

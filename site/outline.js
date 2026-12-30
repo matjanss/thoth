@@ -15,6 +15,9 @@ const NOTHING = [
 ];
 export const isNothing = (text) => NOTHING.some((pattern) => pattern.test(text.replace(/[\s.!]+$/, '').trim()));
 
+// A new line that starts with a small letter only goes on with the sentence.
+const linesOf = (pieces) => pieces.map(({ text }) => text).join('').split(/\n(?!\s*\p{Ll})/u).map((line) => plainText([{ text: line }]));
+
 // Small models often write a heading as a line in bold, or with a colon, instead of with a #.
 const isHeading = ({ type, text }) => {
   if (type !== 'paragraph') return false;
@@ -61,7 +64,7 @@ export function outline(markdown) {
         if (depth && last) last.children.push(point);
         else add((last = point));
       }
-    } else for (const text of sentences(plainText(block.text))) add({ text, children: [] });
+    } else for (const text of linesOf(block.text).flatMap(sentences)) add({ text, children: [] });
   }
   const tidy = (points) => points.filter(({ text }) => text && !isNothing(text)).map(({ text, children, level }) => ({ text, children: tidy(children), ...(level && { heading: true }) }));
   return tidy(root.children);
