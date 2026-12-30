@@ -1,0 +1,23 @@
+Thoth
+Copyright 2026 matjanss
+
+Licensed under the Apache License, Version 2.0. See the file LICENSE.
+
+site/diarize.js follows the reference code for Nemotron 3 Diarization in
+Hugging Face Transformers, rewritten in JavaScript:
+Copyright 2026 The HuggingFace Inc. team. All rights reserved.
+Licensed under the Apache License, Version 2.0.
+https://github.com/huggingface/transformers
+
+These files in this repository are not covered by Thoth's licence, but by
+their own:
+
+- site/fonts: Schibsted Grotesk, Copyright 2023 The Schibsted-Grotesk Project
+  Authors, SIL Open Font License 1.1. See site/fonts/LICENSE.
+- site/sample.mp3: an excerpt of meeting IS1008b of the AMI Meeting Corpus,
+  CC BY 4.0, cut out, made evenly loud and saved as MP3.
+  https://groups.inf.ed.ac.uk/ami/corpus/
+  https://creativecommons.org/licenses/by/4.0/
+
+The libraries and models that Thoth downloads also keep their own licences.
+They are listed in docs/development.md, under "Uses".

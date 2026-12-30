@@ -29,9 +29,15 @@ stable version's transcripts, settings, models or offline copy. Anything new tha
 In the repository,
 **Settings → Pages → Source** must be set to **GitHub Actions**.
 
+## Licence
+
+Thoth's own code and documentation are under the [Apache License 2.0](../LICENSE). That licence does not cover the parts
+below, which others made: each keeps the licence named with it. The [notices](../NOTICE) go with any copy of Thoth.
+
 ## Uses
 
 - [Transformers.js](https://github.com/huggingface/transformers.js) (Apache 2.0)
+- [ONNX Runtime Web](https://github.com/microsoft/onnxruntime) (MIT), which runs the models
 - [Cohere Transcribe 2 Nano, ONNX](https://huggingface.co/onnx-community/cohere-transcribe-2.0-nano-ONNX) (Apache 2.0)
 - [Cohere Transcribe 2, ONNX](https://huggingface.co/onnx-community/cohere-transcribe-2.0-ONNX) (Apache 2.0)
 - [Gemma 4 E2B](https://huggingface.co/onnx-community/gemma-4-E2B-it-ONNX) and [E4B](https://huggingface.co/onnx-community/gemma-4-E4B-it-ONNX), ONNX (Apache 2.0)

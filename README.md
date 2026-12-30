@@ -60,6 +60,12 @@ The **[manual](docs/README.md)** has the rest: [recording a call](docs/recording
 
 > Thoth is a demo. Its models make mistakes, so check names, numbers and decisions against the audio. See [what has and hasn't been tested](docs/problems.md#what-has-and-hasnt-been-tested).
 
+## Licence
+
+Thoth's own code and documentation are open source, under the [Apache License 2.0](LICENSE). You may use, change and share them, also at work, as long as you keep the licence and the [notices](NOTICE).
+
+Parts made by others keep their own licences: the typeface (SIL Open Font License 1.1), the LAME MP3 encoder (LGPL), the sample recording from the AMI Meeting Corpus (CC BY 4.0), and the libraries and models. [The full list](docs/development.md#uses) has them all.
+
 <p align="center">
   <img src="site/icon.svg" width="48" alt=""><br>
   <sub>Named after the Egyptian god of writing. Made with open models and open software: see <a href="docs/development.md#uses">what it uses</a>.</sub>
