@@ -34,7 +34,7 @@ Thoth is a set of static files: HTML, CSS and JavaScript. **There is no server t
 | You record or save | GitHub Pages | A few program files, such as the MP3 maker, if they are needed for the first time or may have changed | The same. The name of a file such as `tap.js` shows that this function was started | No |
 | You download a speech model | Hugging Face, `huggingface.co`, and its download servers, `*.hf.co` | 450 to 630 MB, or 1.7 to 2.4 GB for the full model, including the model for speakers | Your internet address, browser type, and which model | **Yes, every time** |
 | You download a summary model | The same | 2.8 to 4.9 GB, in parts of 64 MB | The same | **Yes, every time** |
-| You choose *Try a sample* | GitHub Pages | One recording of 0.5 MB | The same as when you open the page. The name of the file shows that you tried the sample | No, it is one of Thoth's own files |
+| You choose *Try a sample* | The same | One recording of 0.3 MB | The same | **Yes, every time** |
 | You click a link, such as *Documentation* | The site of that link, such as `github.com` | A web page, in a new tab or instead of Thoth | What any website sees. Not that you came from Thoth | Your click |
 
 All of these are requests to *get* a file. They hold the address of that file and nothing about your meetings. To Hugging Face no cookies are sent, and not from which page the request comes.
@@ -74,13 +74,13 @@ These claims come from the code, and were checked on the public site on 29 Decem
 | Step | Requests to GitHub Pages | Requests to Hugging Face | Requests elsewhere |
 | --- | --- | --- | --- |
 | Opening the page | Yes, files of Thoth | None | None |
-| Loading the sample, and downloading Nano after a yes | Yes, files of Thoth and the sample | Yes, the model files | None |
+| Downloading the sample and Nano, after two times yes | Yes, files of Thoth | Yes, the sample and model files | None |
 | Transcribing the sample | None | None | None |
 | A next visit, loading the stored models | Yes, files of Thoth | None | None |
 | Recording | Yes, files of Thoth | None | None |
 | Searching, and saving a ZIP file | None | None | None |
 
-Every request was a `GET` without content, and without cookies. After that the connection was switched off: Thoth still opened, loaded its models, recorded, and saved a ZIP file. The summary models were not part of this measurement. The sample came from Hugging Face then. It is now one of Thoth's own files, which was checked on a local copy.
+Every request was a `GET` without content, and without cookies. After that the connection was switched off: Thoth still opened, loaded its models, recorded, and saved a ZIP file. The summary models were not part of this measurement.
 
 ## What stops everything else
 

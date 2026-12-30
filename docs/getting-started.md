@@ -36,7 +36,7 @@ When the dot next to the model turns green, Thoth is ready. If you skip this ste
 
 ## Your first transcript
 
-- **With a sample:** press **Try a sample**. It is a minute and a half of an English meeting with three people, about a remote control that listens to your voice.
+- **With a sample:** press **Try a sample**. Thoth asks before it downloads a short English recording of 0.3 MB.
 - **With your own voice:** press **Record**, allow the microphone, say something, and press **Stop recording**.
 - **With a recording you have:** drop the audio or video file on the window.
 
