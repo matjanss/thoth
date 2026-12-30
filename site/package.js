@@ -170,7 +170,7 @@ export function cleanMeeting(raw) {
   const list = (value, most) => (Array.isArray(value) && value.length ? value.slice(0, most) : undefined);
   return tidy({
     marks: list(raw.marks, 500)?.map((mark) => tidy({ at: number(mark?.at) ?? 0, note: text(mark?.note) })),
-    offRecord: list(raw.offRecord, 500)?.map((off) => tidy({ start: number(off?.start) ?? 0, end: number(off?.end) ?? 0, quiet: flag(off?.quiet) })),
+    offRecord: list(raw.offRecord, 500)?.map((off) => tidy({ start: number(off?.start) ?? 0, end: number(off?.end) ?? 0, quiet: flag(off?.quiet), paused: flag(off?.paused) })),
     original: Array.isArray(raw.original) ? segmentsOf(raw.original) : undefined,
     answers: list(raw.answers, 200)?.map((item) => tidy({ question: text(item?.question, 500) ?? '', text: text(item?.text, 20000) ?? '', by: text(item?.by) ?? 'a language model', date: text(item?.date) ?? '', cut: flag(item?.cut) })),
     fun: funOf(raw.fun),

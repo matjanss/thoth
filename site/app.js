@@ -23,7 +23,7 @@ import { MODELS, SPEAKERS, SPEECH, SUMMARIES, summaryFits } from './models.js';
 import * as store from './store.js';
 import { DEV } from './edition.js';
 import { addToList, correctSegments, lessonFrom, readList, reword } from './words.js';
-import { momentsOf, momentText, turnsBefore } from './moments.js';
+import { lengthText, momentsOf, momentText, turnsBefore } from './moments.js';
 import { askElsewhere, askRequest, findTimes } from './ask.js';
 import { PHRASES, playBingo, priceOf, readPhrases, UNITS } from './extras.js';
 import { cleanHaiku, cookies, DIRECTNESS, haikuRequest, readSaid, saidRequest, saidTable, syllables } from './fun.js';
@@ -123,11 +123,12 @@ function showError(text = '') {
 function refreshControls() {
   const supported = modelState !== 'unsupported';
   const locked = busy || starting || !supported;
+  const cannotRecord = MOBILE ? busy || starting : locked; // A phone records without the speech models.
   const hasText = !busy && !live && Boolean(current?.segments.length);
-  $('record').disabled = locked;
+  $('record').disabled = cannotRecord;
   for (const id of ['choose', 'sample', 'again', 'language', 'mode', 'source', 'live']) $(id).disabled = locked || Boolean(recording);
   $('speech').disabled = locked || Boolean(recording) || Boolean(live); // Free while loading, to go back from a long download.
-  $('limit').disabled = $('limitMinutes').disabled = locked; // Not while recording, because a meeting can run late.
+  $('limit').disabled = $('limitMinutes').disabled = cannotRecord; // Not while recording, because a meeting can run late.
   $('folderMove').disabled = busy || Boolean(recording) || Boolean(live) || Boolean(writing);
   $('settingsLocked').hidden = !$('speech').disabled || !supported;
   document.querySelectorAll('#summarise, #saveRequest').forEach((button) => (button.disabled = !hasText));
@@ -154,22 +155,28 @@ function refreshControls() {
   $('ongoing').hidden = !libraryOpen || !recording;
   $('record').hidden = Boolean(recording); // Stopping is in the bar at the bottom, which is always in view.
   $('setup').hidden = modelState !== 'absent';
-  $('empty').hidden = libraryOpen || Boolean(current) || busy || Boolean(recording);
+  $('empty').hidden = MOBILE || libraryOpen || Boolean(current) || busy || Boolean(recording);
   $('listening').hidden = libraryOpen || Boolean(current) || !recording;
   $('document').hidden = libraryOpen || !current;
   const meeting = meetings.get(current?.id);
   const kind = current && !busy && !live && !recording && !current.segments.length && meeting && meetings.kindOf(meeting);
-  $('noText').hidden = !kind;
+  $('noText').hidden = !kind || (MOBILE && kind === 'recording');
   $('noTextNote').textContent = kind === 'recording'
     ? 'This recording has no transcript yet.'
     : 'Nothing is recorded yet. You can also drop an audio file here, and it becomes part of this meeting.';
   $('noTextGo').textContent = kind === 'recording' ? 'Transcribe' : 'Record this meeting';
   $('noTextGo').disabled = locked || (kind === 'recording' && !audio);
-  $('back').hidden = MOBILE && locked && supported;
+  $('back').hidden = MOBILE && cannotRecord;
   const idle = Boolean(meeting) && !busy && !live && !recording;
   $('rename').hidden = !meeting;
   $('more').hidden = !idle;
-  $('again').hidden = !hasText || !audio;
+  $('again').hidden = !hasText || !audio || !supported;
+  $('phoneActions').hidden = !idle || kind === 'planned';
+  $('transcribeHere').hidden = kind !== 'recording' || !supported;
+  $('transcribeHere').disabled = !audio;
+  $('phoneHint').textContent = kind !== 'recording' ? '' : supported
+    ? 'Nothing happens to this recording until you choose. A computer writes the transcript faster and better.'
+    : 'This phone can’t write transcripts. A computer can.';
   $('removeNames').hidden = !hasText || Boolean(meeting?.anonymised);
   $('removeSound').hidden = !hasText || !meeting?.recording;
   $('downloadText').hidden = !hasText;
@@ -181,6 +188,7 @@ function refreshControls() {
   showTools();
   // In a narrow window, a meeting takes the whole page. The notes about a recording are in the side panel.
   document.body.classList.toggle('viewing', !$('document').hidden && !recording);
+  document.body.classList.toggle('recording', Boolean(recording));
   $('recordBar').hidden = !recording;
   $('audioInfo').hidden = Boolean(recording);
   $('playerMore').hidden = $('player').hidden;
@@ -235,8 +243,8 @@ function setModel(state) {
   $('modelText').textContent = {
     unknown: 'Checking for the speech models…',
     unsupported: 'Transcription is not available in this browser.',
-    absent: `Not on this computer yet. The one-time download is about ${chosenSpeech().size}.`,
-    stored: 'Stored on this computer. It loads when you need it.',
+    absent: `Not downloaded yet. The one-time download is about ${chosenSpeech().size}.`,
+    stored: 'Stored in this browser. It loads when you need it.',
     loading: 'Starting the speech models…',
     ready: `Loaded (4-bit, ${loaded?.dtype === 'q4f16' ? 'half' : 'full'} precision), ${loaded?.speakers ? `together with ${SPEAKERS.name} for the speakers.` : 'but without the model that tells speakers apart.'}`,
   }[state];
@@ -427,7 +435,8 @@ const handlers = {
     const waiting = busy;
     if (waiting) finish();
     setModel('absent');
-    if (waiting) transcribe();
+    if (MOBILE) showError('The browser removed the speech models. Choose “Transcribe here” to download them again.');
+    else if (waiting) transcribe();
     else loadModel();
   },
   error({ text }) {
@@ -450,7 +459,7 @@ async function checkModel() {
   showSummarisers();
   showWriters();
   if (!adapter) {
-    $('unsupported').hidden = false;
+    $('unsupported').hidden = MOBILE; // It can still record.
     setModel('unsupported');
     return;
   }
@@ -696,6 +705,7 @@ function finish(note) {
       meetings.remove([id]);
     } else if (audio?.at) note = [note, 'The recording is kept, so you can try again.'].filter(Boolean).join(' ');
     showTranscript(undefined);
+    if (MOBILE && meetings.get(id)) openMeeting(id).then(() => showFacts(note));
   }
   showFacts(note);
   showNames();
@@ -1040,8 +1050,8 @@ function editWords(p) {
 
 function offerLesson(before, after) {
   const lesson = lessonFrom(before, after);
-  $('lesson').hidden = !lesson;
-  if (!lesson) return;
+  $('lesson').hidden = !lesson || MOBILE; // A phone has no word list.
+  if ($('lesson').hidden) return;
   $('lessonText').textContent = `Always write “${lesson.right}” instead of “${lesson.wrong}”?`;
   $('lessonYes').onclick = () => {
     $('lesson').hidden = true;
@@ -1107,12 +1117,13 @@ $('markHere').addEventListener('click', markMoment);
 // Off the record. Thoth goes back only when the user says so: if it misses that a key is let go, because another window
 // came in front, hearing nothing is the safe side.
 // With `quiet`, Thoth does it by itself because nobody talks.
+const offNow = () => ({ start: session.off, end: recorded, ...(session.quiet ? { quiet: true } : MOBILE && { paused: true }) });
 function goOff(on, quiet) {
   if (!session || on === (session.off !== undefined)) return;
   recording.hush(on);
   if (on) Object.assign(session, { off: recorded, quiet });
   else {
-    session.offRecord.push({ start: session.off, end: recorded, ...(session.quiet && { quiet: true }) });
+    session.offRecord.push(offNow());
     session.off = session.quiet = undefined;
     session.silence.reset(recorded);
     noteQuiet('');
@@ -1343,13 +1354,11 @@ function showRecorder() {
   $('recordTime').textContent = clock;
   $('recordPrice').hidden = !$('price').checked;
   $('recordPrice').textContent = $('price').checked ? priceAt(recorded) : '';
-  $('markLabel').textContent = length ? `Mark (${length})` : 'Mark';
-  $('mark').disabled = isOff;
-  $('offLabel').textContent = session.quiet ? 'Continue recording' : isOff ? 'Back on the record' : 'Off the record';
-
+  const mark = MOBILE ? 'Mark this moment' : 'Mark';
+  $('markLabel').textContent = length ? `${mark} (${length})` : mark;
   $('mark').disabled = $('photo').disabled = isOff;
   $('photoLabel').textContent = session.photos ? `Photo (${session.photos})` : 'Photo';
-  $('offLabel').textContent = isOff ? 'Back on the record' : 'Off the record';
+  $('offLabel').textContent = session.quiet ? 'Continue recording' : MOBILE ? (isOff ? 'Continue' : 'Pause') : isOff ? 'Back on the record' : 'Off the record';
   $('off').setAttribute('aria-pressed', String(isOff));
   $('dock').classList.toggle('off', isOff);
   const quietly = $('quietNote').textContent && (session.quiet ? 'Paused, because nobody talked.' : 'Nobody has talked for 5 minutes.');
@@ -1357,9 +1366,10 @@ function showRecorder() {
   showListening(isOff, session.quiet);
   floating?.show({ clock, isOff, text });
 }
-const LISTENING = [$('listeningTitle').textContent, $('listeningNote').textContent];
+const LISTENING = [$('listeningTitle').textContent, MOBILE ? 'Keep Thoth in front. The recording is kept when you press Stop.' : $('listeningNote').textContent];
+$('listeningNote').textContent = LISTENING[1];
 function showListening(isOff, quiet) {
-  const [title, note] = quiet ? ['Paused', 'Nobody talked for 10 minutes. Thoth hears nothing until you press “Continue recording”.'] : isOff ? ['Off the record', 'Thoth hears nothing until you go back on the record.'] : LISTENING;
+  const [title, note] = quiet ? ['Paused', 'Nobody talked for 10 minutes. Thoth hears nothing until you press “Continue recording”.'] : isOff && MOBILE ? ['Paused', 'Thoth hears nothing until you press “Continue”.'] : isOff ? ['Off the record', 'Thoth hears nothing until you go back on the record.'] : LISTENING;
   if ($('listeningTitle').textContent === title) return; // A screen reader would read it again.
   $('listeningTitle').textContent = title;
   $('listeningNote').textContent = note;
@@ -1537,6 +1547,7 @@ async function keepRecording(item) {
     await meetings.update(meeting, words ? facts : { ...facts, source: name, duration, ...(at && { at }), ...(marks && { marks, offRecord }) });
     await meetings.countWaiting(meeting);
     $('stored').textContent = megabytes(await store.storageUsed());
+    return true;
   } catch (error) {
     const reason = error?.name === 'QuotaExceededError' ? 'There is no room in this browser to keep this recording' : 'This browser could not keep this recording';
     showError(`${reason}. Download it before you close the page or open another transcript.`);
@@ -1650,8 +1661,73 @@ async function transcribeAgain() {
   if (audio.mp3 && !meetings.get(audio.meeting)?.recording) await keepRecording(audio); // The meeting can have been deleted.
   transcribe(wasCall && (current.live || !audio.tracks.call) ? {} : { ...current?.names });
 }
-$('again').addEventListener('click', transcribeAgain);
+$('again').addEventListener('click', () => (MOBILE ? transcribeHere() : transcribeAgain()));
 $('again').addEventListener('click', () => ($('more').open = false));
+
+// On a phone
+
+async function transcribeHere() {
+  if (await askFirst({
+    title: 'Transcribe on this phone?',
+    text: 'This is slow and drains the battery. On an iPhone it can also fail, because the browser may run out of memory. Keep Thoth in front until it is done.',
+    small: 'If it fails, the recording is still here, and you can send it to a computer.',
+    yes: 'Transcribe here',
+  })) transcribeAgain();
+}
+$('transcribeHere').addEventListener('click', transcribeHere);
+$('sendOne').addEventListener('click', () => exportMeetings([current.id]));
+$('addPhoto').addEventListener('click', () => $('photoFile').click());
+
+const HOLDS = 3; // Seconds without sound before Thoth says that the phone stopped it
+
+// What to say about the recording itself. `missed` is how much of it the phone didn't let through, and `waiting` how
+// long ago the last sound came in, both in seconds.
+function phoneNote(missed, waiting) {
+  const advice = 'Keep Thoth in front and the screen on.';
+  if (waiting > HOLDS) return `The recording stands still, because the phone gives no sound. ${advice}`;
+  if (missed > HOLDS) return `${lengthText(missed)} was not recorded, because the phone was locked, or another app was in front or used the microphone. ${advice}`;
+  return wakeLock || recorded < 2 ? '' : 'Thoth can’t keep the screen on here. If the phone locks itself, the recording can stop, so touch the screen now and then.';
+}
+
+// Keeps a recording, and leaves the choice of what happens next to the user. The sound is not decoded, because an hour of
+// it would take hundreds of megabytes. Only if some is missing from the MP3 is the browser's own recording read.
+async function keepOnPhone(blob, { sound, heard, levels, seconds, adding, ...item }) {
+  busy = true;
+  refreshControls();
+  updateWakeLock();
+  $('workText').textContent = 'Saving the recording…';
+  $('workProgress').removeAttribute('value');
+  let kept;
+  // At least as many levels as the waveform can have bars, or a short recording would show gaps.
+  const stretched = Float32Array.from({ length: Math.max(PEAKS, levels.length) }, (_, i) => levels[Math.floor((i * levels.length) / Math.max(PEAKS, levels.length))] ?? 0);
+  try {
+    Object.assign(item, { mp3: await sound?.finish().catch(() => undefined), duration: heard, peaks: peaks(stretched, PEAKS) });
+    if (!item.mp3 || seconds - heard > HOLDS) {
+      const samples = await decode(blob).catch((error) => {
+        if (!item.mp3) throw error;
+        return [];
+      });
+      if (samples.length / SAMPLE_RATE > item.duration + MISSING || !item.mp3) {
+        Object.assign(item, { mp3: await toMp3(samples, SAMPLE_RATE), duration: samples.length / SAMPLE_RATE, peaks: peaks(samples, PEAKS) });
+      }
+    }
+    await adding; // The photos, which are counted once the meeting is there.
+    kept = await keepRecording(item);
+  } catch (error) {
+    showError(`The recording could not be saved: ${error.message}`);
+  }
+  busy = false;
+  refreshControls();
+  updateWakeLock();
+  if (kept) await openMeeting(item.meeting);
+  else if (await askFirst({
+    title: 'Save this recording as a file',
+    text: 'Thoth could not keep it in this browser. Without a file, it is lost when you close this window.',
+    small: '',
+    yes: 'Save the file',
+  })) download(item.mp3 ?? blob, item.mp3 ? `${item.name}.mp3` : item.name);
+}
+
 $('noTextGo').addEventListener('click', () => (audio && audio.meeting === current.id ? transcribeAgain() : startRecorder()));
 
 for (const id of ['choose', 'chooseHere']) $(id).addEventListener('click', () => $('file').click());
@@ -1715,6 +1791,7 @@ function noteLimit(text) {
   if ($('limitNote').textContent === text) return; // Screen readers would repeat it.
   $('limitNote').textContent = text;
   $('limitNote').hidden = !text;
+  $('limitOff').hidden = !MOBILE || !limit || !recording || recorded >= limit || !text;
 }
 
 function checkLimit() {
@@ -1723,12 +1800,16 @@ function checkLimit() {
     recording?.stop();
   } else if (limit > LIMIT_WARNING && limit - recorded <= LIMIT_WARNING) {
     if ($('limitNote').hidden) $('recordSettings').open = true; // Once, so that the time limit is in view.
-    noteLimit('The recording stops in less than a minute. Choose a longer time limit to go on.');
+    noteLimit(MOBILE ? 'The recording stops in less than a minute.' : 'The recording stops in less than a minute. Choose a longer time limit to go on.');
   } else {
-    noteLimit(chosenLimit() && !limit ? 'That time has already passed, so this recording has no time limit now.' : '');
+    noteLimit(chosenLimit() && !limit ? MOBILE ? 'This recording has no time limit now.' : 'That time has already passed, so this recording has no time limit now.' : '');
   }
 }
 
+$('limitOff').addEventListener('click', () => {
+  limit = 0; // Only for this recording
+  checkLimit();
+});
 $('recordStop').addEventListener('click', () => recording?.stop());
 $('record').addEventListener('click', startRecorder);
 async function startRecorder() {
@@ -1736,20 +1817,24 @@ async function startRecorder() {
   showError();
   player.pause();
   let sound; // The MP3, made while recording
+  const levels = []; // For the waveform of a phone recording, one for each block of sound
+  let lastSound = performance.now();
   const meeting = plannedOnScreen();
   const begun = Date.now();
   starting = true;
   refreshControls();
-  if (!(await loadModel())) { // Asked now, so that the models are ready by the time the recording ends.
+  if (MOBILE) navigator.storage?.persist?.().catch(() => {});
+  else if (!(await loadModel())) { // Asked now, so that the models are ready by the time the recording ends.
     starting = false;
     refreshControls();
     showError('Not recording: Thoth needs the speech models first.');
     return;
   }
   try {
-    const source = $('source').value;
+    const source = MOBILE ? 'mic' : $('source').value;
     let callHeard = source === 'mic';
     const note = (text = '') => {
+      if ($('recordNote').textContent === text) return; // Screen readers would repeat it.
       $('recordNote').textContent = text;
       $('recordNote').hidden = !text;
     };
@@ -1769,6 +1854,10 @@ async function startRecorder() {
       bars.push(Math.min(1, Math.max(levels.mic, levels.call ?? 0) * 1.5));
       bars = bars.slice(-Math.floor($('waveform').clientWidth / BAR));
       recorded = seconds;
+      if (MOBILE && sound) { // Counts what was really recorded, so that marks stay right after the phone was locked.
+        recorded = sound.seconds;
+        note(phoneNote(seconds - recorded, (performance.now() - lastSound) / 1000));
+      }
       showRecorder();
       drawWaveform();
       if (live) showLive();
@@ -1778,13 +1867,15 @@ async function startRecorder() {
     const onSound = (blocks, rate) => {
       sound ??= mp3Writer(rate);
       sound.add(blocks);
+      lastSound = performance.now();
+      if (MOBILE) levels.push(blocks[0].reduce((most, sample) => Math.max(most, Math.abs(sample)), 0));
       feedLive(blocks, rate);
     };
     recording = await startRecording(source, { onLevel, onMicLost, onSound });
 
     session = { marks: [], offRecord: [], off: undefined, meeting, silence: silenceMeter(), photos: 0, adding: Promise.resolve() };
-    if (recording.tapped && $('live').checked) startLive(`${source === 'mic' ? 'Recording' : 'Call'} ${new Date().toLocaleString()}`, meeting);
-    else if ($('live').checked) showError('This browser could not show the text while recording. The recording is transcribed when it ends.');
+    if (recording.tapped && $('live').checked && !MOBILE) startLive(`${source === 'mic' ? 'Recording' : 'Call'} ${new Date().toLocaleString()}`, meeting);
+    else if ($('live').checked && !MOBILE) showError('This browser could not show the text while recording. The recording is transcribed when it ends.');
   } catch (error) {
     sound?.cancel();
     showError(error.message);
@@ -1803,24 +1894,30 @@ async function startRecorder() {
   showMain();
   updateWakeLock();
 
+  const startedAt = performance.now() - 1000 * recorded;
   const { mic, call } = await recording.finished;
   recording = undefined;
   const seconds = recorded;
-  if (session.off !== undefined) session.offRecord.push({ start: session.off, end: seconds, ...(session.quiet && { quiet: true }) });
-  const { marks, offRecord } = session;
+  if (session.off !== undefined) session.offRecord.push(offNow());
+  const { marks, offRecord, adding } = session;
   session = pressed = undefined;
   noteQuiet('');
   $('dock').classList.remove('off');
   showListening(false);
   floating?.close();
   showBingo();
-  const at = Date.now() - 1000 * seconds;
+  const lasted = (performance.now() - startedAt) / 1000;
+  const at = Date.now() - 1000 * (MOBILE ? lasted : seconds);
   if (!limit || recorded < limit) noteLimit('');
   recorded = 0;
   setLimit();
   $('recordNote').hidden = true;
   refreshControls();
   const name = `${call ? 'Call' : 'Recording'} ${new Date().toLocaleString()}`;
+  if (MOBILE) {
+    await keepOnPhone(mic, { name, sound, heard: sound?.seconds ?? seconds, levels, seconds: lasted, adding, at, meeting, begun, marks, offRecord, recording: crypto.randomUUID() });
+    return;
+  }
   const tracks = live?.feed?.end();
   // If sound went missing on its way to the live transcript, the recording itself is transcribed.
   if (tracks && (tracks.all ?? tracks.mic).length / SAMPLE_RATE > seconds - MISSING) {
@@ -1889,7 +1986,7 @@ for (const type of ['timeupdate', 'seeked', 'loadedmetadata']) {
 }
 
 // Without a transcript, the details are all there is to see.
-const isBare = () => Boolean(current) && !current.segments.length && !busy && !live;
+const isBare = () => !MOBILE && Boolean(current) && !current.segments.length && !busy && !live;
 function showTab(name = tab) {
   tab = name;
   showTools();
@@ -1898,8 +1995,11 @@ function showTab(name = tab) {
 // Shows the chosen view, and next to the tabs what can be done with it.
 function showTools() {
   const bare = isBare();
-  const chosen = bare ? 'details' : tab;
-  $('views').hidden = bare;
+  const hasSummaryTab = !MOBILE || Boolean(current?.summary?.text); // A phone only shows a summary that is already there.
+  const chosen = bare ? 'details' : MOBILE && !(hasSummaryTab && tab === 'summary') ? 'text' : tab;
+  $('views').hidden = bare || (MOBILE && !current?.segments.length);
+  $('summaryTab').hidden = !hasSummaryTab;
+  $('textTab').hidden = !hasSummaryTab;
   for (const view of ['text', 'cue', 'summary', 'ask', 'details', 'fun']) {
     $(`${view}View`).hidden = view !== chosen;
     $(`${view}Tab`).setAttribute('aria-pressed', String(view === chosen));
@@ -2792,7 +2892,9 @@ function showHistory() {
   $('historyPanel').hidden = items.length === 0;
   $('libraryOpen').hidden = MOBILE;
   $('clearHistory').hidden = !MOBILE;
-  $('sendAll').hidden = !MOBILE;
+  const waiting = archive.withoutCopy().length;
+  $('sendAll').hidden = !MOBILE || waiting < 2; // One goes from its own screen.
+  $('sendAllLabel').textContent = `Send ${waiting} recordings to computer`;
   $('libraryCount').textContent = meetings.all().length || '';
   $('history').replaceChildren(
     ...items.slice(0, MOBILE ? undefined : RECENT).map((item) => {
@@ -2800,7 +2902,7 @@ function showHistory() {
       const title = meetings.titleOf(item);
       const open = element('button', title, { type: 'button', className: 'open' });
       const when = new Date(meetings.timeOf(item)).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
-      open.append(element('span', [when, meetings.kindOf(item) === 'planned' ? 'planned' : lengthOf(item.duration ?? 0), meetings.kindOf(item) === 'recording' && 'not transcribed'].filter(Boolean).join(' · '), { className: 'muted' }));
+      open.append(element('span', [when, meetings.kindOf(item) === 'planned' ? 'planned' : lengthOf(item.duration ?? 0), MOBILE ? (meetings.hasCopy(item) ? 'sent' : 'not sent yet') : meetings.kindOf(item) === 'recording' && 'not transcribed'].filter(Boolean).join(' · '), { className: 'muted' }));
       if (item.id === current?.id) open.setAttribute('aria-current', 'true');
       open.onclick = () => openMeeting(item.id);
       row.append(open);
@@ -2855,7 +2957,7 @@ function toggleLibrary(open, id) {
 }
 $('libraryOpen').addEventListener('click', () => toggleLibrary(true));
 $('backLabel').textContent = MOBILE ? 'Back' : 'Recordings';
-$('sendAll').addEventListener('click', () => exportMeetings(meetings.all().map(({ id }) => id)));
+$('sendAll').addEventListener('click', () => exportMeetings(archive.withoutCopy().map(({ id }) => id)));
 
 setUpLibrary({
   mobile: MOBILE,
@@ -2905,6 +3007,7 @@ $('clearHistory').addEventListener('click', async () => {
 
 $('language').append(...Object.entries(LANGUAGES).map(([code, name]) => new Option(name, code)));
 const settings = store.loadSettings();
+if (MOBILE) for (const name of ['words', 'bingo', 'price', 'haiku', 'said', 'fortune', 'live', 'openFile']) delete settings[name]; // For computers only
 settings.summariser ??= settings.summarizer; // Its name in settings saved before 30 December 2026
 $('speech').append(...Object.entries(SPEECH).map(([key, { label }]) => new Option(label, key)));
 $('summariser').append(...Object.entries(SUMMARIES).map(([key, { name, label }]) => new Option(`${name}: ${label}`, key)));
@@ -2979,10 +3082,11 @@ showOpenFile();
 for (const id of ['limit', 'limitMinutes']) $(id).addEventListener('change', setLimit);
 setLimit();
 
-const SETTINGS = ['speech', 'language', 'mode', 'source', 'limit', 'limitMinutes', 'live', 'openFile', 'autoSave', 'deviceSummary', 'summariser', 'writer', 'style', 'detail', 'notes', 'times', 'hideNames', 'own', 'words', 'bingo', 'phrases', 'price', 'people', 'rate', 'unit', 'quiet', 'haiku', 'said', 'fortune', 'directness'];
+const PHONE_SETTINGS = ['speech', 'language', 'mode', 'limit', 'limitMinutes', 'quiet'];
+const SETTINGS = MOBILE ? PHONE_SETTINGS : ['speech', 'language', 'mode', 'source', 'limit', 'limitMinutes', 'live', 'openFile', 'autoSave', 'deviceSummary', 'summariser', 'writer', 'style', 'detail', 'notes', 'times', 'hideNames', 'own', 'words', 'bingo', 'phrases', 'price', 'people', 'rate', 'unit', 'quiet', 'haiku', 'said', 'fortune', 'directness'];
 for (const id of SETTINGS) {
   $(id).addEventListener('change', () =>
-    store.saveSettings(Object.fromEntries(SETTINGS.map((name) => [name, $(name).type === 'checkbox' ? $(name).checked : $(name).value]))),
+    store.saveSettings({ ...store.loadSettings(), ...Object.fromEntries(SETTINGS.map((name) => [name, $(name).type === 'checkbox' ? $(name).checked : $(name).value])) }),
   );
 }
 $('deviceSummary').addEventListener('change', showWriters);
@@ -3061,8 +3165,14 @@ loadFolder().catch(() => undefined).then((found) => {
 });
 showRecap();
 showSources();
-document.querySelectorAll('[data-computer]').forEach((node) => (node.hidden = MOBILE));
-$('historyHint').textContent = MOBILE ? 'The last 20 are kept in this browser, with their recordings.' : '';
+if (MOBILE) {
+  // These have no place on the first screen of a phone.
+  $('phoneLimit').append($('limit').closest('label'), $('limitCustom'));
+  $('phoneLanguage').append($('language').closest('label'), $('mode').closest('label'));
+  document.querySelector('[data-pane=models]').textContent = 'Transcribing';
+  $('historyHint').textContent = 'This phone keeps the last 20, and older ones that you haven’t sent yet.'
+    + (SAFARI ? ' Safari can delete everything after a week without a visit, so send them soon.' : '');
+}
 $('historyHint').hidden = !MOBILE;
 refreshControls();
 checkModel();

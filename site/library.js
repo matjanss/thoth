@@ -509,28 +509,43 @@ export function exportMeetings(ids) {
   const some = ids.filter((id) => meetings.get(id) && meetings.kindOf(meetings.get(id)) !== 'planned');
   if (!some.length) return;
   const bytes = some.reduce((sum, id) => sum + (meetings.get(id).bytes ?? 0), 0);
-  const share = app.mobile && navigator.canShare?.({ files: [new File(['x'], 'x.zip', { type: 'application/zip' })] });
-  $('exportTitle').textContent = app.mobile ? 'Send meetings to a computer' : `Save ${quoted(some)} as a file`;
+  const isPhone = app.mobile;
+  const share = isPhone && navigator.canShare?.({ files: [new File(['x'], 'x.zip', { type: 'application/zip' })] });
+  $('exportTitle').textContent = isPhone ? 'Send to computer' : `Save ${quoted(some)} as a file`;
   $('exportText').textContent = app.mobile
     ? `Thoth puts ${quoted(some)} in one file. On the computer, open Recordings and choose “Add from file”.`
     : 'One ZIP file with the transcript, the summary, the audio, the documents and the photos, all signed. Any computer can open it, and any Thoth can add it to its recordings.';
   $('exportSound').parentElement.hidden = !bytes;
   $('exportSoundText').textContent = `With the audio (${megabytes(bytes)})`;
-  $('exportWay').hidden = !app.mobile;
+  $('exportWay').hidden = !isPhone;
+  $('exportLock').open = !isPhone;
   $('exportPassword').value = $('exportAgain').value = '';
   $('exportStatus').textContent = '';
   $('exportStart').textContent = 'Make the file';
   $('exportStart').disabled = false;
   let ready;
+  let choice = 0; // Goes up when the user changes what goes into the file.
   const reset = () => {
     ready = undefined;
+    choice++;
+    $('exportStatus').textContent = '';
     $('exportStart').textContent = 'Make the file';
   };
   for (const id of ['exportSound', 'exportDocuments', 'exportPassword', 'exportAgain']) $(id).onchange = reset;
   $('exportStart').onclick = async () => {
     if (ready) { // A phone only shares right after a tap, and making the file can take longer than that.
-      if (share && !/\.thoth$/.test(ready.name)) await navigator.share({ files: [new File([ready.blob], ready.name, { type: 'application/zip' })] }).catch(() => {});
-      else download(ready.blob, ready.name);
+      const { blob, name, before, whole } = ready;
+      if (share && !/\.thoth$/.test(name)) {
+        try {
+          await navigator.share({ files: [new File([blob], name, { type: 'application/zip' })] });
+        } catch (error) {
+          if (error.name !== 'AbortError') $('exportStatus').textContent = `The file could not be shared: ${error.message}`;
+          return; // The user changed their mind, so it counts as not sent.
+        }
+      } else download(blob, name);
+      $('exportDialog').close();
+      for (const { id } of before) await noteTaken(id, 'Sent to a computer');
+      if (whole) await archive.markCopied(before);
       return;
     }
     const password = $('exportPassword').value;
@@ -539,12 +554,14 @@ export function exportMeetings(ids) {
     else {
       $('exportStart').disabled = true;
       $('exportStatus').textContent = 'Making the file…';
+      const chosenNow = choice;
       try {
         const before = some.map((id) => meetings.get(id)).filter(Boolean);
         const whole = $('exportSound').checked && $('exportDocuments').checked;
         const made = await archive.pack(some, { sound: $('exportSound').checked, documents: $('exportDocuments').checked, password });
-        if (app.mobile) {
-          ready = made;
+        if (isPhone && chosenNow !== choice) $('exportStatus').textContent = '';
+        else if (isPhone) {
+          ready = { ...made, before, whole };
           $('exportStart').textContent = share && !password ? 'Share the file' : 'Save the file';
           $('exportStatus').textContent = `Ready: ${megabytes(made.blob.size)}.`;
         } else {
@@ -560,6 +577,7 @@ export function exportMeetings(ids) {
     }
   };
   $('exportDialog').showModal();
+  if (isPhone) $('exportStart').onclick(); // So that one tap is left.
 }
 
 const askPassword = (name) => (wrong) => {

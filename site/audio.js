@@ -162,6 +162,11 @@ export async function startRecording(source, { onLevel, onMicLost, onSound }) {
   const sides = { mic: side(mic), ...(call && { call: side(call) }) };
   const stop = () => Object.values(sides).forEach(({ recorder }) => recorder.state !== 'inactive' && recorder.stop());
 
+  // A phone stops the sound when it locks or gets a call. This picks it up again afterwards.
+  const wake = () => document.visibilityState === 'visible' && !['running', 'closed'].includes(context.state) && context.resume().catch(() => {});
+  document.addEventListener('visibilitychange', wake);
+  context.addEventListener('statechange', wake);
+
   const started = performance.now();
   const tick = () => onLevel({ mic: sides.mic.level(), call: sides.call?.level() }, (performance.now() - started) / 1000);
   const timer = setInterval(tick, 100);
@@ -170,6 +175,8 @@ export async function startRecording(source, { onLevel, onMicLost, onSound }) {
   // Also resolves if the microphone is unplugged, so that recording is not lost.
   const finished = Promise.all([sides.mic.finished, sides.call?.finished]).then(([micBlob, callBlob]) => {
     clearInterval(timer);
+    document.removeEventListener('visibilitychange', wake);
+    context.removeEventListener('statechange', wake);
     stopTracks(mic);
     stopTracks(call);
     context.close();

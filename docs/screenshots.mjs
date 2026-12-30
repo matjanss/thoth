@@ -661,6 +661,20 @@ if (wants('new-fun')) {
   await page.evaluate(() => (document.getElementById('funView').scrollTop = 0));
   await picture(page, 'new-fun', { part: 'main' });
 }
+if (wants('new-phone', 'new-phone-recording', 'new-phone-stopped')) {
+  const { page } = await open({ phone: true, ready: false, width: 390, height: 780 });
+  await page.evaluate(() => Object.defineProperty(navigator, 'wakeLock', { value: { request: async () => Object.assign(new EventTarget(), { release: async () => {} }) } }));
+  await picture(page, 'new-phone');
+  await page.click('#record');
+  await page.waitForTimeout(5000);
+  await page.click('#mark');
+  await page.waitForTimeout(4000);
+  await picture(page, 'new-phone-recording');
+  await page.click('#recordStop');
+  await page.waitForSelector('#sendOne', { state: 'visible' });
+  await page.waitForTimeout(500);
+  await picture(page, 'new-phone-stopped');
+}
 if (wants('new-off-record')) {
   const { page } = await open({ filled: false, settings: { price: true } });
   await page.click('#record');

@@ -524,6 +524,72 @@ body.floating.off { background: var(--alert); border-color: var(--text); }
   .card button { font-size: 0.8125rem; padding: 0.25rem; }
 }
 
+/* The pocket recorder, for phones and tablets: one column that scrolls. The first screen and the recorder are dark, like
+   the side panel on a computer. What has [data-computer] is left to the computer. */
+body:not(.phone) .only-phone, .phone [data-computer] { display: none !important; }
+html:has(.phone) { height: auto; }
+.phone { display: flex; flex-direction: column; min-height: 100dvh; height: auto; padding: 0 0 env(safe-area-inset-bottom); }
+.phone > :is(aside, main) { width: 100%; max-width: 40rem; margin-inline: auto; overflow: visible; }
+.phone:not(.viewing) { background: var(--side); }
+.phone:not(.viewing) > :is(main, #dock) { color-scheme: dark; color: var(--text); --raised: #17504b; --line: #2c6660; --tint: #1d5c56; --muted: #a9c9c3; }
+.phone > main { order: -1; flex: none; }
+.phone > aside { flex: 1; padding: 1.1rem 1.1rem 0; }
+.phone.viewing > aside { display: none; }
+.phone.viewing > main { flex: 1; padding-bottom: 12rem; }
+.phone :is(#recordSettings, #labels) { display: none; }
+.phone :is(button, select, .menu summary, input:not([type='checkbox'], [type='range'])) { min-height: 2.75rem; }
+.phone :is(input, select, textarea) { font-size: 1rem; } /* An iPhone zooms in on smaller fields. */
+
+.phone #capture { justify-items: center; text-align: center; padding-top: 1.5rem; }
+.phone #capture > .notice { justify-self: stretch; text-align: left; }
+.phone #record {
+  flex-direction: column; gap: 0.5rem; width: 11.5rem; height: 11.5rem; border-radius: 50%; font-size: 1.375rem;
+  box-shadow: 0 0 0 0.75rem color-mix(in srgb, var(--record) 28%, transparent);
+  margin-block: 0.75rem 1rem;
+}
+.phone #record .icon { width: 3.25rem; height: 3.25rem; margin: 0; }
+.phone #history { max-height: none; margin: 0; display: grid; gap: 0.5rem; }
+.phone #history li { background: var(--raised); border-radius: 10px; }
+.phone #history .open { padding: 0.7rem 0.9rem; }
+.phone #sendAll { min-height: 3rem; margin-top: 0.4rem; }
+.phone #foot { position: static; padding-bottom: 1rem; box-shadow: none; }
+
+.phone.recording > aside { flex: none; padding-block: 1rem 0; }
+.phone.recording > aside > :not(#capture), .phone.recording #capture > .only-phone { display: none; }
+.phone.recording #capture { padding: 0; }
+.phone #listening { padding: 1.5rem 1.25rem 0; gap: 0.6rem; }
+.phone #listening h2::before { margin-bottom: 0.75rem; }
+.phone.recording > #dock {
+  position: static; flex: 1; display: flex; flex-direction: column; flex-wrap: nowrap; justify-content: flex-end; align-items: stretch; gap: 1.25rem;
+  width: 100%; max-width: 40rem; margin-inline: auto; padding: 1rem 1.25rem 1.5rem; background: none; border: 0;
+}
+.phone.recording #track { flex: none; order: -1; }
+.phone.recording #waveform { height: 72px; }
+.phone #recordBar { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
+.phone #recordBar > * { grid-column: 1 / -1; }
+.phone #recordBar > :is(#off, #photo) { grid-column: auto; min-height: 3.5rem; }
+.phone #recordBar .clock { order: -1; justify-items: center; }
+.phone #recordTime { font-size: 3.5rem; line-height: 1.1; }
+.phone #mark { min-height: 4.25rem; font-size: 1.125rem; }
+.phone #recordStop { order: 1; position: sticky; bottom: calc(1rem + env(safe-area-inset-bottom)); /* In view on a small phone too */ min-height: 4.25rem; font-size: 1.125rem; }
+.phone #dock.off #off { background: var(--text); color: var(--side); }
+
+.phone #phoneActions { display: grid; gap: 0.6rem; margin-top: 1.1rem; }
+.phone #sendOne { min-height: 3.25rem; font-size: 1.0625rem; }
+.phone #phoneActions .row > button { flex: 1; }
+.phone #phoneHint:empty { display: none; }
+.phone #transcript { max-height: none; overflow: visible; }
+.phone #textView { display: flex; flex-direction: column; gap: 1rem; }
+.phone #document > .top { flex-wrap: nowrap; }
+.phone #document .top > .grow { flex: 1; }
+.phone #more > div { left: auto; right: 0; }
+.phone #speakers { align-self: stretch; flex: none; max-height: none; }
+.phone.viewing #dock { position: fixed; z-index: 1; inset: auto 0 0; flex-wrap: wrap; gap: 0.5rem 0.75rem; padding: 0.6rem 1rem calc(0.6rem + env(safe-area-inset-bottom)); }
+.phone.viewing #track { flex: 1 0 100%; order: -1; }
+.phone #phoneLimit { display: grid; gap: 0.75rem; }
+
+#exportLock > :not(summary) { margin-top: 0.75rem; }
+
 /* The minutes on paper, always in light colours */
 #paper { display: none; }
 @page { margin: 2cm; }

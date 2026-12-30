@@ -52,6 +52,8 @@
       <p id="recordNote" class="notice" role="status" hidden></p>
       <p id="quietNote" class="notice" role="status" hidden></p>
       <p id="limitNote" class="notice" role="status" hidden></p>
+      <button id="limitOff" type="button" hidden>Go on without a time limit</button>
+      <p class="muted only-phone">Recordings stay on this phone until you send them.</p>
       <details id="recordSettings">
         <summary>
           <span class="grow"><strong>Recording settings</strong><span id="recordRecap" class="muted"></span></span>
@@ -105,7 +107,7 @@
       </div>
       <ul id="history"></ul>
       <p id="historyHint" class="muted"></p>
-      <button id="sendAll" type="button" hidden><svg class="icon" aria-hidden="true"><use href="#i-down"/></svg>Send to a computer</button>
+      <button id="sendAll" type="button" hidden><svg class="icon" aria-hidden="true"><use href="#i-down"/></svg><span id="sendAllLabel">Send to a computer</span></button>
     </section>
 
     <div id="foot">
@@ -237,7 +239,7 @@
           <p class="line"><span id="facts" class="muted"></span><span id="labels" class="line"></span></p>
         </div>
         <div class="row">
-          <details id="downloads" class="menu">
+          <details id="downloads" class="menu" data-computer>
             <summary><svg class="icon" aria-hidden="true"><use href="#i-down"/></svg>Download</summary>
             <div>
               <div id="downloadText">
@@ -281,17 +283,25 @@
           </details>
         </div>
       </div>
+      <div id="phoneActions" class="only-phone">
+        <button id="sendOne" type="button" class="primary"><svg class="icon" aria-hidden="true"><use href="#i-out"/></svg>Send to computer</button>
+        <div class="row">
+          <button id="addPhoto" type="button"><svg class="icon" aria-hidden="true"><use href="#i-photo"/></svg>Add a photo</button>
+          <button id="transcribeHere" type="button" class="quiet">Transcribe here…</button>
+        </div>
+        <p id="phoneHint" class="muted"></p>
+      </div>
       <div id="views" class="tabs" role="group" aria-label="View">
         <button id="textTab" type="button" aria-pressed="true">Text</button>
-        <button id="cueTab" type="button" aria-pressed="false">Subtitles</button>
+        <button id="cueTab" data-computer type="button" aria-pressed="false">Subtitles</button>
         <button id="summaryTab" type="button" aria-pressed="false">Summary</button>
-        <button id="askTab" type="button" aria-pressed="false">Ask</button>
-        <button id="detailsTab" type="button" aria-pressed="false">Details</button>
-        <button id="funTab" type="button" aria-pressed="false" hidden>Fun</button>
+        <button id="askTab" data-computer type="button" aria-pressed="false">Ask</button>
+        <button id="detailsTab" data-computer type="button" aria-pressed="false">Details</button>
+        <button id="funTab" data-computer type="button" aria-pressed="false" hidden>Fun</button>
         <div class="tools">
           <button id="undo" type="button" class="quiet" hidden><svg class="icon" aria-hidden="true"><use href="#i-undo"/></svg>Undo correction</button>
-          <button id="mapToggle" type="button" class="quiet" hidden><svg class="icon" aria-hidden="true"><use href="#i-map"/></svg><span id="mapToggleLabel">Mind map</span></button>
-          <button id="summaryNew" type="button" class="quiet" hidden><svg class="icon" aria-hidden="true"><use href="#i-pen"/></svg>New summary</button>
+          <button id="mapToggle" data-computer type="button" class="quiet" hidden><svg class="icon" aria-hidden="true"><use href="#i-map"/></svg><span id="mapToggleLabel">Mind map</span></button>
+          <button id="summaryNew" data-computer type="button" class="quiet" hidden><svg class="icon" aria-hidden="true"><use href="#i-pen"/></svg>New summary</button>
           <button id="copy" type="button" class="quiet"><svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg><span id="copyLabel">Copy</span></button>
         </div>
       </div>
@@ -475,7 +485,7 @@
       <button id="mark" type="button" title="Mark this moment (M)"><svg class="icon" aria-hidden="true"><use href="#i-star"/></svg><span id="markLabel">Mark</span></button>
       <button id="off" type="button" aria-pressed="false" title="Click, or hold the button or the O key: Thoth hears nothing until you go back"><svg class="icon" aria-hidden="true"><use href="#i-ear"/></svg><span id="offLabel">Off the record</span></button>
       <button id="photo" type="button" title="Add a photo or a screenshot at this moment. Pasting one works too"><svg class="icon" aria-hidden="true"><use href="#i-photo"/></svg><span id="photoLabel">Photo</span></button>
-      <button id="float" type="button" title="Show a small recorder on top of other programs" hidden><svg class="icon" aria-hidden="true"><use href="#i-float"/></svg><span>Float</span></button>
+      <button id="float" data-computer type="button" title="Show a small recorder on top of other programs" hidden><svg class="icon" aria-hidden="true"><use href="#i-float"/></svg><span>Float</span></button>
     </div>
     <div id="track">
       <p id="audioInfo" class="time"></p>
@@ -499,17 +509,18 @@
         <div id="paneTabs" role="group" aria-label="Settings">
           <button type="button" data-pane="recording">Recording</button>
           <button type="button" data-pane="models">Models</button>
-          <button type="button" data-pane="words">Word list</button>
+          <button type="button" data-pane="words" data-computer>Word list</button>
           <button type="button" data-pane="categories" data-computer>Categories</button>
           <button type="button" data-pane="saving" data-computer>Saving</button>
           <button type="button" data-pane="privacy" data-computer>Privacy</button>
-          <button type="button" data-pane="extras">Extras</button>
+          <button type="button" data-pane="extras" data-computer>Extras</button>
           <button type="button" data-pane="about">About</button>
         </div>
       <div id="panes">
         <p id="settingsLocked" class="notice" hidden>Some settings can't be changed while Thoth records or transcribes.</p>
         <section id="recordingPane">
-          <div class="setting">
+          <div id="phoneLimit" class="only-phone"></div>
+          <div class="setting" data-computer>
             <label class="check"><input id="live" class="switch" type="checkbox"> Show the text while recording</label>
             <p class="muted">The text follows about 10 to 30 seconds behind, and most of it is ready when you stop. When this is off, Thoth writes the transcript after the recording, which is lightest on the laptop.</p>
             <details class="fold">
@@ -525,7 +536,7 @@
             <label class="check"><input id="quiet" class="switch" type="checkbox"> Notice when nobody talks</label>
             <p class="muted">After 5 minutes of silence Thoth warns you, and after 10 minutes it pauses the recording. It only goes on when you say so, so a forgotten recording doesn't pick up the next conversation.</p>
           </div>
-          <div class="setting">
+          <div class="setting" data-computer>
             <label class="check"><input id="openFile" class="switch" type="checkbox"> Show the “Open a file” button</label>
             <p class="muted">For transcribing a recording you already have. Without the button, you can still drop a file on the window.</p>
           </div>
@@ -533,6 +544,8 @@
 
         <section id="modelsPane" hidden>
           <h3>Transcribing</h3>
+          <p class="muted only-phone">Only for “Transcribe here”. A computer does this faster and better.</p>
+          <div id="phoneLanguage" class="pair only-phone"></div>
           <label class="field">Speech model <select id="speech"></select></label>
           <p id="speechHint" class="muted"></p>
           <div id="modelStatus" class="row">
@@ -540,8 +553,8 @@
             <button id="loadModel" type="button" hidden>Download</button>
             <progress id="modelProgress" max="1" value="0" aria-label="Loading the speech models" hidden></progress>
           </div>
-          <h3>Summaries</h3>
-          <div class="setting">
+          <h3 data-computer>Summaries</h3>
+          <div class="setting" data-computer>
             <label class="field">Summaries on this computer
               <select id="deviceSummary">
                 <option value="auto">Automatic: if this computer can do it</option>
@@ -552,9 +565,9 @@
             <p id="deviceState" class="muted"></p>
             <p class="muted">A language model on this computer then writes the summary, and the transcript stays here. It is a one-time download, and Thoth asks first. You can still choose an external AI service for any transcript, on its Summary tab.</p>
           </div>
-          <label class="field">Summary model <select id="summariser"></select></label>
-          <p id="summariserHint" class="muted"></p>
-          <p id="summaryModel" class="muted"></p>
+          <label class="field" data-computer>Summary model <select id="summariser"></select></label>
+          <p id="summariserHint" data-computer class="muted"></p>
+          <p id="summaryModel" data-computer class="muted"></p>
           <h3>Stored in this browser</h3>
           <ul id="storedModels"></ul>
           <dl>
@@ -706,7 +719,7 @@
           </p>
           <p>
 On a computer, all meetings stay in this browser until you remove them, or until the clean-up you chose does. A phone
-            keeps the last 20. The audio is an MP3 file of about 1 MB per minute. Deleting a meeting also deletes its audio and documents.
+            is a pocket recorder: it keeps the last 20, and older ones that you haven't sent to a computer yet. The audio is an MP3 file of about 1 MB per minute. Deleting a meeting also deletes its audio and documents.
           </p>
           <p>Built with <a href="https://github.com/huggingface/transformers.js">Transformers.js</a>. It, Cohere Transcribe, Gemma 4 and Qwen 3.5 are Apache 2.0, Nemotron 3 Diarization is OpenMDW 1.1. The sample comes from the <a href="https://groups.inf.ed.ac.uk/ami/corpus/">AMI Meeting Corpus</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, shortened and made evenly loud.
             MP3 files are made with <a href="https://lame.sourceforge.io">LAME</a> (LGPL), through
@@ -762,11 +775,14 @@ On a computer, all meetings stay in this browser until you remove them, or until
       <p id="exportText"></p>
       <label class="check"><input id="exportSound" class="switch" type="checkbox" checked> <span id="exportSoundText"></span></label>
       <label class="check"><input id="exportDocuments" class="switch" type="checkbox" checked> With the documents and photos</label>
+      <details id="exportLock" class="fold">
+      <summary>Password (optional)</summary>
       <div class="pair">
-        <label class="field">Password (optional) <input id="exportPassword" type="password" autocomplete="new-password"></label>
+        <label class="field">Password <input id="exportPassword" type="password" autocomplete="new-password"></label>
         <label class="field">The same password again <input id="exportAgain" type="password" autocomplete="new-password"></label>
       </div>
       <p class="muted">With a password, the file is encrypted and only Thoth can open it. Nobody can recover it if you forget the password.</p>
+      </details>
       <p id="exportWay" class="notice" hidden>To a Mac, use AirDrop. To Windows, use a cable. If the file has to go through e-mail or a cloud service, set a password first, because it then leaves your own devices.</p>
       <p id="exportStatus" role="status"></p>
       <div class="row">

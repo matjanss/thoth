@@ -8,7 +8,7 @@ import { plain } from './labels.js';
 import { deleteRecordings, loadChoice, run, saveChoice, tidyRecordings } from './recordings.js';
 import { dropOldHistory, oldHistory } from './store.js';
 
-const ON_PHONE = 20; // Meetings that a phone keeps, because it has little room
+const ON_PHONE = 20; // Meetings that a phone keeps, because it has little room. What was never sent stays as well.
 const LOG = 200; // Lines
 // What a transcript on screen says about its meeting. Everything else is only changed by update().
 const OWN = ['source', 'date', 'duration', 'names', 'elapsed', 'model', 'recording', 'at', 'live', 'marks', 'offRecord', 'heads'];
@@ -27,6 +27,8 @@ const changed = (ids) => {
 export const timeOf = (meeting) => meeting.at ?? meeting.when ?? meeting.created;
 export const titleOf = (meeting) => meeting.title || meeting.source || 'Meeting';
 export const kindOf = ({ words, recording }) => (words ? 'transcript' : recording ? 'recording' : 'planned');
+// Whether there is a copy outside this browser that holds the latest changes.
+export const hasCopy = ({ saved, copied, changed }) => Math.max(saved?.at ?? 0, copied ?? 0) >= changed;
 export const all = () => [...cache.values()].sort((a, b) => timeOf(b) - timeOf(a));
 export const get = (id) => cache.get(id);
 export const problem = () => failed;
@@ -73,7 +75,7 @@ export async function save(item, extra) {
   await run('readwrite', (table) => table.put({ id, segments, summary, previous, original, answers, fun }), 'texts');
   await store(meeting);
   changed([id]);
-  if (MOBILE && cache.size > ON_PHONE) await remove(all().filter((other) => other.id !== id && !other.keep).slice(ON_PHONE - 1).map((other) => other.id));
+  if (MOBILE && cache.size > ON_PHONE) await remove(all().filter((other) => other.id !== id && !other.keep).slice(ON_PHONE - 1).filter(hasCopy).map((other) => other.id));
 }
 
 // Changes facts about a meeting. One that was deleted stays deleted.

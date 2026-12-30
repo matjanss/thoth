@@ -5,6 +5,7 @@
 These features are only in [the dev version](https://matjanss.github.io/thoth/dev/), to be tried first. The rest of this manual describes the stable version. Dev has its own storage, so it doesn't see your meetings in stable, and it downloads the models once more.
 
 - [A tidier interface](#a-tidier-interface)
+- [A phone as a pocket recorder](#a-phone-as-a-pocket-recorder)
 - [Correcting the words](#correcting-the-words)
 - [Your own word list](#your-own-word-list)
 - [Marking a moment](#marking-a-moment)
@@ -57,7 +58,22 @@ Everything now has one place. The other pages of this manual still describe the 
 | **Privacy** | Clean-up, signing, and what was removed |
 | **Extras** | Bingo, the price, and the rest for fun |
 
-On a phone, an open meeting fills the screen, and **Back** returns to the list.
+## A phone as a pocket recorder
+
+<img src="images/new-phone.webp" width="250" alt="The first screen on a phone"> <img src="images/new-phone-recording.webp" width="250" alt="Recording on a phone"> <img src="images/new-phone-stopped.webp" width="250" alt="A recording on a phone, after stopping">
+
+A phone or tablet now records, and the computer is where you work.
+
+- **Record** works at once, without downloading a model. While it runs you have **Mark this moment**, **Pause**, **Photo** and **Stop recording**.
+- **After stopping**, nothing happens by itself. **Send to computer** puts the recording, marks and photos in one file, which you share with AirDrop or a cable. On the computer, press **Recordings > Add from file**, and then **Transcribe**.
+- **Transcribe here** is still possible, but slow, and it can fail on an iPhone. The recording is kept first, so it stays if that happens.
+- **On a recording** you can play it, rename it, add photos and notes at the marks, and read the transcript if there is one.
+
+Summaries, the mind map, questions, categories, clean-up, signatures, the word list and the text while recording are left to the computer.
+
+**Keep Thoth in front while you record.** Thoth keeps the screen on, because a phone can stop the microphone when it locks, or when you take a call. If that happens, Thoth tells you how much is missing and goes on when it can. Until you press **Stop recording**, the recording is only in memory, so it is lost if the browser closes.
+
+The phone keeps the last 20 recordings. Older ones that you haven't sent yet stay too. The list shows what was sent, and Safari can delete all of it after a week without a visit.
 
 ## Correcting the words
 
@@ -220,5 +236,6 @@ On a computer without a graphics chip, so slowly, and only in Chromium:
 - The mind map in Freeplane 1.13. The `.opml` file was only checked for its structure.
 - The new kinds of summary with Gemma 4 E2B, on two short made-up meetings.
 - The receipt, next to a list of all requests that the browser made.
+- The phone version with the screen size of an iPhone, not on a real phone.
 
 Not yet tested: Microsoft Word itself, the print window, silence in a real room, Edge, Firefox, Safari, a real graphics chip, and long meetings.

@@ -216,7 +216,7 @@ export async function readFile(blob, askPassword) {
 
 // Copies outside this browser
 
-export const hasCopy = ({ saved, copied, changed }) => Math.max(saved?.at ?? 0, copied ?? 0) >= changed;
+export const { hasCopy } = meetings;
 export const withoutCopy = () => meetings.all().filter((meeting) => meetings.kindOf(meeting) !== 'planned' && !hasCopy(meeting));
 export async function markCopied(list) {
   for (const { id, changed } of list) {
