@@ -20,7 +20,9 @@ const fontOf = ({ size, weight }) => `${weight} ${size}px ${FONT}`;
 function branchesOf(markdown) {
   const filled = (points) => points.map((point) => ({ ...point, children: filled(point.children) })).filter(({ heading, children }) => !heading || children.length);
   const points = filled(outline(markdown));
-  return points.length === 1 && points[0].children.some(({ children }) => children.length) ? points[0].children : points;
+  const branches = points.length === 1 && points[0].children.some(({ children }) => children.length) ? points[0].children : points;
+  // Next to headings, loose lines are only a date or an introduction.
+  return branches.some(({ heading }) => heading) ? branches.filter(({ heading }) => heading) : branches;
 }
 export const canDraw = (markdown) => branchesOf(markdown).length > 1;
 

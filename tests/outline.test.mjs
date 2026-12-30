@@ -100,4 +100,6 @@ test('a mind map has no overlapping points and stays within its size', () => {
   assert.ok(nodes.some(({ full }) => full?.startsWith('many words')));
   assert.ok(nodes.some(({ x }) => x < nodes[0].x) && nodes.some(({ x }) => x > nodes[0].x));
   assert.equal(canDraw('Only one line.'), false);
+  const loose = layout('T', '# Minutes\n\n**Date:** unknown\n\n## A\n- x\n\n## B\n- y', measure);
+  assert.deepEqual(loose.nodes.map(({ lines }) => lines[0]), ['T', 'A', 'x', 'B', 'y']);
 });
