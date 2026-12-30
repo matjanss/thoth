@@ -29,6 +29,24 @@ self.addEventListener('activate', (event) => event.waitUntil(activate()));
 // Only this version's own copy: caches.match() would also look in the other one's.
 const stored = async (store, request, options) => (await caches.open(store)).match(request, options);
 
+// GitHub Pages can't send rules along with a file, so they are added here. A worker doesn't follow the rule in index.html,
+// and that one can't forbid other sites to show Thoth inside a page of theirs.
+const MODEL_SITES = 'https://huggingface.co https://*.hf.co';
+const workerRule = (sites) => `default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self' blob: ${sites}`;
+const ruleFor = ({ mode, url }) => {
+  const [, name] = /\/(worker|writer|mp3-worker)\.js$/.exec(new URL(url).pathname) ?? [];
+  if (name) return workerRule(name === 'mp3-worker' ? '' : MODEL_SITES);
+  return mode === 'navigate' ? "frame-ancestors 'none'" : undefined;
+};
+async function withRule(request, answer) {
+  const response = await answer;
+  const rule = ruleFor(request);
+  if (!rule || !response.ok) return response;
+  const headers = new Headers(response.headers);
+  headers.set('Content-Security-Policy', rule);
+  return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
+}
+
 async function fromNetwork(request, store) {
   // Asks the server whether a file changed. Without this, the browser can use some files of an earlier version for 10 minutes.
   const response = await fetch(request, { cache: 'no-cache' });
@@ -49,8 +67,8 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(stored(LIBRARIES, request).then((hit) => hit ?? fromNetwork(request, LIBRARIES)));
   } else {
     // Network first, so that a new version shows up on the next visit.
-    event.respondWith(
+    event.respondWith(withRule(request,
       fromNetwork(request, APP).catch(async () => (await stored(APP, request, { ignoreSearch: true })) ?? Response.error()),
-    );
+    ));
   }
 });

@@ -1130,4 +1130,13 @@ export default {
   'The rules at the end are the same for every kind and can’t be changed here. After this come your documents and the transcript.': 'De regels aan het eind zijn voor elke soort hetzelfde en kun je hier niet wijzigen. Hierna komen je documenten en het transcript.',
   'Write in any language. The summary comes in the language that you choose for it.': 'Schrijf in elke taal. De samenvatting komt in de taal die je ervoor kiest.',
   'Fill in the original text': 'De oorspronkelijke tekst invullen',
+  'Thoth could not reach “{0}” in “{1}”, so the names are still in that file. Allow the folder again, or delete the file yourself.': 'Thoth kon “{0}” in “{1}” niet bereiken, dus de namen staan nog in dat bestand. Sta de map weer toe, of verwijder het bestand zelf.',
+  ' The names you gave to speakers are replaced, as set on the Summary tab.': ' De namen die je aan sprekers gaf zijn vervangen, zoals ingesteld op het tabblad Samenvatting.',
+  'The transcript as it is now, the summary, and what you choose below. Your agenda, notes, marks, questions and tags stay out, and so do earlier versions of the text. The audio still has everything that was said.': 'Het transcript zoals het nu is, de samenvatting, en wat je hieronder kiest. Je agenda, notities, markeringen, vragen en tags blijven eruit, en eerdere versies van de tekst ook. In de audio zit nog alles wat er gezegd is.',
+  'Also your agenda, notes, marks, questions with their answers, tags, and earlier versions of the text. Choose the other one for a file that you give to someone else.': 'Ook je agenda, notities, markeringen, vragen met hun antwoorden, tags en eerdere versies van de tekst. Kies de andere voor een bestand dat je aan iemand anders geeft.',
+  'Put the title of the meeting in file names': 'De titel van de vergadering in bestandsnamen zetten',
+  'When this is off, the name is “Thoth” with the date and time, and documents in a ZIP file, such as Word files, get a plain name. Chrome sends the names of many saved files, and of some files inside a ZIP, to Google, to check whether they are safe. Edge can do that with Microsoft. The text and sound are not sent.': 'Als dit uit staat, is de naam “Thoth” met de datum en tijd, en krijgen documenten in een ZIP-bestand, zoals Word-bestanden, een neutrale naam. Chrome stuurt de namen van veel bewaarde bestanden, en van sommige bestanden in een ZIP, naar Google, om te controleren of ze veilig zijn. Edge kan dat met Microsoft doen. De tekst en het geluid worden niet verstuurd.',
+  'For whom': 'Voor wie',
+  'For me: everything': 'Voor mij: alles',
+  'For someone else: without my own notes': 'Voor iemand anders: zonder mijn eigen notities',
 };

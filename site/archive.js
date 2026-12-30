@@ -1,13 +1,13 @@
 // What Thoth does with the meetings in the archive: labels, cleaning up, and files that hold whole meetings.
 import { t } from './i18n.js';
-import { fileBase, timestamp } from './format.js';
+import { fileBase, quietBase, timestamp } from './format.js';
 import { readText } from './documents.js';
 import { home } from './home.js';
 import { checksums } from './hash.js';
 import { CATEGORIES, suggestLabels } from './labels.js';
 import { isLocked, lock, unlock } from './lock.js';
 import * as meetings from './meetings.js';
-import { checkFiles, checkSound, makeZip, meetingFiles, readPackage } from './package.js';
+import { checkFiles, checkSound, makeZip, meetingFiles, readPackage, toShare } from './package.js';
 import { allTexts, guessNames, plannedCleanup, withoutPeople } from './privacy.js';
 import { getRecording, loadChoice, ownCopy, putRecording, saveChoice } from './recordings.js';
 import { codeOf, makeSeal, ownPem, readSeal } from './seal.js';
@@ -20,6 +20,7 @@ export const options = {
   files: false, // Remove the files in the folder together with a meeting
   labels: true,
   signer: '',
+  titles: false, // Put the title of the meeting in the names of files
   keepSaved: true, // Keep a meeting in the archive after it was saved in the folder
   categories: CATEGORIES,
   kinds: [], levels: [], builtIn: {}, // Kinds of summary and levels of detail; see summary-kinds.js
@@ -173,10 +174,12 @@ export async function cleanUp(isOpen, beforeRemoval = async () => {}) {
 // Files with whole meetings
 
 export const fileTitle = (meeting) => meeting.title || (meeting.at ? (meeting.source?.startsWith('Call') ? t('Call') : t('Recording')) : meetings.titleOf(meeting).replace(/\.[^. ]{1,5}$/, ''));
-export const packageName = (meeting) => fileBase(fileTitle(meeting), meetings.timeOf(meeting));
+export const fileNameFor = (title, at) => (options.titles ? fileBase(title, at) : quietBase(at));
+export const packageName = (meeting) => fileNameFor(fileTitle(meeting), meetings.timeOf(meeting));
 
-// Puts meetings in one ZIP. With a password, the result can only be opened by Thoth.
-export async function pack(ids, { sound = true, documents = true, password } = {}) {
+// Puts meetings in one ZIP. With a password, the result can only be opened by Thoth. With `share`, what is only for the
+// user stays out; see toShare().
+export async function pack(ids, { sound = true, documents = true, share = false, password } = {}) {
   const files = [];
   const folders = new Set();
   let name;
@@ -184,7 +187,7 @@ export async function pack(ids, { sound = true, documents = true, password } = {
     const meeting = await meetings.load(id);
     if (!meeting) continue;
     const recording = sound && meeting.recording ? await getRecording(meeting.recording) : undefined;
-    const own = await meetingFiles(meeting, { sound: recording, documents: documents ? await meetings.documentsOf(id) : [], signer: options.signer });
+    const own = await meetingFiles(share ? toShare(meeting) : meeting, { sound: recording, documents: documents ? await meetings.documentsOf(id) : [], signer: options.signer, plain: !options.titles });
     name = packageName(meeting);
     let folder = name;
     for (let i = 2; folders.has(folder); i++) folder = `${name} (${i})`;

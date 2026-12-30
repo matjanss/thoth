@@ -10,6 +10,7 @@ export async function openFloating({ mark, off, stop, keydown }) {
   const pip = await documentPictureInPicture.requestWindow({ width: 340, height: 150 });
   const { document: page } = pip;
   page.documentElement.lang = document.documentElement.lang;
+  page.documentElement.translate = false;
   page.title = 'Thoth';
   const style = page.createElement('link');
   style.rel = 'stylesheet';

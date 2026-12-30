@@ -7,6 +7,7 @@ import { t } from './i18n.js';
 import { toMarkdown } from './format.js';
 import { checksums } from './hash.js';
 import { isPhotoName } from './photos.js';
+import { QUIET } from './home.js';
 import { codeOf, isGenuine, makeSeal, readSeal, signatureFile, signatureText } from './seal.js';
 import { makeZip, readZip } from './zip.js';
 
@@ -32,8 +33,16 @@ people in the meeting on the same day.
 
 const json = (value) => new Blob([JSON.stringify(value)], { type: 'application/json' });
 
-// The files of one meeting. `sound` is its recording as { blob, peaks, seconds, sha256 }, if it goes along.
-export async function meetingFiles(meeting, { sound, documents = [], signer }) {
+// What someone else gets of a meeting: what was said and what came out of it. The user's notes, marks, questions and tags
+// stay out, and so do earlier versions of the text. A list of what goes along, so that anything new stays out by itself.
+const SHARED = ['id', 'title', 'titleBy', 'source', 'date', 'duration', 'elapsed', 'model', 'live', 'batch', 'joined', 'at', 'when', 'created', 'changed', 'names', 'segments', 'summary', 'offRecord', 'anonymised', 'seal'];
+export const toShare = (meeting) => Object.fromEntries(SHARED.filter((key) => meeting[key] !== undefined).map((key) => [key, meeting[key]]));
+
+// The files of one meeting. `sound` is its recording as { blob, peaks, seconds, sha256 }, if it goes along. A browser can
+// also send the names of files inside a ZIP to its maker (measured in Chromium 159). With `plain`, those files get a name
+// that says nothing; their own names are in meeting.json.
+const plainName = (name, kind) => (QUIET.test(name) ? name : `${kind === 'photo' ? 'photo' : 'document'}${/\.[a-z\d]{1,5}$/i.exec(name)?.[0].toLowerCase() ?? ''}`);
+export async function meetingFiles(meeting, { sound, documents = [], signer, plain = false }) {
   const { id, title, source, date, segments, names, summary, seal } = meeting;
   const files = [];
   const used = new Set();
@@ -44,7 +53,7 @@ export async function meetingFiles(meeting, { sound, documents = [], signer }) {
     used.add(result.toLowerCase());
     return `${folder}/${result}`;
   };
-  const about = documents.map(({ id: _, meeting: __, blob: ___, text: ____, original: _____, ...facts }) => ({ ...facts, file: free(facts.name, facts.kind === 'photo' ? 'photos' : 'documents') }));
+  const about = documents.map(({ id: _, meeting: __, blob: ___, text: ____, original: _____, ...facts }) => ({ ...facts, file: free(plain ? plainName(facts.name, facts.kind) : facts.name, facts.kind === 'photo' ? 'photos' : 'documents') }));
   const photos = about.filter(({ kind }) => kind === 'photo');
   if (segments.length) files.push({ name: 'transcript.md', blob: new Blob([toMarkdown({ title, source, date, segments, names, marks: meeting.marks, offRecord: meeting.offRecord, photos })]) });
   if (meeting.original) files.push({ name: 'transcript-first-version.md', blob: new Blob([toMarkdown({ title, source, date, segments: meeting.original, names })]) });

@@ -1,10 +1,12 @@
 <!doctype html>
-<html lang="en-GB">
+<html lang="en-GB" class="notranslate" spellcheck="false" writingsuggestions="false">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <!-- The browser itself refuses every other address. The worker isn't covered by this; net.js guards it. -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' blob:; connect-src 'self' https://huggingface.co https://*.hf.co; media-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <!-- Spelling checks, predictions and translations of a browser can send the text to its maker, so they are off. See also start.js. -->
+  <meta name="google" content="notranslate">
+  <!-- The browser itself refuses every other address. The workers aren't covered by this; net.js and sw.js guard them. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' blob:; connect-src 'self'; media-src blob:; worker-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <meta name="referrer" content="no-referrer">
   <meta http-equiv="x-dns-prefetch-control" content="off">
   <meta name="theme-color" content="#0d3835">
@@ -719,6 +721,10 @@
               <button id="folderRead" type="button">Rebuild from this folder</button>
             </div>
           </div>
+          <div class="setting">
+            <label class="check"><input id="fileTitles" class="switch" type="checkbox"> Put the title of the meeting in file names</label>
+            <p class="muted">When this is off, the name is “Thoth” with the date and time, and documents in a ZIP file, such as Word files, get a plain name. Chrome sends the names of many saved files, and of some files inside a ZIP, to Google, to check whether they are safe. Edge can do that with Microsoft. The text and sound are not sent.</p>
+          </div>
         </section>
 
         <section id="storagePane" hidden>
@@ -758,7 +764,7 @@
                 <label class="field">Everything, after days <input id="planAll" type="number" min="1" max="3650" step="1" placeholder="Never"></label>
               </div>
               <p class="muted">Counted from the date of the meeting. Empty is never, and 0 is as soon as you close the meeting. With the names, the audio, the documents and the photos go too, because a voice also tells who someone is. A recording that has no transcript yet keeps its audio. Meetings marked “Keep” are left alone.</p>
-              <label class="field">Names that are always taken out <input id="planOthers" maxlength="5000" placeholder="For example: Anna de Vries, Bram Jansen"></label>
+              <label class="field">Names that are always taken out <input id="planOthers" maxlength="5000" autocomplete="off" placeholder="For example: Anna de Vries, Bram Jansen"></label>
               <label class="check"><input id="planGuess" class="switch" type="checkbox"> Also take out other words that look like a name</label>
               <p class="muted">Taken out are the names you gave the speakers, the names above, e-mail addresses, phone numbers and account numbers. Finding other names is a guess: some can stay, and a place or product can go. So the result is pseudonymous, not certainly anonymous: what someone says can still show who they are.</p>
               <label class="check"><input id="planFiles" class="switch" type="checkbox"> When everything goes, also remove the file that Thoth saved in your folder</label>
@@ -926,6 +932,15 @@ On a computer, all meetings stay in this browser, or in the folder you chose, un
     <form method="dialog">
       <h2 id="exportTitle"></h2>
       <p id="exportText"></p>
+      <div id="exportForSetting" class="setting">
+        <label class="field">For whom
+          <select id="exportFor">
+            <option value="">For me: everything</option>
+            <option value="share">For someone else: without my own notes</option>
+          </select>
+        </label>
+        <p id="exportForHint" class="muted"></p>
+      </div>
       <label class="check"><input id="exportSound" class="switch" type="checkbox" checked> <span id="exportSoundText"></span></label>
       <label class="check"><input id="exportDocuments" class="switch" type="checkbox" checked> With the documents and photos</label>
       <details id="exportLock" class="fold">

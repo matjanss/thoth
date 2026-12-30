@@ -5,7 +5,7 @@ import * as archive from './archive.js';
 import { options } from './archive.js';
 import { guessKind, kindsFor, LARGEST, opensAs, readText } from './documents.js';
 import { $, download, element, icon, megabytes } from './dom.js';
-import { personShown, shortTime } from './format.js';
+import { personShown, quietBase, shortTime } from './format.js';
 import { home } from './home.js';
 import * as meetings from './meetings.js';
 import { countText } from './batches.js';
@@ -420,7 +420,7 @@ function documentList(meeting, files) {
     const open = element('button', file.name, { type: 'button', className: 'quiet', title: type ? t('Open in a new tab') : t('Save a copy to open it in another program') });
     open.onclick = () => {
       if (!type) {
-        download(file.blob, file.name);
+        download(file.blob, options.titles ? file.name : `${quietBase(file.added)}${/\.[^. ]{1,5}$/.exec(file.name)?.[0] ?? ''}`);
         return;
       }
       const url = URL.createObjectURL(new Blob([file.blob], { type }));
@@ -590,6 +590,8 @@ export function exportMeetings(ids) {
   $('exportSound').parentElement.hidden = !bytes;
   $('exportSoundText').textContent = t`With the audio (${megabytes(bytes)})`;
   $('exportWay').hidden = !isPhone;
+  $('exportForSetting').hidden = isPhone;
+  $('exportFor').value = '';
   $('exportLock').open = !isPhone;
   $('exportPassword').value = $('exportAgain').value = '';
   $('exportStatus').textContent = '';
@@ -602,8 +604,12 @@ export function exportMeetings(ids) {
     choice++;
     $('exportStatus').textContent = '';
     $('exportStart').textContent = t('Make the file');
+    $('exportForHint').textContent = $('exportFor').value
+      ? t('The transcript as it is now, the summary, and what you choose below. Your agenda, notes, marks, questions and tags stay out, and so do earlier versions of the text. The audio still has everything that was said.')
+      : t('Also your agenda, notes, marks, questions with their answers, tags, and earlier versions of the text. Choose the other one for a file that you give to someone else.');
   };
-  for (const id of ['exportSound', 'exportDocuments', 'exportPassword', 'exportAgain']) $(id).onchange = reset;
+  reset();
+  for (const id of ['exportFor', 'exportSound', 'exportDocuments', 'exportPassword', 'exportAgain']) $(id).onchange = reset;
   $('exportStart').onclick = async () => {
     if (ready) { // A phone only shares right after a tap, and making the file can take longer than that.
       const { blob, name, before, whole } = ready;
@@ -629,8 +635,9 @@ export function exportMeetings(ids) {
       const chosenNow = choice;
       try {
         const before = some.map((id) => meetings.get(id)).filter(Boolean);
-        const whole = $('exportSound').checked && $('exportDocuments').checked;
-        const made = await archive.pack(some, { sound: $('exportSound').checked, documents: $('exportDocuments').checked, password });
+        const share = $('exportFor').value === 'share';
+        const whole = $('exportSound').checked && $('exportDocuments').checked && !share;
+        const made = await archive.pack(some, { sound: $('exportSound').checked, documents: $('exportDocuments').checked, share, password });
         if (isPhone && chosenNow !== choice) $('exportStatus').textContent = '';
         else if (isPhone) {
           ready = { ...made, before, whole };
@@ -801,6 +808,7 @@ export async function showOptions() {
   $('planCustom').hidden = options.plan === 'off';
   for (const [id, key] of [['planSound', 'sound'], ['planNames', 'names'], ['planAll', 'all']]) $(id).value = days(options[key]);
   $('planOthers').value = options.others;
+  $('fileTitles').checked = options.titles;
   $('planGuess').checked = options.guess;
   $('planFiles').checked = options.files;
   $('planFiles').parentElement.hidden = !app.canPick;

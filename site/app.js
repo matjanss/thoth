@@ -31,7 +31,7 @@ import { addToList, correctSegments, lessonFrom, readList, reword } from './word
 import { lengthText, momentsOf, momentText, turnsBefore } from './moments.js';
 import { agendaOf } from './agenda.js';
 import { askElsewhere, askRequest, findTimes } from './ask.js';
-import { askAllRequest, findPassages, findSources, newestSummaries, passagesOf, readWords, searchRequest, wordsOfQuestion } from './ask-all.js';
+import { askAllRequest, findPassages, findSources, nameless, newestSummaries, passagesOf, readWords, searchRequest, wordsOfQuestion } from './ask-all.js';
 import { changeRequest, cleanChange, IDEAS } from './change.js';
 import { closeDesk, followMeeting, openDesk, pauseDesk } from './desk.js';
 import { fillIn, linesOf } from './notes.js';
@@ -42,7 +42,7 @@ import { canFloat, openFloating } from './floating.js';
 import { dateText, measured, openMinutes, WORDS } from './minutes.js';
 import { countText, isEmpty } from './batches.js';
 import { isPicture, photosOf, photoType, readPhoto, readTime } from './photos.js';
-import { summaryRequest, WRITERS } from './summary.js';
+import { hideNamesIn, summaryRequest, WRITERS } from './summary.js';
 import { chosenKind, chosenLevel, setUpKinds, showChoices, showSummarySettings } from './kinds.js';
 import { summaryBlocks, summarySheets, transcriptBlocks, transcriptSheets } from './exports.js';
 import { toMm, toOpml } from './map-files.js';
@@ -1440,6 +1440,7 @@ $('minutesOpen').addEventListener('click', () => {
     fixed: Boolean(meeting.at),
     files,
     language: $('notes').value,
+    nameFor: archive.fileNameFor,
     taken: (what) => noteTaken(id, what),
     showError,
   });
@@ -2269,7 +2270,11 @@ function aboutFile() {
   const title = meetings.titleOf(meeting);
   return { title, language, date: start ? dateText(start, meeting.at ? current.duration : 0, language) : '', file: { title, language: WORDS[language].code, page: WORDS[language].page } };
 }
-const fileName = (item) => (meetings.titleOf(meetings.get(item.id) ?? item)).replace(/\.[^. ]{1,5}$/, '').replace(/[^\p{L}\p{N}]+/gu, '-');
+const fileName = (item) => {
+  const meeting = meetings.get(item.id) ?? item;
+  return archive.options.titles ? titleInName(meeting) : quietBase(meetings.timeOf(meeting) ?? Date.now());
+};
+const titleInName = (meeting) => meetings.titleOf(meeting).replace(/\.[^. ]{1,5}$/, '').replace(/[^\p{L}\p{N}]+/gu, '-');
 
 $('saveFirst').addEventListener('click', () => {
   $('downloads').open = false;
@@ -2417,19 +2422,35 @@ function follow(ids) {
   }
 }
 
-async function rewrite(id) {
-  const { saved, changed } = meetings.get(id) ?? {};
+// `again` tells that this was tried before, so that the user doesn't get the same message twice.
+async function rewrite(id, again) {
+  const meeting = meetings.get(id);
+  const { saved, changed } = meeting ?? {};
   if (!saved || !folder) return;
   try {
-    if (!(await isAllowed(folder)) || !(await fileExists(folder, saved.name))) return;
+    if (!(await isAllowed(folder)) || !(await fileExists(folder, saved.name))) {
+      if (meeting.anonymised && !again) showError(t`Thoth could not reach “${saved.name}” in “${folder.name}”, so the names are still in that file. Allow the folder again, or delete the file yourself.`);
+      return;
+    }
+    // A name with a title in it can still say who the meeting was about.
+    const wanted = archive.packageName(meeting);
+    const stays = saved.name.startsWith(wanted) || (archive.options.titles && !meeting.anonymised);
+    const name = stays ? saved.name : `${await freeName(folder, wanted, ['.zip'])}.zip`;
     const { blob } = await archive.pack([id]);
-    await writeFile(folder, saved.name, blob);
-    await remember([await fileIn(folder, saved.name)]);
-    await meetings.update(id, { saved: { ...saved, at: changed }, changed: meetings.get(id).changed });
+    await writeFile(folder, name, blob);
+    await remember([await fileIn(folder, name)]);
+    if (!meetings.get(id)) return;
+    await meetings.update(id, { saved: { ...saved, name, at: changed }, changed: meetings.get(id).changed });
+    if (!stays) await deleteFile(folder, saved.name); // Only once the new one is complete
   } catch (error) {
     showError(t`The change could not be saved in “${folder.name}”: ${error.message} It is saved in Thoth.`);
   }
 }
+
+// Files that missed a change, because the folder could not be reached then
+const catchUp = () => {
+  for (const { id, saved, changed } of meetings.all()) if (saved && saved.at < changed) queue(() => rewrite(id, true));
+};
 
 // Only a file that Thoth made, and only if the user asked for it.
 async function removeFile({ saved }) {
@@ -2560,6 +2581,7 @@ $('autoSave').addEventListener('change', async () => {
   lookInFolder();
 });
 $('folderChange').addEventListener('click', changeFolder);
+$('fileTitles').addEventListener('change', () => archive.setOptions({ titles: $('fileTitles').checked }));
 $('keepSaved').addEventListener('change', () => archive.setOptions({ keepSaved: $('keepSaved').checked }));
 $('folderMove').addEventListener('click', async () => {
   if (await askAccess(folder)) saveToFolder(notInFolder());
@@ -2568,6 +2590,7 @@ $('folderRetry').addEventListener('click', async () => {
   showError();
   if (await askAccess(folder)) {
     await saveToFolder(unsaved());
+    catchUp();
     await lookInFolder();
   }
   showFolder();
@@ -2631,7 +2654,7 @@ function showFiles() {
 const TYPE_THIS = t('“Follow the instructions in this file.”');
 
 function saveRequest() {
-  download(buildRequest(), `${$('hideNames').checked ? t('Meeting') : fileName(current)}-to-summarise.md`);
+  download(buildRequest(), `${$('hideNames').checked && archive.options.titles ? t('Meeting') : fileName(current)}-to-summarise.md`);
   noteTaken(current.id, t('Downloaded the transcript for an external AI service'));
 }
 
@@ -3101,11 +3124,12 @@ const askable = () => listedMeetings().filter(({ words }) => words);
 // First the model thinks of words to search for, then Thoth searches, and then the model reads what was found.
 const askAll = (question) => startWriting({ all: true, question, finding: true, ids: askable().map(({ id }) => id) }, () => ({ request: searchRequest(question) }));
 
-async function passagesFor(question, ids, more) {
+async function passagesFor(question, ids, more, hideNames) {
   const list = [];
   for (const id of ids) {
-    const meeting = await meetings.load(id).catch(() => undefined);
-    if (meeting) list.push({ id, title: meetings.titleOf(meeting), when: meetings.timeOf(meeting), passages: passagesOf(meeting) });
+    const found = await meetings.load(id).catch(() => undefined);
+    const meeting = found && { ...found, title: meetings.titleOf(found) };
+    if (meeting) list.push({ id, title: hideNames ? hideNamesIn(meeting.title, meeting.names) : meeting.title, when: meetings.timeOf(meeting), passages: passagesOf(hideNames ? nameless(meeting) : meeting) });
   }
   const words = wordsOfQuestion(question);
   const found = findPassages(list, words, more);
@@ -3205,7 +3229,7 @@ $('askAllForm').addEventListener('submit', async (event) => {
     if (writing) $('askAllQuestion').value = '';
     return;
   }
-  const found = await passagesFor(question, askable().map(({ id }) => id), []);
+  const found = await passagesFor(question, askable().map(({ id }) => id), [], $('hideNames').checked);
   if (!found.length) {
     $('askAllHint').textContent = t('Nothing in these meetings fits this question. Try other words.');
     return;
@@ -3213,7 +3237,7 @@ $('askAllForm').addEventListener('submit', async (event) => {
   try {
     await navigator.clipboard.writeText(askAllRequest(question, found));
     for (const { id } of found) await noteTaken(id, t('Copied passages for an external AI service'));
-    $('askAllHint').textContent = t`Copied, with passages from ${found.length === 1 ? t('1 meeting') : t`${found.length} meetings`}. Thoth sends nothing itself: paste it where you want.`;
+    $('askAllHint').textContent = t`Copied, with passages from ${found.length === 1 ? t('1 meeting') : t`${found.length} meetings`}. Thoth sends nothing itself: paste it where you want.` + ($('hideNames').checked ? t(' The names you gave to speakers are replaced, as set on the Summary tab.') : '');
   } catch {
     showError('The browser did not allow copying.');
   }
@@ -3681,6 +3705,7 @@ checkModel();
   folder ??= await loadFolder().catch(() => undefined);
   showFolder();
   await cleanUp();
+  if (!MOBILE && folder && $('autoSave').value === 'folder') catchUp();
   await lookInFolder();
   await restoreRecordings();
   await dropEmptyBatches();

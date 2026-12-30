@@ -49,7 +49,9 @@ When a web page writes a file to your disk, Chrome can ask Google whether that f
 
 It depends on how the name ends. In the folder for everything, Thoth only uses endings that Chrome doesn't ask about, such as `.json`, `.mp3` and `.txt`. That is why a Word file is called `….docx.txt` there. In our measurement nothing was sent.
 
-**The archive folder does cause this question**, in the stable version too, because it gets ZIP files. Their names hold the title and date of the meeting. To prevent it, switch off *Safe Browsing* in the settings of Chrome, or use the folder for everything instead. We haven't measured downloads, or what Edge does.
+**The archive folder does cause this question**, in the stable version too, because it gets ZIP files. In dev their names no longer hold the title of the meeting: see [File names](#file-names). To prevent the question altogether, switch off *Safe Browsing* in the settings of Chrome, or use the folder for everything instead.
+
+**Downloads** cause it too, if the name ends in `.zip`, `.thoth`, `.docx`, `.odt`, `.ods`, `.mm`, `.opml` or `.srt`. We saw no question for `.md`, `.txt` and `.mp3`. Edge has a check of its own: Microsoft says that it gets the name and address of a download. We haven't measured that.
 
 ### What was tested
 
@@ -58,3 +60,33 @@ In Chromium on Linux: the real window for choosing a folder and the real permiss
 ## Settings > About
 
 Starts with a banner, like the one on the front page on GitHub, in the language of Thoth itself.
+
+## Less that can leak
+
+### File names
+
+Files that you save are now called *Thoth* with the date and time, such as `Thoth 2026-12-30 14.05.zip`, because a browser can send the name of a file to its maker. The title is still inside the file. A browser can also send the names of some files inside a ZIP, so folders in it, and documents such as Word files, get a plain name there too, such as `document.docx`. Thoth still knows their own names when you open the ZIP in it. PDF files, texts and pictures keep their names, because those were not sent. **Put the title of the meeting in file names**, in Settings > Saving, brings the old names back.
+
+A file that is already in your archive folder gets its new name the next time that meeting changes.
+
+### A file for someone else
+
+**Download > Everything** now asks for whom the file is:
+
+- **For me: everything**, as before. That is also your agenda, notes, marks, questions with their answers, tags, and earlier versions of the text.
+- **For someone else: without my own notes** holds the transcript as it is now, the summary, and the audio, documents and photos if you want them. The audio still has everything that was said.
+
+### Names
+
+- After **Remove names**, the file in your archive folder gets a new name too, in case the old one said who the meeting was about. If Thoth can't reach that file, it says so, and tries again when it can.
+- **Replace the names I gave**, on the Summary tab, now also counts when you copy a question about all meetings for an external AI service.
+
+### The browser
+
+- Spelling checks, text prediction and translation by the browser are off in Thoth, because some of them send the text to the maker of the browser. Extensions can still do what you allowed them to do.
+- The page itself can't contact Hugging Face any more. Only the workers that download the models can, and only after your yes.
+- The workers have a rule of their own that makes the browser refuse other sites, like the page already had. It works from the moment that Thoth's copy for offline use is there, which is a few seconds after the first visit.
+- Other sites can't show Thoth inside a page of theirs, from that same moment.
+- When Thoth takes over settings from a folder, it only takes what has the right form. Which signers you recognise stays in your browser, so you confirm them again on another computer.
+
+This was tested in Chromium on Linux, with the real speech model for the download and the transcript. Not tested: Edge, Firefox and Safari.

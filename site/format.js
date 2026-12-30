@@ -123,10 +123,13 @@ const two = (number) => String(number).padStart(2, '0');
 
 // The name for the file of a meeting, without the ending. It starts with the date, so that a folder sorts by time.
 // Leaves out what Windows doesn't allow.
-export function fileBase(title, at) {
+export const fileBase = (title, at) => `${stamp(at)} ${safeName(title, t('Meeting'))}`;
+// The same without the title, because a browser can send the name of a saved file to its maker to have it checked.
+export const quietBase = (at) => `Thoth ${stamp(at)}`;
+function stamp(at) {
   const time = new Date(at);
   const day = [time.getFullYear(), two(time.getMonth() + 1), two(time.getDate())].join('-');
-  return `${day} ${two(time.getHours())}.${two(time.getMinutes())} ${safeName(title, t('Meeting'))}`;
+  return `${day} ${two(time.getHours())}.${two(time.getMinutes())}`;
 }
 
 export const safeName = (name, fallback) => name.replace(/[\p{Cc}<>:"/\\|?*]+/gu, '-').slice(0, 80).replace(/^[-. ]+|[-. ]+$/g, '') || fallback;

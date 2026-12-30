@@ -2,6 +2,7 @@
 // that fit the question, and the model reads only those. The search is by words, which the model may add to.
 import { findTimes, languageOf } from './ask.js';
 import { shortTime, speakerName } from './format.js';
+import { hideNamesIn, withoutNames } from './summary.js';
 import { isCommon, plain } from './labels.js';
 
 const PASSAGE = 110; // Words
@@ -10,6 +11,12 @@ const PER_MEETING = 6;
 const ROOM = 3200; // Words for the model to read
 
 const count = (text) => text.match(/\S+/g)?.length ?? 0;
+
+// A meeting without the names that the user gave to speakers, for an outside service
+export const nameless = (meeting) => ({
+  ...withoutNames(meeting),
+  ...(meeting.summary && { summary: { text: hideNamesIn(meeting.summary.text, meeting.names) } }),
+});
 
 // Cuts a meeting into passages: [{ at, text }], where parts of the summary have no time.
 export function passagesOf({ segments = [], names, summary }) {

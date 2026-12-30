@@ -8,6 +8,9 @@ watchNetwork((contact) => postMessage({ type: 'contact', ...contact })); // For 
 const browserFetch = self.fetch.bind(self);
 let allowed = false;
 
+// The other ways to reach a site. Nothing here needs them. sw.js gives the worker a rule for import(), which can't be removed.
+for (const name of ['XMLHttpRequest', 'WebSocket', 'WebSocketStream', 'WebTransport', 'EventSource', 'Worker', 'SharedWorker']) delete self[name];
+
 export class NoPermission extends Error {}
 
 export function allowDownloads(value) {

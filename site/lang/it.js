@@ -1130,4 +1130,13 @@ export default {
   'The rules at the end are the same for every kind and can’t be changed here. After this come your documents and the transcript.': 'Le regole alla fine sono uguali per ogni tipo e non si possono modificare qui. Seguono i tuoi documenti e la trascrizione.',
   'Write in any language. The summary comes in the language that you choose for it.': 'Scrivi in qualsiasi lingua. Il riassunto è nella lingua che scegli per esso.',
   'Fill in the original text': 'Inserisci il testo originale',
+  'Thoth could not reach “{0}” in “{1}”, so the names are still in that file. Allow the folder again, or delete the file yourself.': 'Thoth non è riuscito a raggiungere “{0}” in “{1}”, quindi i nomi sono ancora in quel file. Consenti di nuovo la cartella oppure elimina tu il file.',
+  ' The names you gave to speakers are replaced, as set on the Summary tab.': ' I nomi che hai dato a chi parla sono sostituiti, come impostato nella scheda Riassunto.',
+  'The transcript as it is now, the summary, and what you choose below. Your agenda, notes, marks, questions and tags stay out, and so do earlier versions of the text. The audio still has everything that was said.': 'La trascrizione com’è adesso, il riassunto e ciò che scegli qui sotto. L’ordine del giorno, le note, i segni, le domande e le etichette restano fuori, e anche le versioni precedenti del testo. Nell’audio c’è ancora tutto ciò che è stato detto.',
+  'Also your agenda, notes, marks, questions with their answers, tags, and earlier versions of the text. Choose the other one for a file that you give to someone else.': 'Anche l’ordine del giorno, le note, i segni, le domande con le risposte, le etichette e le versioni precedenti del testo. Scegli l’altra opzione per un file che dai a qualcun altro.',
+  'Put the title of the meeting in file names': 'Mettere il titolo della riunione nei nomi dei file',
+  'When this is off, the name is “Thoth” with the date and time, and documents in a ZIP file, such as Word files, get a plain name. Chrome sends the names of many saved files, and of some files inside a ZIP, to Google, to check whether they are safe. Edge can do that with Microsoft. The text and sound are not sent.': 'Se è disattivato, il nome è “Thoth” con la data e l’ora, e i documenti in un file ZIP, come i file Word, ricevono un nome neutro. Chrome invia a Google i nomi di molti file salvati, e di alcuni file in uno ZIP, per controllare se sono sicuri. Edge può fare lo stesso con Microsoft. Il testo e l’audio non vengono inviati.',
+  'For whom': 'Per chi',
+  'For me: everything': 'Per me: tutto',
+  'For someone else: without my own notes': 'Per qualcun altro: senza le mie note',
 };

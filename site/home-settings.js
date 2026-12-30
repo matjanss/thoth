@@ -8,7 +8,32 @@ const COPIED = ['options', 'log']; // Of the choices. The others belong to this 
 const PAUSE = 500; // Milliseconds after a change
 const LOG = 200; // Lines, as in meetings.js
 
-const collect = async () => ({ settings: loadSettings(), ...Object.fromEntries(await Promise.all(COPIED.map(async (name) => [name, await loadChoice(name)]))) });
+// Which signers the user recognised stays in this browser. Otherwise a folder could make a stranger look known.
+const withoutTrusted = ({ trusted: _, ...options }) => options;
+const collect = async () => {
+  const [options, log] = await Promise.all(COPIED.map(loadChoice));
+  return { settings: loadSettings(), options: options && withoutTrusted(options), log };
+};
+
+// Only things of the right form, because anyone can have changed the file.
+const isObject = (value) => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+const pick = (object, forms) => Object.fromEntries(Object.entries(forms).filter(([key, fits]) => Object.hasOwn(object, key) && fits(object[key])).map(([key]) => [key, object[key]]));
+const text = (value) => typeof value === 'string';
+const flag = (value) => typeof value === 'boolean';
+const texts = (value) => isObject(value) && Object.values(value).every(text);
+const ITEM = { id: text, name: text, task: text, text, headings: flag, times: flag, levels: texts };
+const isItem = (value) => isObject(value) && text(value.id) && text(value.name) && Object.keys(pick(value, ITEM)).length === Object.keys(value).length;
+const isChange = (value) => value === null || (isObject(value) && Object.keys(pick(value, ITEM)).length === Object.keys(value).length);
+const listOf = (fits) => (value) => Array.isArray(value) && value.every(fits);
+const OPTIONS = {
+  plan: text, sound: text, names: text, all: text, others: text, signer: text,
+  guess: flag, files: flag, labels: flag, keepSaved: flag, titles: flag,
+  categories: listOf((value) => isObject(value) && text(value.name) && text(value.words)),
+  kinds: listOf(isItem), levels: listOf(isItem),
+  builtIn: (value) => isObject(value) && Object.values(value).every((part) => isObject(part) && Object.values(part).every(isChange)),
+};
+export const cleanOptions = (found) => pick(found, OPTIONS);
+export const cleanSettings = (found) => Object.fromEntries(Object.entries(found).filter(([, value]) => ['string', 'number', 'boolean'].includes(typeof value)));
 const isSame = (a, b) => ['settings', ...COPIED].every((name) => JSON.stringify(a[name]) === JSON.stringify(b[name]));
 
 export async function writeSettings() {
@@ -20,10 +45,8 @@ export async function writeSettings() {
 // Takes over what `shelves` has. Resolves to whether the language of the interface changed.
 export async function takeSettings(found) {
   const before = await collect();
-  // Only things of the right form, because anyone can have changed the file.
-  const isObject = (value) => value && typeof value === 'object' && !Array.isArray(value);
-  if (isObject(found.settings)) saveSettings(found.settings);
-  if (isObject(found.options)) await saveChoice('options', found.options);
+  if (isObject(found.settings)) saveSettings(cleanSettings(found.settings));
+  if (isObject(found.options)) await saveChoice('options', { ...cleanOptions(found.options), trusted: (await loadChoice('options'))?.trusted ?? {} });
   const lines = new Map([...(Array.isArray(found.log) ? found.log : []), ...(before.log ?? [])].filter((line) => Number.isFinite(line?.at) && typeof line.text === 'string').map((line) => [`${line.at} ${line.text}`, line]));
   if (lines.size) await saveChoice('log', [...lines.values()].sort((a, b) => b.at - a.at).slice(0, LOG));
   await saveChoice('homeAt', found.at);

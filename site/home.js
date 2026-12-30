@@ -11,7 +11,7 @@ export const SHELVES = ['recordings', 'documents', 'texts', 'meetings']; // In t
 const AT_ONCE = 32; // Files that are read at the same time
 // Chrome asks Google whether a file that a page writes is safe, with its name, size and SHA-256, unless the name ends in one
 // of these (measured in Chromium 159; .json also). So every other file gets .txt behind its own ending.
-const QUIET = /\.(mp3|pdf|txt|md|csv|jpe?g|png|webp|gif)$/i;
+export const QUIET = /\.(mp3|pdf|txt|md|csv|jpe?g|png|webp|gif)$/i;
 const KNOWN = /\.(docx?|xlsx?|pptx?|od[tsp]|heic)$/i;
 
 const isMissing = (error) => ['NotFoundError', 'TypeMismatchError'].includes(error?.name);
