@@ -4,7 +4,7 @@
 
 ## Saving a meeting as a file
 
-Press **Save as file** in the details of a meeting, or **Download > Everything** in a transcript.
+Open a meeting, and press **Download > Everything**.
 
 <img src="images/save-as-file.webp" width="520" alt="Saving a meeting as a file">
 
@@ -13,8 +13,10 @@ You get one ZIP file, which opens on any computer, without Thoth:
 ```
 2026-12-15 10.00 Website relaunch- weekly meeting.zip
 ├── transcript.md
+├── transcript-first-version.md   only if you corrected words
 ├── summary.md
 ├── recording.mp3
+├── photos/
 ├── documents/
 │   ├── Agenda website relaunch.docx
 │   └── …
@@ -30,9 +32,9 @@ Fill in a password of at least 10 characters, and the file is encrypted. It then
 
 ## Saving automatically
 
-Choose in **Settings > General > Save automatically**. This is for computers.
+Choose in **Settings > Saving > Save automatically**. This is for computers.
 
-<img src="images/settings-general.webp" width="560" alt="The settings for saving automatically">
+<img src="images/settings-saving.webp" width="560" alt="The settings for saving automatically">
 
 | Choice | What happens when a transcript is done |
 | --- | --- |
@@ -63,10 +65,40 @@ Press **Add from file** under Recordings, or drop the file on the window. Thoth 
 
 A meeting that you already have is skipped, unless the one in the file is newer. For the switch *I recognise this key*, see [Signatures](privacy.md#signatures).
 
-## From a phone to a computer
+A recording from a phone is transcribed by itself. See [On a phone](phone.md).
 
-<img src="images/phone.webp" width="260" alt="Thoth on a phone"> <img src="images/phone-send.webp" width="260" alt="Sending meetings to a computer">
+## Deleting a file after adding it
 
-1. On the phone, press **Send to a computer**, **Make the file**, and **Share the file** or **Save the file**.
-2. Bring the file over: with AirDrop to a Mac, or with a cable to Windows. By e-mail or cloud, set a password first.
-3. On the computer, open **Recordings** and press **Add from file**.
+When a file is in Thoth, you may not need it in your Downloads folder any more. In Edge and Chrome, Thoth then offers **Delete the file from this computer**. That goes for meetings and photos from your phone, documents and audio files, whether you drop or choose them.
+
+- Thoth only offers it when everything in the file has arrived, and checks that again just before deleting. If the file changed in the meantime, it stays.
+- Your browser asks first whether Thoth may change the file. In Chrome, the button for yes says **Save changes**.
+- Deleting is for good: the file doesn't go to the bin.
+- Of a photo, Thoth keeps a copy of at most 2400 pixels a side, without camera data. Of an audio or video file, it keeps an MP3 of lower quality. Press **Keep** if you want the original.
+- Thoth never offers it for files in your archive folder, or for a meeting file that it can't vouch for, such as one without a signature.
+
+Safari and Firefox don't let a page delete a file. After adding a file with meetings, Thoth reminds you there that you can remove it yourself.
+
+Until 30 December 2026, Thoth had a mistake: sound and photos that came from a ZIP file could be lost if you moved, changed or deleted that ZIP. Thoth now keeps its own copy, and also makes one of what you added before. If it is too late for a meeting, Thoth says so.
+
+## Minutes in Word or PDF
+
+**Download > Minutes** shows minutes with the title, date, attendees, summary, a signature line and the photos. The transcript can go along as an appendix. **Save as Word** makes a `.docx` file, and **Save as ODT** an [OpenDocument](#open-formats) one. **Print or save as PDF** opens the print window of your browser, where you can choose PDF. The headings are in Dutch or English.
+
+## Open formats
+
+Nobody needs a paid program for what comes out of Thoth. Next to Markdown, plain text and subtitles, **Download** has:
+
+| File | What is in it | Opens in |
+| --- | --- | --- |
+| Transcript `.odt` | The text, with speakers, marked moments and photos | LibreOffice, and other programs for OpenDocument |
+| Transcript `.ods` | A row for each turn, with start, end and speaker. Filter on one speaker, or calculate with the times | The same |
+| Summary `.odt` | The summary with its headings, lists and tables | The same |
+| Summary, tables `.ods` | Each table of the summary on its own sheet, such as the action items. Only there if the summary has a table | The same |
+| Minutes `.odt` | The same as the Word file | The same |
+| Mind map `.mm` | The map, to change it further | Freeplane |
+| Mind map `.opml` | The same as an outline | Outliners and mind map programs that read OPML |
+
+OpenDocument is an international standard, ISO/IEC 26300. The headings are in Dutch if the meeting was, and otherwise in English.
+
+It also works the other way: a summary can use the text of `.odt`, `.ods` and `.odp` files that you add to a meeting.

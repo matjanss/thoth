@@ -16,10 +16,11 @@
 | *This browser could not read the audio* | Convert the file to MP3 or WAV with another program |
 | One person appears as two speakers | Give both the same name |
 | Two people appear as one | Click the name above a paragraph and [choose who said it](transcript.md#correcting-who-said-something) |
-| Many wrong words | Choose the language instead of *Automatic*, or try the full [speech model](settings.md#models), and press **Transcribe again** |
+| Many wrong words | Choose the language instead of *Automatic*, or try the full [speech model](settings.md#models), and press **More > Transcribe again**. For names and terms, use a [word list](transcript.md#your-own-word-list) |
 | *Transcription failed*, or the page reloads | Probably too little memory. Close other programs and tabs, and use Nano |
 | *Summaries on this computer are now off* | The browser ran out of memory during a summary. Try a smaller model, with other programs closed |
 | *The browser wants your permission* for a folder | Press **Allow** |
+| One meeting became two recordings | [Merge them](recordings.md#merging-the-parts-of-a-meeting) |
 | Meetings are gone | The browser's data was cleared, or you use another browser or profile. [Rebuild from your archive folder](files.md#rebuilding-from-the-folder), or add a file you saved |
 | *Thoth is open in another tab with an older version* | Close that tab, and reload this one |
 | The page looks wrong after an update | Reload it |
@@ -28,7 +29,6 @@
 
 - **The models make mistakes**, mostly with names, numbers, people who talk at the same time, and people far from the microphone.
 - **Speakers:** at most eight, or eight on each side of a call. Thoth keeps no voice profiles.
-- **Words in the transcript can't be edited** in Thoth.
 - **PDF:** kept with a meeting, but not read for a summary.
 - **Saved files:** at most 4 GB in one ZIP.
 - **Storage belongs to one browser on one computer.** Another browser, another profile and a private window each have their own.
@@ -36,12 +36,31 @@
 
 ### On a phone
 
-- The browser can end the page when memory runs out, above all on an older iPhone with a long recording. Until you stop, a recording is only in memory. For a meeting that matters, use a laptop.
-- The last 20 meetings are kept. There is no archive with search, no automatic saving, and no summary on the device.
+- The phone can stop the microphone when it locks or when you take a call. For a meeting that matters, use a laptop.
+- **Transcribe here** can fail when memory runs out, above all on an older iPhone. The recording stays.
+- The last 20 meetings are kept, and older ones that you haven't sent yet. There is no archive with search, no automatic saving, and no summary on the device. A tablet can have [the full version](phone.md).
 - Only the microphone can be recorded.
 
 ## What has and hasn't been tested
 
 Thoth is a demo. Its functions were tested in Chromium, the basis of Edge and Chrome, for a large part with short and made-up recordings.
 
-Not tested systematically: Edge on Windows, Firefox and Safari, recording real Teams and Webex calls, recording all computer sound, meetings of an hour or more, and archives of many gigabytes. So try it with a short meeting on your own laptop before you rely on it.
+Newer parts, on a computer without a graphics chip:
+
+- Recording with the real speech model: the part off the record is silent in the MP3, and isn't in the text.
+- Questions with Gemma 4 E2B, on a short made-up meeting in English and Dutch.
+- Haiku and what was really said with Gemma 4 E2B, on a few made-up Dutch and English sentences.
+- The Word and OpenDocument files in LibreOffice, and the OpenDocument files with the ODF Validator.
+- The mind map in Freeplane 1.13. The `.opml` file was only checked for its structure.
+- The new kinds of summary with Gemma 4 E2B, on two short made-up meetings.
+- Filling in notes, changing a summary and asking all meetings with Gemma 4 E2B, on a few short made-up meetings. It sometimes left out the action items or the times.
+- The receipt, next to a list of all requests that the browser made.
+- The phone version and the full version on a tablet with the screen sizes of an iPhone and an iPad, not on real ones.
+- Photos from a phone in Chromium, with made-up photos, not with a real phone, AirDrop or its camera.
+- Deleting files after adding them with real files and the real question of the browser, in Chromium on Linux.
+- A recording that is cut off by reloading the page.
+- Every screen in the six languages, for leftover English and texts that don't fit. The translations were written by a language model, and no native speaker has checked them yet.
+- Merging, with short made-up recordings: the sound, the silence in between, the times, the names and the signature.
+- Updating from the version of 29 December 2026 with 31 meetings, their audio, documents, signatures and settings.
+
+Not tested systematically: Edge on Windows, Firefox and Safari, a real iPhone, iPad or Android phone, Microsoft Word itself, the print window, recording real Teams and Webex calls, recording all computer sound, meetings of an hour or more, and archives of many gigabytes. So try it with a short meeting on your own laptop before you rely on it.

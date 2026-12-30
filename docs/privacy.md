@@ -1,12 +1,12 @@
 # Privacy and proof
 
-[Contents](README.md) · Previous: [Files and copies](files.md) · Next: [All settings](settings.md)
+[Contents](README.md) · Previous: [Files and copies](files.md) · Next: [On a phone](phone.md)
 
 Nothing about your meetings leaves your computer unless you take it out yourself. [Architecture](architecture.md#what-goes-over-the-internet) explains exactly what does and doesn't go over the internet.
 
 ## Automatic clean-up
 
-Privacy rules such as the GDPR want personal data kept no longer than needed. Thoth can remove it by itself. Choose in **Settings > Recordings > Remove personal data**. It is off until you do.
+Privacy rules such as the GDPR want personal data kept no longer than needed. Thoth can remove it by itself. Choose in **Settings > Privacy > Remove personal data**. It is off until you do.
 
 <img src="images/settings-clean-up.webp" width="560" alt="The settings for clean-up">
 
@@ -19,9 +19,9 @@ Privacy rules such as the GDPR want personal data kept no longer than needed. Th
 
 - The days count from the date of the meeting.
 - Thoth cleans up while it is open, so otherwise the next time you open it. A meeting that is on screen waits until you close it.
-- When the names go, the audio and the documents go too.
+- When the names go, the audio, the documents and the photos go too.
 - A recording without a transcript keeps its audio, until everything goes.
-- **Keep**, in the details of a meeting, leaves that meeting alone.
+- **Keep**, on the **Details** tab of a meeting, leaves that meeting alone.
 - Files that you saved elsewhere stay. For your archive folder, a switch lets the file go together with the meeting.
 
 If a choice would remove something right away, Thoth asks first:
@@ -32,11 +32,11 @@ If a choice would remove something right away, Thoth asks first:
 
 ## Taking out names
 
-**Remove names**, in the details of a meeting, does it by hand:
+**More > Remove names** does it by hand:
 
 <img src="images/remove-names.webp" width="520" alt="Choosing which names to remove">
 
-Speakers become Speaker 1, Speaker 2 and so on, and other people Person A, Person B. E-mail addresses, phone numbers and account numbers are replaced as well. The audio, the documents and the signature of the recording are removed.
+Speakers become Speaker 1, Speaker 2 and so on, and other people Person A, Person B. E-mail addresses, phone numbers and account numbers are replaced as well. The audio, the documents, the photos and the signature of the recording are removed, and so are the first version of the text, the answers to your questions, and the haiku and translations. The agenda, the notes and the notes with your marks are cleaned too. Your word list stays, so take names out of it yourself.
 
 ![The same transcript without names](images/without-names.webp)
 
@@ -46,17 +46,32 @@ This can't be undone. Finding names is a guess: untick what isn't a person, and 
 
 Thoth signs every recording as soon as it ends, and every file it saves. So you can see later whether anything was changed.
 
-**Check a file**, under Recordings, says it for a ZIP, a `.thoth` file or an MP3:
+**Check a saved copy**, on the **Details** tab of any meeting, says it for a ZIP, a `.thoth` file or an MP3:
 
 <img src="images/check-same.webp" width="480" alt="A file that was not changed"> <img src="images/check-changed.webp" width="480" alt="A file in which one word was changed">
 
-In the details of a meeting, **Check the recording** does the same for the audio in Thoth.
+On the same tab, **Check this recording** does the same for the audio in Thoth.
 
 **What a signature proves:** the files are the same as when they were signed, by the browser that has this key.
 
 **What it doesn't prove:** the time and the name. They come from the computer itself, and nobody else confirms them.
 
 - **For the time:** press **Copy proof** on the day of the meeting, and send that text to the people who were there. It holds the title, date and length, and a unique code of the recording, and nothing that was said. They can confirm later that this recording existed then.
-- **For the name:** every Thoth has its own key, with a short code under **Settings > Recordings > Signing**. When you add a file from someone else, compare the code with theirs, and switch on *I recognise this key*. From then on Thoth names them.
+- **For the name:** every Thoth has its own key, with a short code under **Settings > Privacy > Signing**. When you add a file from someone else, compare the code with theirs, and switch on *I recognise this key*. From then on Thoth names them.
 
 The ZIP file also holds instructions to check it without Thoth, in `signature/how-to-check.txt`.
+
+## The receipt
+
+<img src="images/receipt.webp" width="520" alt="The receipt of a meeting">
+
+**0 bytes of this meeting sent**, on the **Details** tab, opens a receipt. It shows which sites Thoth contacted while it worked on this meeting, for which files, whether any request carried content, and what you copied or downloaded yourself.
+
+Thoth measures this in the page and in its workers. It is Thoth's own statement, not proof by somebody else: [check it yourself](architecture.md#checking-it-yourself) with the network panel of your browser, or by going offline. Not on the receipt:
+
+- the page itself, if you opened it before the recording
+- the download servers of Hugging Face, `*.hf.co`, by name: the browser only reports the first address
+- the refreshing of Thoth's own files for offline use, which the browser does in the background
+- the call, your browser and its extensions, and a folder that is synchronised
+
+If the browser can't report requests, there is no receipt.

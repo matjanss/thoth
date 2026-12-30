@@ -10,7 +10,7 @@ A summary is optional. Open the **Summary** tab of a transcript and choose who w
 | **External AI Service** | Wherever you paste or upload it yourself. Thoth sends nothing |
 | **Nobody, I only want the transcript** | Nowhere |
 
-*This computer* is only there if your computer can do it: a computer (not a phone) with a suitable graphics chip and, in Edge and Chrome, 16 GB of memory. With less memory you can still try it: set **Settings > General > Summaries on this computer** to *On*. Safari and Firefox don't tell how much memory there is, so there Thoth offers it anyway.
+*This computer* is only there if your computer can do it: a computer (not a phone) with a suitable graphics chip and, in Edge and Chrome, 16 GB of memory. With less memory you can still try it: set **Settings > Models > Summaries on this computer** to *On*. Safari and Firefox don't tell how much memory there is, so there Thoth offers it anyway.
 
 ## Choosing what you get
 
@@ -23,6 +23,8 @@ A summary is optional. Open the **Summary** tab of a transcript and choose who w
 | **Decisions list** | One numbered list |
 | **Short summary** | Plain paragraphs |
 | **Follow-up email** | An email to the people who were there. Thoth doesn't send it |
+| **Interview**, **One-to-one**, **Stand-up**, **Retrospective**, **Lecture** | Headings that fit that kind of meeting |
+| **My rough notes, filled in** | [Your own notes](recording.md#your-own-notes), completed from the transcript. Only there if you made notes |
 
 | Detail | |
 | --- | --- |
@@ -30,10 +32,14 @@ A summary is optional. Open the **Summary** tab of a transcript and choose who w
 | **Main points and reasons** | |
 | **Who said what** | Also who proposed something, and who agreed or objected |
 
+What few people need is under **More options**.
+
 - **Language:** that of the meeting, Dutch or English.
 - **Add the time of each passage:** lets you check a point against the audio.
 - **Your own instructions:** for example “put the budget first”. Where they differ from the format, your instructions win.
 - **Use these documents too:** appears if the meeting has [documents](recordings.md#documents) with text that Thoth can read. A template decides the headings, and the summary follows the order of an agenda.
+
+**Make your own kind of summary**, under **More options**, starts from the kind you chose and your own instructions, and keeps the result under a name. **Change this kind** edits or deletes it. Your own kinds stay in this browser.
 
 ## On this computer
 
@@ -45,7 +51,9 @@ You can read along. **Stop** keeps what is there. Afterwards the model also sugg
 
 ![A finished summary](images/summary.webp)
 
-Choose the model with **Change model**:
+Click a time in the summary to listen. **New summary** brings back the choices.
+
+Choose the model in **Settings > Models**:
 
 | Model | Download | Good to know |
 | --- | --- | --- |
@@ -54,6 +62,24 @@ Choose the model with **Change model**:
 | **Gemma 4 E4B** | 4.9 GB | Careful and well written. The slowest, and it can miss small tasks |
 
 These are small models. **Check decisions, names and dates.** A very long meeting may not fit, and then Thoth says so.
+
+## Changing a summary by asking
+
+Type what you want above a summary, such as "shorter", "more formal" or "in Dutch", and press **Change**. The model then rewrites the summary, without reading the transcript again. Switch on **Read the transcript again** to add something that isn't in the summary.
+
+**Undo change** brings back the version before, until you close Thoth. Check decisions and names after a change: a small model can drop something.
+
+## Mind map
+
+![A summary as a mind map](images/map.webp)
+
+**Mind map** above a summary draws the summary as a map. No model is needed for that. **Download > Mind map** saves it as a picture, or as a [file that you can change](files.md#open-formats). The summary needs at least two headings or points.
+
+## Parked points
+
+Meeting notes and stand-ups have a part **Parked**, for what the meeting put off. The next meeting with the same title shows what is still open on its **Details** tab, until you tick it. Dates and numbers in the title don't count. For a meeting you prepared, you see the list before and during the recording if you start it with **Record this meeting**.
+
+This works for summaries that Thoth wrote itself, not for those from an external service.
 
 ## With an external AI service
 

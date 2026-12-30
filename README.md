@@ -22,9 +22,13 @@
 | 🔒 **All local, no cloud** | Speech recognition runs on your own graphics chip. Audio and transcripts are not uploaded |
 | 🚀 **Nothing to install** | Open the page and press Record. No account, no admin rights |
 | 🗣️ **Knows who said what** | Tells up to eight voices apart. You fill in the names |
-| 🌍 **Switches languages with you** | Dutch, English and 12 more, also within one meeting |
+| 🌍 **Switches languages with you** | Dutch, English and 12 more, also within one meeting. Thoth itself speaks six |
 | 🎧 **Records calls too** | Teams or Webex, with your side and theirs as separate tracks (Edge and Chrome) |
-| ✨ **Summaries on your laptop** | Notes, decisions and action items, written by a model on your own computer, if it has enough memory |
+| ✨ **Summaries on your laptop** | Notes, decisions, action items and a mind map, written by a model on your own computer, if it has enough memory |
+| 💬 **Answers questions** | About one meeting or all of them, with the time where it was said |
+| 🤫 **Off the record** | One key, and nothing is recorded until you press it again |
+| 📱 **Phone in your pocket** | Record or take photos with your phone, and work on your computer |
+| 📄 **Minutes in your format** | Word, PDF or OpenDocument, with the photos of the whiteboard |
 | 🔎 **Finds it again** | Search in everything that was said, with tags, categories and documents |
 | 🧹 **Forgets on time** | Removes audio, names or whole meetings after the number of days you choose |
 | ✍️ **Shows if it was changed** | Every recording and file is signed, and anyone can check it |
@@ -53,10 +57,10 @@ You don't have to take our word for it. [The architecture page](docs/architectur
 ## Start in a minute
 
 1. Open **[matjanss.github.io/thoth](https://matjanss.github.io/thoth/)** in Edge or Chrome, or in Firefox or Safari on a Mac.
-2. Press **Download models**. It is 450 to 630 MB, once.
+2. Press **Set up**, and then **Download**. It is 450 to 630 MB, once.
 3. Press **Record**, and start talking.
 
-The **[manual](docs/README.md)** has the rest: [recording a call](docs/recording.md), [correcting speakers](docs/transcript.md), [summaries](docs/summaries.md), [saving and moving meetings](docs/files.md), [privacy](docs/privacy.md) and [what to do when something goes wrong](docs/problems.md).
+The **[manual](docs/README.md)** has the rest: [recording a call](docs/recording.md), [correcting speakers](docs/transcript.md), [summaries](docs/summaries.md), [saving and moving meetings](docs/files.md), [using your phone](docs/phone.md), [privacy](docs/privacy.md) and [what to do when something goes wrong](docs/problems.md).
 
 > Thoth is a demo. Its models make mistakes, so check names, numbers and decisions against the audio. See [what has and hasn't been tested](docs/problems.md#what-has-and-hasnt-been-tested).
 

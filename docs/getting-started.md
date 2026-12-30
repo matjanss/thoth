@@ -8,7 +8,7 @@
 | --- | --- |
 | Windows | Edge or Chrome |
 | Mac | Edge, Chrome, Firefox or Safari |
-| iPhone | Safari, with [limits](problems.md#on-a-phone) |
+| Phone or tablet | Safari or Chrome, as a [recorder](phone.md) |
 
 Thoth uses the graphics chip of your computer through WebGPU, a feature of current browsers. Without it, transcribing would be far too slow, so Thoth then says that it can't work:
 
@@ -24,19 +24,19 @@ Only Edge and Chrome can record the sound of a call, and save to a folder you ch
 
    ![The start screen](images/start.webp)
 
-2. Press **Download models**, at the bottom left. Thoth first says what it wants to download, from where, and what the other side gets to see:
+2. Press **Set up**. That opens **Settings > Models**, where you press **Download**. Thoth first says what it wants to download, from where, and what the other side gets to see:
 
    <img src="images/ask-download.webp" width="520" alt="The question before a download">
 
-3. Press **Download**. It is about 450 to 630 MB, depending on your graphics chip. This is needed once.
+3. Press **Download** once more. It is about 450 to 630 MB, depending on your graphics chip. This is needed once.
 
    <img src="images/downloading.webp" width="320" alt="The progress of the download">
 
-When the dot next to the model turns green, Thoth is ready. If you skip this step, Thoth asks as soon as you press Record.
+When **Settings > Models** says that the model is loaded, Thoth is ready. If you skip this step, Thoth asks as soon as you press Record.
 
 ## Your first transcript
 
-- **With a sample:** press **Try a sample**. Thoth asks before it downloads a short English recording of 0.3 MB.
+- **With a sample:** press **Try a sample**. It is a minute and a half of a real meeting in English, and comes with Thoth.
 - **With your own voice:** press **Record**, allow the microphone, say something, and press **Stop recording**.
 - **With a recording you have:** drop the audio or video file on the window.
 
@@ -53,3 +53,11 @@ To have Thoth in a window of its own, use *Install* or *Apps* in the menu of Edg
 Thoth follows the light or dark appearance of your computer:
 
 ![Thoth in dark mode](images/dark.webp)
+
+## Your own language
+
+![Thoth in Dutch](images/languages.webp)
+
+Thoth itself speaks Dutch, English, French, German, Italian and Spanish. It follows the language of your browser, and English if that is another one. To choose, go to **Settings > Language**. Thoth then opens again in that language. Dates, numbers and prices follow it too.
+
+It changes the interface only. Your transcripts and summaries stay in their own language, and so do the names you gave. The headings in minutes and OpenDocument files, the bingo phrases, the words that point to a category, and this manual are not translated.

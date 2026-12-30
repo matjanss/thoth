@@ -1,40 +1,23 @@
 # All settings
 
-[Contents](README.md) · Previous: [Privacy and proof](privacy.md) · Next: [Problems and limits](problems.md)
+[Contents](README.md) · Previous: [Extras](extras.md) · Next: [Problems and limits](problems.md)
 
-What to record, the language, the text style and the time limit are under the Record button. See [Recording](recording.md#before-you-start). Everything else is under **Settings**, at the top of the side panel.
+What to record, the language, the text style and the time limit are under the Record button. See [Recording](recording.md#before-you-start). Everything else is under **Settings**, at the bottom of the side panel.
 
 Some settings can't be changed while Thoth records or transcribes.
 
-## General
+## Recording
 
-<img src="images/settings-general.webp" width="560" alt="General settings">
+<img src="images/settings-recording.webp" width="560" alt="The settings for recording">
 
 | Setting | At first | |
 | --- | --- | --- |
+| **Show the text while recording** | Off | See [Text while you record](recording.md#text-while-you-record) |
+| **Notice when nobody talks** | On | See [When nobody talks](recording.md#when-nobody-talks) |
+| **Say so when my side of a call talks without a break** | Off | After 3, 6 or 10 minutes |
 | **Show the “Open a file” button** | Off | Dropping a file always works |
-| **Save automatically** | Off | See [Files and copies](files.md#saving-automatically). Not on a phone |
-| **Also keep saved meetings in Thoth** | On | Only with an archive folder |
-| **Change folder** | | Choose another archive folder |
-| **Save the meetings that aren't there yet** | | Puts older meetings in the folder too |
-| **Rebuild from this folder** | | Reads all meetings in the folder |
-| **Summaries on this computer** | Automatic | *Automatic* offers it if your computer has enough memory. *On* offers it with less as well. *Off* hides it |
-
-## Recordings
-
-This tab is only there on a computer.
-
-| Setting | At first | |
-| --- | --- | --- |
-| **Remove personal data** | Off | See [Automatic clean-up](privacy.md#automatic-clean-up) |
-| **Names that are always taken out** | Empty | Used by the clean-up and by *Remove names* |
-| **Also take out other words that look like a name** | On | Only for the automatic clean-up |
-| **When everything goes, also remove the file in your folder** | Off | Only in Edge and Chrome |
-| **Choose a category and tags for new meetings** | On | See [Categories and tags](recordings.md#categories-and-tags) |
-| **Categories and their words** | Nine categories | Rename, remove or add categories |
-| **Your name or that of this computer** | Empty | Is part of every signature you make from then on |
-| **Ask the browser to keep them** | | Asks the browser not to delete the recordings by itself when the disk is full |
-| **What was removed** | | The last 200 lines |
+| **Keep photos in this phone's own photos too** | On | Only on a phone. See [On a phone](phone.md#photos-in-the-phones-own-photos-too) |
+| **Use the full version on this tablet** | Off | Only on a tablet |
 
 ## Models
 
@@ -51,15 +34,50 @@ This tab is only there on a computer.
 
 The mistakes are from the tests of Cohere, the maker. Nano is a good start. Try the full model if Dutch and English are mixed, or if people sit far from the microphone, on a laptop with plenty of memory.
 
-**Summary model:** see [Summaries](summaries.md#on-this-computer).
+**Summaries on this computer** is *Automatic* at first, which offers it if your computer has enough memory. *On* offers it with less as well. *Off* hides it. For the summary model, see [Summaries](summaries.md#on-this-computer).
 
 **Stored in this browser** lists the models you have downloaded. **Remove** frees the space. Thoth asks again before it downloads a model a second time.
 
-## Advanced
+## Word list
 
-<img src="images/settings-advanced.webp" width="560" alt="Text while recording">
+Names and terms that Thoth should write your way. See [Your own word list](transcript.md#your-own-word-list).
 
-**Show the text while recording** is off at first. See [Text while you record](recording.md#text-while-you-record).
+## Categories
+
+| Setting | At first | |
+| --- | --- | --- |
+| **Choose a category and tags for new meetings** | On | See [Categories and tags](recordings.md#categories-and-tags) |
+| **Categories and the words that point to them** | Nine categories | Rename, remove or add categories |
+
+## Saving
+
+| Setting | At first | |
+| --- | --- | --- |
+| **Save automatically** | Off | See [Files and copies](files.md#saving-automatically). Not on a phone |
+| **Also keep saved meetings in Thoth** | On | Only with an archive folder |
+| **Change folder** | | Choose another archive folder |
+| **Save the meetings that aren't there yet** | | Puts older meetings in the folder too |
+| **Rebuild from this folder** | | Reads all meetings in the folder |
+| **Ask the browser to keep them** | | Asks the browser not to delete the recordings by itself when the disk is full |
+
+## Privacy
+
+| Setting | At first | |
+| --- | --- | --- |
+| **Remove personal data** | Off | See [Automatic clean-up](privacy.md#automatic-clean-up) |
+| **Names that are always taken out** | Empty | Used by the clean-up and by *Remove names* |
+| **Also take out other words that look like a name** | On | Only for the automatic clean-up |
+| **When everything goes, also remove the file in your folder** | Off | Only in Edge and Chrome |
+| **Your name or that of this computer** | Empty | Is part of every signature you make from then on |
+| **What was removed** | | The last 200 lines |
+
+## Extras
+
+Bingo, the price and other fun, all off at first. See [Extras](extras.md).
+
+## Language
+
+The language of Thoth itself. See [Your own language](getting-started.md#your-own-language).
 
 ## About
 

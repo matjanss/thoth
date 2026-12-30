@@ -36,6 +36,8 @@ To promote dev, put the full hash of the tested commit in `STABLE` and push that
 The browser lets both versions reach the same storage. `site/edition.js` gives dev its own names, so it can't change the
 stable version's transcripts, settings, models or offline copy. Anything new that is stored must use it too.
 
+This manual describes stable. Describe what is only in dev on a page `docs/new-in-dev.md`, and move it to the other pages at the promotion. `docs/screenshots.mjs` makes the pictures of the dev version.
+
 In the repository,
 **Settings → Pages → Source** must be set to **GitHub Actions**.
 
@@ -58,6 +60,6 @@ below, which others made: each keeps the licence named with it. The [notices](..
   [wasm-media-encoders](https://github.com/arseneyr/wasm-media-encoders) (MIT)
 - [Schibsted Grotesk](https://github.com/schibsted/schibsted-grotesk), the typeface, in `site/fonts` (SIL Open Font License 1.1)
 - The [price of bitterballen in Den Haag](https://www.horecapi.nl/en/prices/bitterballen/den-haag) by Horecapi, in `site/price.json` ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)).
-  Changed: only the last median is used. The GitHub workflow fetches it every Monday and at every push, with `scripts/get-price.mjs`, for dev only. If that fails, the price in the repository stays. GitHub stops such weekly runs after 60 days without activity in the repository.
+  Changed: only the last median is used. The GitHub workflow fetches it every Monday and at every push, with `scripts/get-price.mjs`. If that fails, the price in the repository stays. GitHub stops such weekly runs after 60 days without activity in the repository.
 - The sample, `site/sample.mp3`: 88 seconds of meeting IS1008b (from 16:31) of the [AMI Meeting Corpus](https://groups.inf.ed.ac.uk/ami/corpus/),
   [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Changed: cut out, made evenly loud, and saved as MP3.

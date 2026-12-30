@@ -1,6 +1,6 @@
 // Makes the pictures in docs/images, with a made-up meeting and stand-ins for the models. So no model is downloaded.
-// The site here is the dev version. Until it is promoted, only make the pictures that start with "new-", because the other
-// ones belong to the pages about the stable version.
+// The site here is the dev version, and the manual describes the stable one. So give the picture of something that is only in
+// dev a name that starts with "new-", and don't make the others again until dev is promoted.
 // Usage: scripts/get-libraries.sh, then node docs/screenshots.mjs [names of pictures]
 // Needs Playwright with Chromium, and Python with Pillow to make the files small.
 import { execFileSync } from 'node:child_process';
@@ -425,7 +425,7 @@ if (wants('window', 'transcript', 'download-menu', 'who-said-this', 'select-word
   await picture(page, 'transcript', { part: 'main' });
   await page.click('#downloads summary');
   await settle(page);
-  await picture(page, 'download-menu', { clip: { x: 860, y: 0, width: 500, height: 480 } });
+  await picture(page, 'download-menu', { clip: { x: 700, y: 0, width: 660, height: 590 } });
   await page.keyboard.press('Escape');
   await page.click('#downloads summary');
   await page.click('#downloads summary');
@@ -565,6 +565,22 @@ with zipfile.ZipFile(sys.argv[1]) as old, zipfile.ZipFile(sys.argv[2], 'w', zipf
   }
 }
 
+if (wants('merge')) {
+  const { page, ids } = await open();
+  // A second part that began three minutes after the first was stopped
+  await page.evaluate(async ([first, second]) => {
+    const { get, update } = await import('./meetings.js');
+    const { at, duration } = get(first);
+    await update(second, { at: at + 1000 * (duration + 180), title: undefined, source: `Recording ${new Date(at + 1000 * (duration + 180)).toLocaleString()}` });
+  }, [ids[0], ids[2]]);
+  await page.click('#libraryOpen');
+  for (const title of ['weekly meeting', 'Recording 15']) await page.locator('#meetings li', { hasText: title }).first().locator('input').check();
+  await page.click('#markedMerge');
+  await page.waitForSelector('#mergeDialog[open]');
+  await settle(page);
+  await picture(page, 'merge', { part: '#mergeDialog', pad: 24 });
+}
+
 if (wants('writing-summary')) {
   const { page } = await open();
   await page.click('#history .open >> nth=2');
@@ -593,30 +609,14 @@ if (wants('dark')) {
   await picture(page, 'dark');
 }
 
-if (wants('phone', 'phone-send')) {
+if (wants('phone-send')) {
   const { page } = await open({ phone: true, width: 390, height: 844 });
-  await picture(page, 'phone');
   await page.click('#sendAll');
   await settle(page);
   await picture(page, 'phone-send');
 }
 
-// What is new in the dev version
-if (wants('new-summary', 'new-details', 'new-recordings')) {
-  const { page } = await open();
-  await page.click('#libraryOpen');
-  await page.locator('.meeting', { hasText: 'weekly meeting' }).click();
-  await settle(page, 500);
-  await picture(page, 'new-recordings');
-  await page.click('#info .primary');
-  await page.click('#summaryTab');
-  await settle(page, 700);
-  await picture(page, 'new-summary');
-  await page.click('#detailsTab');
-  await settle(page);
-  await picture(page, 'new-details');
-}
-if (wants('new-ask-all')) {
+if (wants('ask-all')) {
   const { page } = await open();
   await page.click('#libraryOpen');
   await page.click('#askAllOpen');
@@ -624,9 +624,9 @@ if (wants('new-ask-all')) {
   await page.click('#askAllGo');
   await page.waitForSelector('#allAnswers .sources');
   await settle(page, 500);
-  await picture(page, 'new-ask-all', { part: '#askAll', pad: 12 });
+  await picture(page, 'ask-all', { part: '#askAll', pad: 12 });
 }
-if (wants('new-brief', 'new-desk')) {
+if (wants('brief', 'desk')) {
   const { page, ids } = await open({ height: 1000 });
   await page.evaluate(async ([last, next]) => {
     const { update } = await import('./meetings.js');
@@ -635,7 +635,7 @@ if (wants('new-brief', 'new-desk')) {
   await page.click('#libraryOpen');
   await page.locator('.meeting', { hasText: 'go or no-go' }).dblclick();
   await settle(page, 700);
-  await picture(page, 'new-brief', { part: 'main' });
+  await picture(page, 'brief', { part: 'main' });
   await page.setViewportSize({ width: 1360, height: 850 });
   await page.click('#noTextGo');
   await page.waitForSelector('#desk', { state: 'visible' });
@@ -643,9 +643,9 @@ if (wants('new-brief', 'new-desk')) {
   await page.fill('#notepad', 'pages ok?\ntest server thursday');
   await page.click('#agendaNext');
   await settle(page, 4000);
-  await picture(page, 'new-desk');
+  await picture(page, 'desk');
 }
-if (wants('new-transcript', 'new-ask', 'new-bingo', 'new-receipt')) {
+if (wants('moments', 'ask', 'bingo', 'receipt')) {
   const { page, ids } = await open({ settings: { bingo: true, price: true, phrases: 'launch\nnewsletter\nthe search\nserver\nphone\nweek\nsynergy\ncustomers\nbudget' } });
   await page.evaluate(async (id) => {
     const { load, save, get } = await import('./meetings.js');
@@ -659,7 +659,7 @@ if (wants('new-transcript', 'new-ask', 'new-bingo', 'new-receipt')) {
   await settle(page, 700);
   await page.evaluate(() => document.querySelector('.moment').scrollIntoView({ block: 'center' }));
   await page.locator('#transcript > p').nth(9).hover();
-  await picture(page, 'new-transcript', { part: 'main' });
+  await picture(page, 'moments', { part: 'main' });
   await page.click('#detailsTab');
   await page.locator('#details button', { hasText: 'sent' }).click();
   await settle(page);
@@ -667,24 +667,24 @@ if (wants('new-transcript', 'new-ask', 'new-bingo', 'new-receipt')) {
     const text = document.getElementById('receipt');
     text.textContent = text.textContent.replace(host, 'matjanss.github.io');
   }, new URL(home).host);
-  await picture(page, 'new-receipt', { part: '#receiptDialog', pad: 24 });
+  await picture(page, 'receipt', { part: '#receiptDialog', pad: 24 });
   await page.keyboard.press('Escape');
   await page.click('#askTab');
   await settle(page);
-  await picture(page, 'new-ask', { part: 'main' });
+  await picture(page, 'ask', { part: 'main' });
   await page.click('#funTab');
   await settle(page);
-  await picture(page, 'new-bingo', { part: '#funView' });
+  await picture(page, 'bingo', { part: '#funView' });
 }
-if (wants('new-map')) {
+if (wants('map')) {
   const { page } = await open({ height: 1300 });
   await page.click('#history .open >> nth=0');
   await page.click('#summaryTab');
   await page.click('#mapToggle');
   await settle(page);
-  await picture(page, 'new-map', { part: '#summaryMap', pad: 12 });
+  await picture(page, 'map', { part: '#summaryMap', pad: 12 });
 }
-if (wants('new-fun')) {
+if (wants('fun')) {
   const { page, ids } = await open({ settings: { haiku: true, said: true, fortune: true, directness: 'rotterdam' } });
   await page.evaluate(async (id) => {
     const { load, save } = await import('./meetings.js');
@@ -699,30 +699,30 @@ if (wants('new-fun')) {
   await page.click('#cookieGo');
   await settle(page, 700);
   await page.evaluate(() => (document.getElementById('funView').scrollTop = 0));
-  await picture(page, 'new-fun', { part: 'main' });
+  await picture(page, 'fun', { part: 'main' });
 }
-if (wants('new-languages')) {
+if (wants('languages')) {
   const { page } = await open({ settings: { interface: 'nl' } });
   await page.click('#history .open >> nth=0');
   await settle(page, 700);
-  await picture(page, 'new-languages');
+  await picture(page, 'languages');
 }
 
-if (wants('new-phone', 'new-phone-recording', 'new-phone-stopped')) {
+if (wants('phone', 'phone-recording', 'phone-stopped')) {
   const { page } = await open({ phone: true, ready: false, width: 390, height: 780 });
   await page.evaluate(() => Object.defineProperty(navigator, 'wakeLock', { value: { request: async () => Object.assign(new EventTarget(), { release: async () => {} }) } }));
-  await picture(page, 'new-phone');
+  await picture(page, 'phone');
   await page.click('#record');
   await page.waitForTimeout(5000);
   await page.click('#mark');
   await page.waitForTimeout(4000);
-  await picture(page, 'new-phone-recording');
+  await picture(page, 'phone-recording');
   await page.click('#recordStop');
   await page.waitForSelector('#sendOne', { state: 'visible' });
   await page.waitForTimeout(500);
-  await picture(page, 'new-phone-stopped');
+  await picture(page, 'phone-stopped');
 }
-if (wants('new-batch', 'new-match')) {
+if (wants('batch', 'match')) {
   // A whiteboard, as if photographed
   const board = (page, lines) => page.evaluate(async (list) => {
     const canvas = document.createElement('canvas');
@@ -740,7 +740,7 @@ if (wants('new-batch', 'new-match')) {
     const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg'));
     return [...new Uint8Array(await blob.arrayBuffer())];
   }, lines).then((bytes) => Buffer.from(bytes));
-  if (wants('new-batch')) {
+  if (wants('batch')) {
     const { page } = await open({ phone: true, ready: false, width: 390, height: 780 });
     await page.click('#takePhotos');
     await page.click('#markNow');
@@ -750,9 +750,9 @@ if (wants('new-batch', 'new-match')) {
     await page.waitForSelector('#transcript figure img');
     await page.evaluate(() => scrollTo(0, 0));
     await settle(page, 500);
-    await picture(page, 'new-batch');
+    await picture(page, 'batch');
   }
-  if (wants('new-match')) {
+  if (wants('match')) {
     const { page, ids } = await open();
     await page.evaluate(async (id) => {
       const { get } = await import('./meetings.js');
@@ -762,17 +762,17 @@ if (wants('new-batch', 'new-match')) {
     }, ids[0]);
     await page.waitForSelector('#matchDialog', { state: 'visible' });
     await settle(page, 500);
-    await picture(page, 'new-match', { part: '#matchDialog', pad: 24 });
+    await picture(page, 'match', { part: '#matchDialog', pad: 24 });
   }
 }
-if (wants('new-off-record')) {
+if (wants('off-record')) {
   const { page } = await open({ filled: false, settings: { price: true } });
   await page.click('#record');
   await settle(page, 9000);
   await page.keyboard.press('m');
   await page.click('#off');
   await settle(page, 4000);
-  await picture(page, 'new-off-record');
+  await picture(page, 'off-record');
 }
 
 // The header of the front page on GitHub

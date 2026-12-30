@@ -34,7 +34,9 @@ jobs:
         with:
           fetch-depth: 0
       - run: scripts/build.sh "$RUNNER_TEMP/pages"
-      - run: node scripts/get-price.mjs "$RUNNER_TEMP/pages/dev/price.json"
+      - run: |
+          node scripts/get-price.mjs "$RUNNER_TEMP/pages/dev/price.json"
+          cp "$RUNNER_TEMP/pages/dev/price.json" "$RUNNER_TEMP/pages/price.json"
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
