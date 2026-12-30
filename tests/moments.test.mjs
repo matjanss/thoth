@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { around, lengthText, momentsOf, turnsBefore } from '../site/moments.js';
 import { toMarkdown } from '../site/format.js';
 import { summaryRequest, withoutNames } from '../site/summary.js';
+import { KINDS, LEVELS } from '../site/summary-kinds.js';
 import { withoutPeople } from '../site/privacy.js';
 
 const meeting = {
@@ -31,7 +32,7 @@ test('the transcript shows them between the turns', () => {
 });
 
 test('a summary covers what was marked, and hidden names hide the notes', () => {
-  const options = { style: 'notes', detail: 'normal', language: '', times: true, own: '' };
+  const options = { kind: KINDS.notes, level: LEVELS.normal, language: '', times: true, own: '' };
   const request = summaryRequest(meeting, options);
   assert.match(request, /# Marked moments\n\n- \[00:16\] Tell Anna: “.*in May\.”/);
   assert.doesNotMatch(summaryRequest({ ...meeting, marks: [] }, options), /[Mm]arked/);

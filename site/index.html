@@ -460,7 +460,7 @@
           <div class="pair">
             <label class="field">Written by <select id="writer"></select></label>
             <label class="field summaryOption">Kind of summary <select id="style"></select></label>
-            <label class="field summaryOption">Detail <select id="detail"></select></label>
+            <label class="field summaryOption">Detail level <select id="detail"></select></label>
             <label class="field summaryOption">Language
               <select id="notes">
                 <option value="">That of the meeting</option>
@@ -484,10 +484,7 @@
               <label class="field">Your own instructions (optional)
                 <textarea id="own" rows="3" maxlength="2000" placeholder="For example: put the budget first, and keep it under one page"></textarea>
               </label>
-              <div class="row">
-                <button id="kindNew" type="button">Make your own kind of summary</button>
-                <button id="kindChange" type="button" hidden>Change this kind</button>
-              </div>
+              <div class="row"><button id="kindsOpen" type="button">Change the kinds and detail levels</button></div>
             </div>
           </details>
           <div class="row summaryOption">
@@ -573,6 +570,7 @@
         <div id="paneTabs" role="group" aria-label="Settings">
           <button type="button" data-pane="recording">Recording</button>
           <button type="button" data-pane="models">Models</button>
+          <button type="button" data-pane="summary" data-computer>Summary</button>
           <button type="button" data-pane="words" data-computer>Word list</button>
           <button type="button" data-pane="categories" data-computer>Categories</button>
           <button type="button" data-pane="saving" data-computer>Saving</button>
@@ -658,6 +656,26 @@
             <dt>Total, with the page itself</dt><dd id="stored"></dd>
             <dt>Graphics chip</dt><dd id="gpu">Shown once the models are loaded</dd>
           </dl>
+        </section>
+
+        <section id="summaryPane" hidden>
+          <p class="muted">A summary is made from three things: the kind says what has to be in it, the detail level says how much, and Thoth adds fixed rules, such as not making anything up. The texts that come with Thoth are in English, and you can write yours in any language. They are kept in this browser, and only change new summaries.</p>
+          <h3>Kinds of summary</h3>
+          <div>
+            <ul id="kindList" class="items"></ul>
+            <div class="row">
+              <button id="kindAdd" type="button">Add a kind of summary</button>
+              <button id="kindsReset" type="button" class="quiet" hidden>Put back the original kinds</button>
+            </div>
+          </div>
+          <h3>Detail levels</h3>
+          <div>
+            <ul id="levelList" class="items"></ul>
+            <div class="row">
+              <button id="levelAdd" type="button">Add a detail level</button>
+              <button id="levelsReset" type="button" class="quiet" hidden>Put back the original levels</button>
+            </div>
+          </div>
         </section>
 
         <section id="wordsPane" hidden>
@@ -889,15 +907,39 @@ On a computer, all meetings stay in this browser until you remove them, or until
   <dialog id="kindDialog" class="wide" aria-labelledby="kindTitle">
     <form method="dialog">
       <h2 id="kindTitle"></h2>
-      <label class="field">Name <input id="kindName" maxlength="60" required autocomplete="off" placeholder="For example: Board report"></label>
-      <label class="field">What has to be in it
-        <textarea id="kindText" rows="10" maxlength="6000" required></textarea>
+      <label class="field">Name <input id="kindName" maxlength="60" required autocomplete="off"></label>
+      <label class="field onlyKind">The task, in one sentence
+        <textarea id="kindTask" rows="2" maxlength="600" placeholder="For example: Write a report of this meeting for the board"></textarea>
       </label>
-      <p class="muted">Write one part per line, as the heading, a colon, and what belongs there. Write it in any language: the summary follows the language that you choose for it.</p>
+      <label class="field"><span id="kindTextLabel"></span>
+        <textarea id="kindText" maxlength="6000" required></textarea>
+      </label>
+      <p id="kindTextHint" class="muted">One or two sentences that go along with every kind of summary, such as “Give only the numbers and who named them”. Where a kind asks for something else, the kind wins.</p>
+      <div class="setting onlyKind">
+        <label class="check"><input id="kindHeadings" class="switch" type="checkbox"> Every line is a part with its own heading</label>
+        <p class="muted">Write the heading, a colon, and what belongs there: “Risks: what can go wrong, and who watches it”. When this is off, the text is one instruction, for example for a table or an email.</p>
+      </div>
+      <label class="check onlyKind"><input id="kindNoTimes" class="switch" type="checkbox"> Never add the times of the passages, as in an email</label>
+      <details id="kindSome" class="fold onlyKind">
+        <summary>Another text for one detail level</summary>
+        <div>
+          <p class="muted">What you write here replaces “What has to be in it” when that level is chosen.</p>
+          <div id="kindLevels"></div>
+        </div>
+      </details>
+      <details id="kindWhole" class="fold">
+        <summary>Read everything the model is told</summary>
+        <div>
+          <label class="field"><span id="kindTryLabel"></span> <select id="kindTry"></select></label>
+          <pre id="kindRequest" translate="no"></pre>
+          <p class="muted">The rules at the end are the same for every kind and can’t be changed here. After this come your documents and the transcript.</p>
+        </div>
+      </details>
+      <p class="muted">Write in any language. The summary comes in the language that you choose for it.</p>
       <div class="row">
         <button id="kindSave" value="save" class="primary">Save</button>
         <button value="" formnovalidate>Cancel</button>
-        <button id="kindDelete" value="delete" class="quiet" formnovalidate>Delete this kind</button>
+        <button id="kindOriginal" type="button" class="quiet">Fill in the original text</button>
       </div>
     </form>
   </dialog>

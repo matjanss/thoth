@@ -341,7 +341,7 @@ async function picture(page, name, { part, clip, marks = [], pad = 0 } = {}) {
       mark.textContent = number;
       const x = { left: box.left - 9, right: box.right - 15, middle: box.left + box.width / 2 - 12 }[side];
       Object.assign(mark.style, { position: 'fixed', zIndex: 99, left: `${Math.max(3, x + shift)}px`, top: `${Math.max(3, box.top - 9)}px`, width: '24px', height: '24px', borderRadius: '50%', background: '#f5b942', color: '#2b1d00', font: '700 13px/24px sans-serif', textAlign: 'center', boxShadow: '0 0 0 2px #fff, 0 2px 6px #0006' });
-      document.body.append(mark);
+      (document.querySelector(selector).closest('dialog') ?? document.body).append(mark); // An open dialog covers the rest.
     }
   }, marks);
   const file = join(temp, `${name}.png`);
@@ -563,6 +563,69 @@ with zipfile.ZipFile(sys.argv[1]) as old, zipfile.ZipFile(sys.argv[2], 'w', zipf
     await settle(other);
     await picture(other, 'add-from-file', { part: '#importDialog', pad: 24 });
   }
+}
+
+// The texts behind a summary
+if (wants('new-summary-settings', 'new-kind', 'new-kind-levels', 'new-kind-whole', 'new-kind-original', 'new-level', 'new-summary-choices')) {
+  const { page } = await open({ height: 1000 });
+  const add = async (button, values) => {
+    await page.click(button);
+    for (const [id, value] of Object.entries(values)) await page.fill(`#${id}`, value);
+  };
+  await page.click('#history .open >> nth=0');
+  await page.click('#settingsOpen');
+  await page.click('[data-pane=summary]');
+  await settle(page);
+
+  await add('#kindAdd', {
+    kindName: 'Board report', kindTask: 'Write a report of this meeting for the board, who were not there',
+    kindText: 'In short: what the board has to know, in at most three sentences.\nMoney: every amount that was named, and what it is for.\nRisks: what can go wrong, with who keeps an eye on it if that was said.\nTo decide: a list of what the board has to decide, with the date by which it is needed.',
+  });
+  await settle(page);
+  await page.evaluate(() => document.activeElement.blur());
+  await picture(page, 'new-kind', { part: '#kindDialog', pad: 16, marks: [['#kindName', 1], ['#kindTask', 2], ['#kindText', 3], ['#kindHeadings', 4], ['#kindNoTimes', 5], ['#kindSome summary', 6], ['#kindWhole summary', 7]] });
+  await page.click('#kindWhole summary');
+  await settle(page);
+  await page.evaluate(() => (document.getElementById('kindDialog').scrollTop = 9999));
+  await settle(page);
+  await picture(page, 'new-kind-whole', { part: '#kindDialog', pad: 16 });
+  await page.click('#kindWhole summary');
+  await page.click('#kindSome summary');
+  await page.locator('#kindLevels textarea').first().fill('In short: what the board has to know, in one sentence.\nTo decide: a list of what the board has to decide.');
+  await page.evaluate(() => (document.activeElement.blur(), (document.getElementById('kindDialog').scrollTop = 420)));
+  await settle(page);
+  await picture(page, 'new-kind-levels', { part: '#kindDialog', pad: 16 });
+  await page.click('#kindSave');
+  await settle(page);
+
+  await add('#levelAdd', { kindName: 'For who was there', kindText: 'Leave out everything that the people in the meeting already know, such as the background. Give only what changed and what is new.' });
+  await page.evaluate(() => document.activeElement.blur());
+  await settle(page);
+  await picture(page, 'new-level', { part: '#kindDialog', pad: 16 });
+  await page.click('#kindSave');
+  await settle(page);
+
+  await page.click('#kindList li:nth-child(6) button');
+  await page.fill('#kindTask', (await page.inputValue('#kindTask')).replace('businesslike and friendly', 'informal'));
+  await page.evaluate(() => document.activeElement.blur());
+  await settle(page);
+  await picture(page, 'new-kind-original', { part: '#kindDialog', pad: 16 });
+  await page.click('#kindSave');
+  await settle(page);
+  await page.evaluate(() => (Object.assign(document.getElementById('panes').style, { height: '60rem' }), (document.getElementById('panes').scrollTop = 0))); // Both lists in one picture
+  await page.setViewportSize({ width: 1360, height: 1200 });
+  await settle(page);
+  await picture(page, 'new-summary-settings', { part: '#settingsDialog', pad: 16, marks: [['#kindList li:nth-child(1) button:nth-of-type(1)', 1, 'middle'], ['#kindList li:nth-child(1) button:nth-of-type(2)', 2, 'middle'], ['#kindList li:nth-child(1) button:nth-of-type(3)', 3, 'middle'], ['#kindAdd', 4], ['#kindsReset', 5], ['#levelAdd', 6]] });
+  await page.click('#settingsDialog .primary');
+
+  await page.setViewportSize({ width: 1360, height: 850 });
+  await page.click('#summaryTab');
+  await page.click('#summaryNew');
+  await page.selectOption('#style', { label: 'Board report' });
+  await page.selectOption('#detail', { label: 'For who was there' });
+  await page.click('#summaryMore summary');
+  await settle(page);
+  await picture(page, 'new-summary-choices', { part: 'main' });
 }
 
 if (wants('merge')) {

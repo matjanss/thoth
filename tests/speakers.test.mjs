@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { summaryRequest } from '../site/summary.js';
+import { KINDS, LEVELS } from '../site/summary-kinds.js';
 import { buildCues, listSpeakers, mainLanguage, toMarkdown, toSrt, toText, toVtt } from '../site/format.js';
 import { assignSpeaker, cleanName, speakerFor, speakersIn } from '../site/speakers.js';
 
@@ -62,5 +63,5 @@ test('names in every export', () => {
   const file = toMarkdown({ source: 'a', date: 'b', segments, names });
   assert.match(file, /Speakers: Anna, B & <C>\n[^]*\*\*Anna:\*\* Mooi\./);
   assert.equal(mainLanguage([turn('Yes', 0, 0, 'en'), turn('Ja hoor', 1, 1)]), 'nl');
-  assert.match(summaryRequest({ source: 'a', date: 'b', segments: [{ start: 0, text: 'x' }] }, { style: 'notes', detail: 'normal' }), /language most of the meeting/);
+  assert.match(summaryRequest({ source: 'a', date: 'b', segments: [{ start: 0, text: 'x' }] }, { kind: KINDS.notes, level: LEVELS.normal }), /language most of the meeting/);
 });
