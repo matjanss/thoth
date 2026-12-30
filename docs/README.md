@@ -41,6 +41,11 @@ Thoth turns a meeting into a transcript that says who said what, and into a summ
 11. [All settings](settings.md)
 12. [Problems and limits](problems.md)
 
+**In dev only, for now**
+
+- [New in dev](new-in-dev.md)
+- [Writing your own summaries](writing-summaries.md): changing and making kinds of summary and detail levels, with examples
+
 **How it works**
 
 13. [Architecture](architecture.md): how the parts work together, what is stored where, and **exactly what does and doesn't go over the internet**

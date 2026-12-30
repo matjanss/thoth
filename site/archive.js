@@ -21,7 +21,7 @@ export const options = {
   signer: '',
   keepSaved: true, // Keep a meeting in the archive after it was saved in the folder
   categories: CATEGORIES,
-  kinds: [], // The user's own kinds of summary: { id, name, text }
+  kinds: [], levels: [], builtIn: {}, // Kinds of summary and levels of detail; see summary-kinds.js
   trusted: {}, // Keys of other Thoths that the user recognised: { code: name }
 };
 export async function loadOptions() {

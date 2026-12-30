@@ -39,7 +39,7 @@ What few people need is under **More options**.
 - **Your own instructions:** for example “put the budget first”. Where they differ from the format, your instructions win.
 - **Use these documents too:** appears if the meeting has [documents](recordings.md#documents) with text that Thoth can read. A template decides the headings, and the summary follows the order of an agenda.
 
-**Make your own kind of summary**, under **More options**, starts from the kind you chose and your own instructions, and keeps the result under a name. **Change this kind** edits or deletes it. Your own kinds stay in this browser.
+**Make your own kind of summary**, under **More options**, starts from the kind you chose and your own instructions, and keeps the result under a name. **Change this kind** edits or deletes it. Your own kinds stay in this browser. In [dev](new-in-dev.md), this has moved to **Settings > Summary**, where you can also change the built-in kinds and the detail levels: see [Writing your own summaries](writing-summaries.md).
 
 ## On this computer
 

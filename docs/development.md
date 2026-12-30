@@ -23,6 +23,10 @@ The code and `site/index.html` hold the English texts. Each file in `site/lang` 
 - **What is stored or read by a language model stays English**, through `english()`, and is translated when it is shown. So a meeting looks right in every language.
 - **A new language:** a file in `site/lang`, its name in `INTERFACES` in `site/i18n.js`, and the file in `site/sw.js`. `LIST=1 node tests/languages.test.mjs` prints all the texts.
 
+## Kinds of summary
+
+`site/summary-kinds.js` holds the built-in kinds and detail levels, and what the user's changes do to them. `site/summary.js` makes the request for the model out of a kind, a level and the fixed rules. `site/kinds.js` is the part in the settings. Of a changed built-in kind, Thoth stores only the fields that differ, so the other fields follow later versions.
+
 ## Publish
 
 There are two versions on one site:

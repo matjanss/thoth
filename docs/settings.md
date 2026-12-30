@@ -38,6 +38,10 @@ The mistakes are from the tests of Cohere, the maker. Nano is a good start. Try 
 
 **Stored in this browser** lists the models you have downloaded. **Remove** frees the space. Thoth asks again before it downloads a model a second time.
 
+## Summary
+
+Only in [dev](new-in-dev.md) for now: the kinds of summary and detail levels, and the texts behind them. See [Writing your own summaries](writing-summaries.md).
+
 ## Word list
 
 Names and terms that Thoth should write your way. See [Your own word list](transcript.md#your-own-word-list).

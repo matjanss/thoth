@@ -39,8 +39,8 @@ import { canFloat, openFloating } from './floating.js';
 import { dateText, measured, openMinutes, WORDS } from './minutes.js';
 import { countText, isEmpty } from './batches.js';
 import { isPicture, photosOf, photoType, readPhoto, readTime } from './photos.js';
-import { DETAILS, OWN, STYLES, summaryRequest, WRITERS } from './summary.js';
-import { chosenKind, listKinds, setUpKinds } from './kinds.js';
+import { summaryRequest, WRITERS } from './summary.js';
+import { chosenKind, chosenLevel, setUpKinds, showChoices, showSummarySettings } from './kinds.js';
 import { summaryBlocks, summarySheets, transcriptBlocks, transcriptSheets } from './exports.js';
 import { toMm, toOpml } from './map-files.js';
 import { canDraw, drawMap, mapPicture, mapPoints } from './mindmap.js';
@@ -2579,9 +2579,8 @@ $('folderRetry').addEventListener('click', async () => {
 
 const buildRequest = () =>
   summaryRequest(current, {
-    style: $('style').value,
     kind: chosenKind(),
-    detail: $('detail').value,
+    level: chosenLevel(),
     language: $('notes').value,
     times: $('times').checked,
     hideNames: $('hideNames').checked && $('writer').value !== 'device',
@@ -2604,10 +2603,10 @@ function offerNotes(fresh) {
   const { notes, noted } = meetings.get(current?.id) ?? {};
   const has = linesOf(notes).length > 0;
   const option = $('style').querySelector('[value=filled]');
-  option.hidden = option.disabled = !has;
+  if (option) option.hidden = option.disabled = !has;
   const before = $('style').value;
-  if (before === 'filled' && (!has || fresh)) listKinds(store.loadSettings().style ?? 'notes');
-  if (has && fresh && noted?.some(({ at }) => at !== undefined) && !current.summary) $('style').value = 'filled';
+  if (before === 'filled' && (!has || fresh)) showChoices('kinds', store.loadSettings().style ?? 'notes');
+  if (option && has && fresh && noted?.some(({ at }) => at !== undefined) && !current.summary) $('style').value = 'filled';
   if ($('style').value !== before) showSummaryOptions();
 }
 
@@ -2642,7 +2641,7 @@ function saveRequest() {
 function showSummaryRecap() {
   const used = files.filter(({ use, text }) => use && text).length;
   $('summaryRecap').textContent = [
-    $('times').checked && $('style').value !== 'email' && t('times'),
+    $('times').checked && chosenKind().times !== false && t('times'),
     used && (used === 1 ? t('1 document') : t`${used} documents`),
     $('own').value.trim() && t('your own instructions'),
   ].filter(Boolean).join(', ');
@@ -2653,8 +2652,7 @@ function showSummaryOptions() {
   const external = $('writer').value === 'external';
   document.querySelectorAll('.summaryOption').forEach((node) => (node.hidden = !onDevice && !external));
   $('externalWarning').hidden = !external;
-  $('timesLabel').hidden = $('style').value === 'email';
-  $('kindChange').hidden = !chosenKind();
+  $('timesLabel').hidden = chosenKind().times === false;
   $('hideNamesLabel').hidden = !external; // Nothing leaves this computer.
   $('hideNamesHint').hidden = !external || !$('hideNames').checked;
   $('saveRequest').hidden = onDevice;
@@ -3487,9 +3485,11 @@ const namesOf = (choices) => Object.fromEntries(Object.entries(choices).map(([ke
 const { device: _, ...others } = namesOf(WRITERS); // This computer is added once it is known what it can do.
 fill('writer', others, '');
 $('deviceSummary').value = ['on', 'off'].includes(settings.deviceSummary) ? settings.deviceSummary : 'auto';
-fill('style', namesOf(STYLES), 'notes');
-fill('detail', DETAILS, 'normal');
-setUpKinds({ showError });
+setUpKinds({ ask: askFirst, showError, onChange: () => { offerNotes(); showSummaryOptions(); } });
+showChoices('kinds', settings.style);
+showChoices('levels', settings.detail);
+const firstChoices = { style: $('style').value, detail: $('detail').value };
+$('kindsOpen').addEventListener('click', () => openSettings('summary'));
 $('times').checked = settings.times !== false;
 $('hideNames').checked = settings.hideNames === true;
 $('own').value = settings.own ?? '';
@@ -3615,7 +3615,10 @@ function showPane(name) {
 settingsTabs.forEach((tab) => tab.addEventListener('click', () => showPane(tab.dataset.pane)));
 function openSettings(pane) {
   showFolder();
-  if (!MOBILE) showOptions();
+  if (!MOBILE) {
+    showOptions();
+    showSummarySettings();
+  }
   showPane(pane);
   $('settingsDialog').showModal();
 }
@@ -3656,7 +3659,8 @@ checkModel();
 (async () => {
   await archive.loadOptions();
   // The user can have chosen something else while this was loading.
-  listKinds($('style').value === 'notes' && settings.style?.startsWith(OWN) ? settings.style : undefined);
+  showChoices('kinds', $('style').value === firstChoices.style ? settings.style : undefined);
+  showChoices('levels', $('detail').value === firstChoices.detail ? settings.detail : undefined);
   showSummaryOptions();
   $('keepSaved').checked = archive.options.keepSaved;
   await meetings.openMeetings(onArchive);
