@@ -1,13 +1,15 @@
-// The minutes of a meeting, to send around and sign: as a Word document, or as PDF through the browser's print window.
+// The minutes of a meeting, to send around and sign: as a Word or OpenDocument file, or as PDF
+// through the browser's print window.
 import { $, download, element } from './dom.js';
 import { fileBase, listSpeakers, mainLanguage, shortTime, speakerName } from './format.js';
 import { markdownElements, parseMarkdown } from './markdown.js';
 import { photosOf, photoType } from './photos.js';
+import { toOdt } from './opendocument.js';
 import { toDocx } from './word.js';
 
-const WORDS = {
-  en: { code: 'en-GB', date: 'Date', people: 'Attendees', summary: 'Summary', photos: 'Photos', transcript: 'Appendix: transcript', signed: 'Approved', labels: ['Name', 'Date', 'Signature'], page: 'Page' },
-  nl: { code: 'nl-NL', date: 'Datum', people: 'Aanwezig', summary: 'Samenvatting', photos: 'Foto’s', transcript: 'Bijlage: transcript', signed: 'Vastgesteld', labels: ['Naam', 'Datum', 'Handtekening'], page: 'Pagina' },
+export const WORDS = {
+  en: { code: 'en-GB', date: 'Date', people: 'Attendees', summary: 'Summary', photos: 'Photos', transcript: 'Appendix: transcript', signed: 'Approved', labels: ['Name', 'Date', 'Signature'], page: 'Page', text: 'Transcript', speakers: 'Speakers', speaker: 'Speaker', start: 'Start', end: 'End' },
+  nl: { code: 'nl-NL', date: 'Datum', people: 'Aanwezig', summary: 'Samenvatting', photos: 'Foto’s', transcript: 'Bijlage: transcript', signed: 'Vastgesteld', labels: ['Naam', 'Datum', 'Handtekening'], page: 'Pagina', text: 'Transcript', speakers: 'Sprekers', speaker: 'Spreker', start: 'Begin', end: 'Einde' },
 };
 
 // The day and time of the meeting, with its end if Thoth recorded it.
@@ -18,7 +20,7 @@ export function dateText(start, seconds, language) {
   return `${day}, ${clock.format(start)}${seconds >= 60 ? `–${clock.format(start + 1000 * seconds)}` : ''}`;
 }
 
-// What is in the minutes, as blocks for the page and for Word; see word.js.
+// What is in the minutes, as blocks for the page and the files; see word.js.
 export function minutesBlocks({ title, date, people, summary, photos = [], transcript, language }) {
   const words = WORDS[language];
   const plain = (text) => [{ text, bold: false }];
@@ -39,6 +41,18 @@ export function minutesBlocks({ title, date, people, summary, photos = [], trans
       text: [...plain(`${shortTime(start)}  `), ...(speaker === undefined ? [] : [{ text: `${speakerName(speaker, transcript.names)}: `, bold: true }]), ...plain(text)],
     }))] : []),
   ];
+}
+
+// Photos with their size, as the files need them. A damaged one stays out.
+export async function measured(photos) {
+  const pictures = [];
+  for (const { name, blob, at, caption } of photos) {
+    const typed = new Blob([blob], { type: photoType(name) });
+    const size = await createImageBitmap(typed).catch(() => undefined);
+    if (size) pictures.push({ blob: typed, at, caption, width: size.width, height: size.height });
+    size?.close();
+  }
+  return pictures;
 }
 
 // The same blocks as elements, for printing.
@@ -97,13 +111,7 @@ export function openMinutes(item, { title, start, fixed, files, language: chosen
   showDate();
 
   const build = async () => {
-    const pictures = [];
-    for (const { name, blob, at, caption } of $('minutesPhotos').checked ? photos : []) {
-      const typed = new Blob([blob], { type: photoType(name) });
-      const size = await createImageBitmap(typed).catch(() => undefined);
-      if (size) pictures.push({ blob: typed, at, caption, width: size.width, height: size.height }); // A damaged one stays out.
-      size?.close();
-    }
+    const pictures = await measured($('minutesPhotos').checked ? photos : []);
     const heading = $('minutesTitle').value.trim() || title;
     const language = $('minutesLanguage').value;
     return {
@@ -117,7 +125,7 @@ export function openMinutes(item, { title, start, fixed, files, language: chosen
       }),
     };
   };
-  // Runs one of the two, and tells what went wrong.
+  // Runs one of them, and tells what went wrong.
   const act = (button, make) => async () => {
     button.disabled = true;
     $('minutesStatus').textContent = '';
@@ -134,6 +142,10 @@ export function openMinutes(item, { title, start, fixed, files, language: chosen
   $('minutesWord').onclick = act($('minutesWord'), async ({ blocks, heading, language, name }) => {
     download(await toDocx(blocks, { title: heading, language: WORDS[language].code, page: WORDS[language].page }), `${name}.docx`);
     taken('Saved the minutes as a Word file');
+  });
+  $('minutesOdt').onclick = act($('minutesOdt'), async ({ blocks, heading, language, name }) => {
+    download(await toOdt(blocks, { title: heading, language: WORDS[language].code, page: WORDS[language].page }), `${name}.odt`);
+    taken('Saved the minutes as an OpenDocument file');
   });
   $('minutesPrint').onclick = act($('minutesPrint'), async ({ blocks, language, name }) => {
     clearPaper();

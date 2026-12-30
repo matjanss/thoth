@@ -4,18 +4,15 @@
 // - { type: 'photo', blob, width, height, caption }
 // - { type: 'signature', labels }: lines to fill in by hand
 // - { type: 'break' }: a new page
+import { escapeXml as escape } from './xml.js';
 import { makeZip } from './zip.js';
 
 const MAIN = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
 const RELATED = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
 const HEAD = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
-const WIDTH = 9070; // Of the text on A4 with margins of 2.5 cm, in twentieths of a point
+export const WIDTH = 9070; // Of the text on A4 with margins of 2.5 cm, in twentieths of a point
 const POINT = 12700; // The unit of pictures
 const PICTURE = [453, 480]; // The most points a photo takes: the width of the text, and two thirds of the page
-
-const escape = (text) =>
-  String(text).toWellFormed().replace(/[^\t\n\r\u0020-\ufffd\u{10000}-\u{10ffff}]/gu, '')
-    .replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
 
 const run = ({ text, bold }) => {
   const lines = text.split('\n').map((line) => `<w:t xml:space="preserve">${escape(line)}</w:t>`);
@@ -42,16 +39,22 @@ function table(rows, widths, { lines, header } = {}) {
 }
 
 // Wider columns for more text, but none so narrow that every word is cut.
-function widthsOf(rows) {
+export function widthsOf(rows) {
   const count = Math.max(...rows.map((row) => row.length));
   const sizes = Array.from({ length: count }, (_, i) => Math.min(60, Math.max(12, ...rows.map((row) => (row[i] ?? []).reduce((sum, { text }) => sum + text.length, 0)))));
   const total = sizes.reduce((a, b) => a + b);
   return sizes.map((size) => Math.floor((size / total) * WIDTH));
 }
 
-function picture({ width, height, caption }, number) {
+// Width and height in points
+export function pictureSize({ width, height }) {
   const scale = Math.min(PICTURE[0] / width, PICTURE[1] / height, 0.75); // A pixel is at most three quarters of a point.
-  const [x, y] = [width, height].map((size) => Math.max(1, Math.round(size * scale * POINT)));
+  return [width * scale, height * scale];
+}
+
+function picture(photo, number) {
+  const { caption } = photo;
+  const [x, y] = pictureSize(photo).map((size) => Math.max(1, Math.round(size * POINT)));
   const name = `<wp:docPr id="${number}" name="Photo ${number}" descr="${escape(caption || `Photo ${number}`)}"/>`;
   return `<w:p><w:pPr>${caption ? '<w:keepNext/>' : ''}<w:spacing w:before="200" w:after="80"/></w:pPr><w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="${x}" cy="${y}"/>${name}`
     + `<a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic><pic:nvPicPr><pic:cNvPr id="${number}" name="Photo ${number}"/><pic:cNvPicPr/></pic:nvPicPr>`

@@ -180,6 +180,13 @@ main > .alert, #working, #cleanNote, #importNote, #ongoing { margin: 1rem 1.75re
 .menu button span { color: var(--muted); font-weight: 400; }
 .menu p { padding: 0.5rem 0.8rem 0.15rem; font-size: 0.8125rem; color: var(--muted); }
 .menu > div > div:not([hidden]) ~ div { margin-top: 0.35rem; border-top: 1px solid var(--line); }
+/* With a summary there are too many files for one column on a laptop. */
+@media (min-width: 821px) {
+  #downloads > div:has(> #downloadSummary:not([hidden])) { width: 27rem; columns: 2; column-gap: 0.35rem; }
+  #downloads > div > div { break-inside: avoid; }
+  #downloadText:not([hidden]) { break-after: column; }
+  #downloadText:not([hidden]) + #downloadSummary { margin-top: 0; border-top: 0; }
+}
 .tabs { display: flex; flex-wrap: wrap; gap: 0 1.5rem; margin-top: 0.9rem; border-bottom: 1px solid var(--line); }
 .tabs > button { background: none; border: 0; border-bottom: 3px solid transparent; border-radius: 0; padding: 0.3rem 0; margin-bottom: -1px; color: var(--muted); }
 .tabs > button:hover { color: var(--text); background: none; }

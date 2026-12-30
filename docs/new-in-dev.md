@@ -17,6 +17,7 @@ These features are only in [the dev version](https://matjanss.github.io/thoth/de
 - [More kinds of summary](#more-kinds-of-summary)
 - [Parked points](#parked-points)
 - [Minutes in Word or PDF](#minutes-in-word-or-pdf)
+- [Open formats](#open-formats)
 - [The receipt](#the-receipt)
 - [Extras](#extras): bingo, the price, haiku, what was really said, fortune cookie
 - [What is stored](#what-is-stored)
@@ -131,7 +132,7 @@ The clock runs on during a pause, and the recording holds silence there. Switch 
 
 ![A summary as a mind map](images/new-map.webp)
 
-**Mind map** above a summary draws the summary as a map. No model is needed for that. **Download > Mind map** saves it as a PNG file. The summary needs at least two headings or points.
+**Mind map** above a summary draws the summary as a map. No model is needed for that. **Download > Mind map** saves it as a picture, or as a [file that you can change](#open-formats). The summary needs at least two headings or points.
 
 ## More kinds of summary
 
@@ -145,7 +146,25 @@ This works for summaries that Thoth wrote itself, not for those from an external
 
 ## Minutes in Word or PDF
 
-**Download > Minutes** shows minutes with the title, date, attendees, summary, a signature line and the photos. The transcript can go along as an appendix. **Save as Word** makes a `.docx` file. **Print or save as PDF** opens the print window of your browser, where you can choose PDF. The headings are in Dutch or English.
+**Download > Minutes** shows minutes with the title, date, attendees, summary, a signature line and the photos. The transcript can go along as an appendix. **Save as Word** makes a `.docx` file, and **Save as ODT** an [OpenDocument](#open-formats) one. **Print or save as PDF** opens the print window of your browser, where you can choose PDF. The headings are in Dutch or English.
+
+## Open formats
+
+Nobody needs a paid program for what comes out of Thoth. Next to Markdown, plain text and subtitles, **Download** has:
+
+| File | What is in it | Opens in |
+| --- | --- | --- |
+| Transcript `.odt` | The text, with speakers, marked moments and photos | LibreOffice, and other programs for OpenDocument |
+| Transcript `.ods` | A row for each turn, with start, end and speaker. Filter on one speaker, or calculate with the times | The same |
+| Summary `.odt` | The summary with its headings, lists and tables | The same |
+| Summary, tables `.ods` | Each table of the summary on its own sheet, such as the action items. Only there if the summary has a table | The same |
+| Minutes `.odt` | The same as the Word file | The same |
+| Mind map `.mm` | The map, to change it further | Freeplane |
+| Mind map `.opml` | The same as an outline | Outliners and mind map programs that read OPML |
+
+OpenDocument is an international standard, ISO/IEC 26300. The headings are in Dutch if the meeting was, and otherwise in English.
+
+It also works the other way: a summary can use the text of `.odt`, `.ods` and `.odp` files that you add to a meeting.
 
 ## The receipt
 
@@ -197,7 +216,8 @@ On a computer without a graphics chip, so slowly, and only in Chromium:
 - Recording with the real speech model: the part off the record is silent in the MP3, and isn't in the text.
 - Questions with Gemma 4 E2B, on a short made-up meeting in English and Dutch.
 - Haiku and what was really said with Gemma 4 E2B, on a few made-up Dutch and English sentences.
-- The Word file in LibreOffice.
+- The Word and OpenDocument files in LibreOffice, and the OpenDocument files with the ODF Validator.
+- The mind map in Freeplane 1.13. The `.opml` file was only checked for its structure.
 - The new kinds of summary with Gemma 4 E2B, on two short made-up meetings.
 - The receipt, next to a list of all requests that the browser made.
 

@@ -12,19 +12,19 @@ const LEVELS = [ // From the middle outwards
 const REACH = 32; // Between two columns, for the lines
 const MARGIN = 16;
 const LINES = 5; // Longer points are cut off
-const COLOURS = ['#0b7a6f', '#c2452a', '#3d5bb8', '#8a5a00', '#9a3a80', '#4d7414', '#6a4bb5', '#1c6d94']; // As in style.css
+export const COLOURS = ['#0b7a6f', '#c2452a', '#3d5bb8', '#8a5a00', '#9a3a80', '#4d7414', '#6a4bb5', '#1c6d94']; // As in style.css
 const levelOf = (depth) => LEVELS[Math.min(depth, LEVELS.length - 1)];
 const fontOf = ({ size, weight }) => `${weight} ${size}px ${FONT}`;
 
 // One heading around everything adds nothing, because the title is in the middle already.
-function branchesOf(markdown) {
+export function mapPoints(markdown) {
   const filled = (points) => points.map((point) => ({ ...point, children: filled(point.children) })).filter(({ heading, children }) => !heading || children.length);
   const points = filled(outline(markdown));
   const branches = points.length === 1 && points[0].children.some(({ children }) => children.length) ? points[0].children : points;
   // Next to headings, loose lines are only a date or an introduction.
   return branches.some(({ heading }) => heading) ? branches.filter(({ heading }) => heading) : branches;
 }
-export const canDraw = (markdown) => branchesOf(markdown).length > 1;
+export const canDraw = (markdown) => mapPoints(markdown).length > 1;
 
 // `measure(text, font)` gives the width of a text in pixels.
 function wrap(text, level, measure) {
@@ -69,7 +69,7 @@ export function layout(title, markdown, measure) {
   const roomFor = (nodes) => nodes.reduce((sum, { room }) => sum + room, 0) + Math.max(0, nodes.length - 1) * (nodes.length ? levelOf(nodes[0].depth).gap : 0);
 
   const middle = build({ text: title, children: [] }, 0);
-  const branches = branchesOf(markdown).map((point, i) => build(point, 1, i % COLOURS.length));
+  const branches = mapPoints(markdown).map((point, i) => build(point, 1, i % COLOURS.length));
 
   // The first branches go on the right and the others on the left, where the two sides differ least in height.
   let right = branches.length;

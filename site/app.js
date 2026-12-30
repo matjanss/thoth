@@ -29,11 +29,14 @@ import { PHRASES, playBingo, priceOf, readPhrases, UNITS } from './extras.js';
 import { cleanHaiku, cookies, DIRECTNESS, haikuRequest, readSaid, saidRequest, saidTable, syllables } from './fun.js';
 import { PAUSE, silenceMeter, WARN } from './quiet.js';
 import { canFloat, openFloating } from './floating.js';
-import { openMinutes } from './minutes.js';
+import { dateText, measured, openMinutes, WORDS } from './minutes.js';
 import { isPicture, photosOf, photoType, readTime } from './photos.js';
 import { DETAILS, OWN, STYLES, summaryRequest, WRITERS } from './summary.js';
 import { chosenKind, listKinds, setUpKinds } from './kinds.js';
-import { canDraw, drawMap, mapPicture } from './mindmap.js';
+import { summaryBlocks, summarySheets, transcriptBlocks, transcriptSheets } from './exports.js';
+import { toMm, toOpml } from './map-files.js';
+import { canDraw, drawMap, mapPicture, mapPoints } from './mindmap.js';
+import { toOds, toOdt } from './opendocument.js';
 import { showPoints } from './open-points.js';
 import { keepTicks, parkedIn } from './parked.js';
 
@@ -171,6 +174,7 @@ function refreshControls() {
   $('removeSound').hidden = !hasText || !meeting?.recording;
   $('downloadText').hidden = !hasText;
   $('downloadSummary').hidden = !current?.summary?.text;
+  $('downloadMap').hidden = !current?.summary?.text || !canDraw(current.summary.text);
   $('minutesOpen').hidden = !hasText;
   $('savePackage').hidden = !meeting || kind === 'planned';
   $('downloads').hidden = busy || Boolean(live) || Boolean(recording) || (!hasText && (!meeting || kind === 'planned'));
@@ -1693,7 +1697,7 @@ window.addEventListener('drop', (event) => {
     const place = [...paragraphs()].indexOf(event.target.closest?.('#transcript > p'));
     attach(target, list, current.segments[place]?.start);
   }
-  else if (!isSound && (opensAs(file.name) || isPicture(file) || /\.(docx?|pptx?|xlsx?|odt)$/i.test(file.name))) showError('Open a meeting first, and drop its documents there.');
+  else if (!isSound && (opensAs(file.name) || isPicture(file) || /\.(docx?|pptx?|xlsx?|od[tsp])$/i.test(file.name))) showError('Open a meeting first, and drop its documents there.');
   else if (!$('choose').disabled) openAudio(file, file.name);
 });
 
@@ -1928,7 +1932,20 @@ const exporters = {
   txt: () => toText(current.segments, current.names),
   srt: () => toSrt(cues, current.names),
   vtt: () => toVtt(cues, current.names),
+  odt: async () => {
+    const about = aboutFile();
+    return toOdt(transcriptBlocks(current, { ...about, photos: await measured(photosOf(files)) }), about.file);
+  },
+  ods: () => toOds(transcriptSheets(current, aboutFile()), aboutFile().file),
 };
+// The title, date and language for an OpenDocument file
+function aboutFile() {
+  const meeting = meetings.get(current.id) ?? current;
+  const language = ($('notes').value || mainLanguage(current.segments)) === 'nl' ? 'nl' : 'en';
+  const start = meeting.at ?? meeting.when;
+  const title = meetings.titleOf(meeting);
+  return { title, language, date: start ? dateText(start, meeting.at ? current.duration : 0, language) : '', file: { title, language: WORDS[language].code, page: WORDS[language].page } };
+}
 const fileName = (item) => (meetings.titleOf(meetings.get(item.id) ?? item)).replace(/\.[^. ]{1,5}$/, '').replace(/[^\p{L}\p{N}]+/gu, '-');
 
 $('saveFirst').addEventListener('click', () => {
@@ -1946,12 +1963,21 @@ $('savePackage').addEventListener('click', () => {
   exportMeetings([current.id]);
 });
 
+// Files that take a moment to make. The meeting on screen can be another one by then.
+async function saveAs(make, name, note) {
+  $('downloads').open = false;
+  const { id } = current;
+  try {
+    download(await make(), name);
+    noteTaken(id, note);
+  } catch (error) {
+    showError(`The file could not be made: ${error.message}`);
+  }
+}
 document.querySelectorAll('[data-export]').forEach((button) => {
   button.addEventListener('click', () => {
     const type = button.dataset.export;
-    $('downloads').open = false;
-    download(exporters[type](), `${fileName(current)}.${type}`);
-    noteTaken(current.id, `Downloaded the transcript (.${type})`);
+    saveAs(exporters[type], `${fileName(current)}.${type}`, `Downloaded the transcript (.${type})`);
   });
 });
 
@@ -2370,7 +2396,8 @@ function showSummary() {
   const { by, date, cut, seconds } = current?.summary ?? {};
   $('summaryBy').textContent = fresh ? '' : `Written on this computer by ${by}${seconds ? ` in ${shortTime(seconds)} min` : ''}, ${date}.${cut ? ' It stopped early.' : ''}`;
   $('summaryText').replaceChildren(...(fresh ? markdownElements(text ?? '') : answerText(text ?? '')));
-  $('mapSave').hidden = !text || !canDraw(text);
+  $('downloadMap').hidden = !text || fresh || !canDraw(text);
+  $('summaryOds').hidden = !text || !summarySheets(text).length;
   showTools();
   showMap(fresh);
 }
@@ -2408,16 +2435,16 @@ $('summaryCancel').addEventListener('click', () => {
   choosing = false;
   showSummary();
 });
-$('mapSave').addEventListener('click', async () => {
-  $('downloads').open = false;
-  const { id, summary } = current;
-  const name = `${fileName(current)}-mind-map.png`;
-  try {
-    download(await mapPicture(mapTitle(), summary.text), name);
-    noteTaken(id, 'Downloaded the mind map');
-  } catch (error) {
-    showError(`The picture could not be made: ${error.message}`);
-  }
+const mapMakers = {
+  png: () => mapPicture(mapTitle(), current.summary.text),
+  mm: () => toMm(mapTitle(), mapPoints(current.summary.text)),
+  opml: () => toOpml(mapTitle(), mapPoints(current.summary.text)),
+};
+document.querySelectorAll('[data-map]').forEach((button) => {
+  button.addEventListener('click', () => {
+    const type = button.dataset.map;
+    saveAs(mapMakers[type], `${fileName(current)}-mind-map.${type}`, `Downloaded the mind map (.${type})`);
+  });
 });
 
 // What was parked in earlier meetings with the same title. Open at first for a meeting that still has to begin.
@@ -2736,6 +2763,8 @@ $('summarySave').addEventListener('click', () => {
   download(`${current.summary.text}\n`, `${fileName(current)}-summary.md`);
   noteTaken(current.id, 'Downloaded the summary');
 });
+$('summaryOdt').addEventListener('click', () => saveAs(() => toOdt(summaryBlocks(current.summary.text, aboutFile()), aboutFile().file), `${fileName(current)}-summary.odt`, 'Downloaded the summary (.odt)'));
+$('summaryOds').addEventListener('click', () => saveAs(() => toOds(summarySheets(current.summary.text), aboutFile().file), `${fileName(current)}-tables.ods`, 'Downloaded the tables in the summary (.ods)'));
 window.addEventListener('pagehide', () => store.setWriting(false)); // Doesn't happen when the browser ends the page.
 
 $('saveRequest').addEventListener('click', saveRequest);

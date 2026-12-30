@@ -244,6 +244,8 @@
                 <p>Transcript</p>
                 <button type="button" data-export="md">Markdown <span>.md</span></button>
                 <button type="button" data-export="txt">Text <span>.txt</span></button>
+                <button type="button" data-export="odt">Document <span>.odt</span></button>
+                <button type="button" data-export="ods">Spreadsheet <span>.ods</span></button>
                 <button type="button" data-export="srt">Subtitles <span>.srt</span></button>
                 <button type="button" data-export="vtt">Web subtitles <span>.vtt</span></button>
                 <button id="saveFirst" type="button" hidden>First version <span>.md</span></button>
@@ -251,11 +253,18 @@
               <div id="downloadSummary">
                 <p>Summary</p>
                 <button id="summarySave" type="button">Markdown <span>.md</span></button>
-                <button id="mapSave" type="button">Mind map <span>.png</span></button>
+                <button id="summaryOdt" type="button">Document <span>.odt</span></button>
+                <button id="summaryOds" type="button">Tables <span>.ods</span></button>
+              </div>
+              <div id="downloadMap">
+                <p>Mind map</p>
+                <button type="button" data-map="png">Picture <span>.png</span></button>
+                <button type="button" data-map="mm">For Freeplane <span>.mm</span></button>
+                <button type="button" data-map="opml">Outline <span>.opml</span></button>
               </div>
               <div>
                 <p>Meeting</p>
-                <button id="minutesOpen" type="button">Minutes <span>Word, PDF</span></button>
+                <button id="minutesOpen" type="button">Minutes <span>.docx .odt .pdf</span></button>
                 <button id="saveRecording" type="button" hidden>Audio <span>.mp3</span></button>
                 <button id="savePackage" type="button">Everything <span>.zip</span></button>
               </div>
@@ -849,6 +858,7 @@ On a computer, all meetings stay in this browser until you remove them, or until
       <p id="minutesStatus" role="status"></p>
       <div class="row">
         <button id="minutesWord" type="button" class="primary">Save as Word</button>
+        <button id="minutesOdt" type="button">Save as ODT</button>
         <button id="minutesPrint" type="button">Print or save as PDF</button>
         <button>Close</button>
       </div>
