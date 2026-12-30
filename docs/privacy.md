@@ -1,6 +1,6 @@
 # Privacy and proof
 
-[Contents](README.md) · Previous: [Files and copies](files.md) · Next: [On a phone](phone.md)
+[Contents](README.md) · Previous: [Where your data is](storage.md) · Next: [On a phone](phone.md)
 
 Nothing about your meetings leaves your computer unless you take it out yourself. [Architecture](architecture.md#what-goes-over-the-internet) explains exactly what does and doesn't go over the internet.
 
@@ -40,6 +40,8 @@ Speakers become Speaker 1, Speaker 2 and so on, and other people Person A, Perso
 
 ![The same transcript without names](images/without-names.webp)
 
+The file in your archive folder is updated too, and gets a name without the title. If Thoth can't reach that file, it says so, and tries again when it can. Other copies that you saved stay as they are.
+
 This can't be undone. Finding names is a guess: untick what isn't a person, and add who is missing. What someone says can still show who they are, so the result is *pseudonymous*, not certainly anonymous.
 
 ## Signatures
@@ -73,5 +75,6 @@ Thoth measures this in the page and in its workers. It is Thoth's own statement,
 - the download servers of Hugging Face, `*.hf.co`, by name: the browser only reports the first address
 - the refreshing of Thoth's own files for offline use, which the browser does in the background
 - the call, your browser and its extensions, and a folder that is synchronised
+- the question whether a saved file is safe, [which your browser can ask its maker](storage.md#what-your-browser-tells-its-maker-about-files)
 
 If the browser can't report requests, there is no receipt.

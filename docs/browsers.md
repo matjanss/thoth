@@ -23,6 +23,7 @@ This page was checked on 30 December 2026, with Chrome and Edge 159, Firefox 162
 | **Summaries and questions** on this computer | ✅ with 16 GB of memory | ⚠️ on most graphics chips | ⚠️ | [Summaries](#summaries-on-this-computer) |
 | Save by itself to **Downloads** | ✅ | ✅ | ✅ | |
 | Save by itself to an **archive folder**, and rebuild from it | ✅ | ❌ | ❌ | [Folder](#saving-to-a-folder) |
+| **Keep everything in a folder**, with the models and settings | ✅ | ❌ Can read such a folder | ❌ Can read such a folder | [Folder](#saving-to-a-folder) |
 | **Delete the original** of a file you added | ✅ | ❌ | ❌ | [Folder](#saving-to-a-folder) |
 | The **small recorder** on top of other programs | ✅ | ✅ from 151 | ❌ | [Small recorder](#the-small-recorder) |
 | **Keeps your meetings** | ✅ | ✅ | ⚠️ can delete them after a week without a visit | [Storage](#keeping-your-meetings) |
@@ -98,7 +99,7 @@ On a Mac, macOS can first ask whether Chrome may record the screen and the sound
 
 ### Saving to a folder
 
-Edge and Chrome can give a web page access to one folder that you choose. Thoth uses that for the [archive folder](files.md). Firefox and Safari don't have this, and have no plans for it that we know of. There, Thoth can only offer a file as a download, and doesn't see it again afterwards.
+Edge and Chrome can give a web page access to one folder that you choose. Thoth uses that for the [archive folder](files.md), and to [keep everything in a folder](storage.md#keep-everything-in-a-folder). Firefox and Safari don't have this, and have no plans for it that we know of. There, Thoth can only offer a file as a download, and doesn't see it again afterwards.
 
 ![With a folder, files follow your changes and can be read back. With Downloads, you get a copy of that moment.](diagrams/browser-saving.svg)
 
@@ -110,7 +111,7 @@ So in Firefox and Safari:
 
 - Set **Save automatically** to **To Downloads**.
 - After you correct names or make a summary, download the meeting again. The first file doesn't change.
-- To move to another computer or browser, use **Recordings > Add from file** with those ZIP files.
+- To move to another computer or browser, use **Recordings > Add from file** with those ZIP files, or **Settings > Storage > Choose a folder…** for a whole folder at once.
 - Remove files that you added from your Downloads folder yourself. Thoth can't do it there.
 
 ### Summaries on this computer
@@ -130,8 +131,9 @@ If it doesn't work, there is still [the way through another AI service](summarie
 
 Your meetings are in the storage of your browser. All browsers may clear that when the disk is full. **Safari goes further: it deletes everything a site has stored after 7 days of using Safari without a visit to that site.** That includes your recordings and the models.
 
-- Under **Settings > Saving**, press **Ask the browser to keep them**. Edge, Chrome and Safari decide by themselves, and Firefox asks you.
+- Under **Settings > Storage**, press **Ask the browser to keep them**. Edge, Chrome and Safari decide by themselves, and Firefox asks you.
 - In Safari, use Thoth from the Dock, or on an iPhone from the Home Screen. Apple excepts apps on the Home Screen from the 7 days. We found no such promise for the Dock, so save copies there too. The app starts empty, so [bring your meetings along as a file](files.md).
+- In Edge and Chrome, you can [keep everything in a folder](storage.md#keep-everything-in-a-folder) instead. Then it stays when the browser's data is cleared.
 - In every browser: save a copy of what you can't lose.
 
 Each browser has its own storage. What you record in Edge is not in Firefox, unless you save it as a file and add it there.

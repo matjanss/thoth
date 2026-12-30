@@ -417,7 +417,7 @@ if (wants('live-text')) {
 }
 
 // The transcript, its summary, the recordings and the settings
-if (wants('window', 'transcript', 'download-menu', 'who-said-this', 'select-words', 'player', 'subtitles', 'summary-options', 'summary', 'external-service', 'recordings', 'details', 'searching', 'planned', 'several', 'save-as-file', 'check-same', 'check-changed', 'remove-names', 'settings-recording', 'settings-saving', 'clean-up-now', 'settings-clean-up', 'settings-categories', 'settings-models', 'settings-storage', 'add-from-file')) {
+if (wants('window', 'transcript', 'download-menu', 'who-said-this', 'select-words', 'player', 'subtitles', 'summary-options', 'summary', 'external-service', 'recordings', 'details', 'searching', 'planned', 'several', 'save-as-file', 'check-same', 'check-changed', 'remove-names', 'settings-recording', 'settings-saving', 'clean-up-now', 'settings-clean-up', 'settings-categories', 'settings-models', 'add-from-file')) {
   const { page } = await open();
   await page.click('#history .open >> nth=0');
   await settle(page, 700);
@@ -551,9 +551,6 @@ with zipfile.ZipFile(sys.argv[1]) as old, zipfile.ZipFile(sys.argv[2], 'w', zipf
   await page.click('[data-pane=models]');
   await settle(page);
   await picture(page, 'settings-models', { part: '#settingsDialog', pad: 16 });
-  await page.click('[data-pane=storage]');
-  await settle(page);
-  await picture(page, 'settings-storage', { part: '#settingsDialog', pad: 16 });
 
   // The same file in another Thoth
   if (wants('add-from-file')) {
@@ -567,7 +564,7 @@ with zipfile.ZipFile(sys.argv[1]) as old, zipfile.ZipFile(sys.argv[2], 'w', zipf
 }
 
 // Where the data is
-if (wants('new-storage', 'new-storage-folder')) {
+if (wants('settings-storage', 'storage-folder')) {
   for (const folder of [false, true]) {
     const { page } = await open({ height: 1000, models: !folder });
     await page.click('#settingsOpen');
@@ -602,12 +599,12 @@ if (wants('new-storage', 'new-storage-folder')) {
       await page.click('[data-pane=storage]');
       await settle(page, 700);
     }
-    await picture(page, folder ? 'new-storage-folder' : 'new-storage', { part: '#settingsDialog', pad: 16 });
+    await picture(page, folder ? 'storage-folder' : 'settings-storage', { part: '#settingsDialog', pad: 16 });
   }
 }
 
 // The texts behind a summary
-if (wants('new-summary-settings', 'new-kind', 'new-kind-levels', 'new-kind-whole', 'new-kind-original', 'new-level', 'new-summary-choices')) {
+if (wants('settings-summary', 'kind', 'kind-levels', 'kind-whole', 'kind-original', 'level', 'summary-choices')) {
   const { page } = await open({ height: 1000 });
   const add = async (button, values) => {
     await page.click(button);
@@ -624,25 +621,25 @@ if (wants('new-summary-settings', 'new-kind', 'new-kind-levels', 'new-kind-whole
   });
   await settle(page);
   await page.evaluate(() => document.activeElement.blur());
-  await picture(page, 'new-kind', { part: '#kindDialog', pad: 16, marks: [['#kindName', 1], ['#kindTask', 2], ['#kindText', 3], ['#kindHeadings', 4], ['#kindNoTimes', 5], ['#kindSome summary', 6], ['#kindWhole summary', 7]] });
+  await picture(page, 'kind', { part: '#kindDialog', pad: 16, marks: [['#kindName', 1], ['#kindTask', 2], ['#kindText', 3], ['#kindHeadings', 4], ['#kindNoTimes', 5], ['#kindSome summary', 6], ['#kindWhole summary', 7]] });
   await page.click('#kindWhole summary');
   await settle(page);
   await page.evaluate(() => (document.getElementById('kindDialog').scrollTop = 9999));
   await settle(page);
-  await picture(page, 'new-kind-whole', { part: '#kindDialog', pad: 16 });
+  await picture(page, 'kind-whole', { part: '#kindDialog', pad: 16 });
   await page.click('#kindWhole summary');
   await page.click('#kindSome summary');
   await page.locator('#kindLevels textarea').first().fill('In short: what the board has to know, in one sentence.\nTo decide: a list of what the board has to decide.');
   await page.evaluate(() => (document.activeElement.blur(), (document.getElementById('kindDialog').scrollTop = 420)));
   await settle(page);
-  await picture(page, 'new-kind-levels', { part: '#kindDialog', pad: 16 });
+  await picture(page, 'kind-levels', { part: '#kindDialog', pad: 16 });
   await page.click('#kindSave');
   await settle(page);
 
   await add('#levelAdd', { kindName: 'For who was there', kindText: 'Leave out everything that the people in the meeting already know, such as the background. Give only what changed and what is new.' });
   await page.evaluate(() => document.activeElement.blur());
   await settle(page);
-  await picture(page, 'new-level', { part: '#kindDialog', pad: 16 });
+  await picture(page, 'level', { part: '#kindDialog', pad: 16 });
   await page.click('#kindSave');
   await settle(page);
 
@@ -650,13 +647,13 @@ if (wants('new-summary-settings', 'new-kind', 'new-kind-levels', 'new-kind-whole
   await page.fill('#kindTask', (await page.inputValue('#kindTask')).replace('businesslike and friendly', 'informal'));
   await page.evaluate(() => document.activeElement.blur());
   await settle(page);
-  await picture(page, 'new-kind-original', { part: '#kindDialog', pad: 16 });
+  await picture(page, 'kind-original', { part: '#kindDialog', pad: 16 });
   await page.click('#kindSave');
   await settle(page);
   await page.evaluate(() => (Object.assign(document.getElementById('panes').style, { height: '60rem' }), (document.getElementById('panes').scrollTop = 0))); // Both lists in one picture
   await page.setViewportSize({ width: 1360, height: 1200 });
   await settle(page);
-  await picture(page, 'new-summary-settings', { part: '#settingsDialog', pad: 16, marks: [['#kindList li:nth-child(1) button:nth-of-type(1)', 1, 'middle'], ['#kindList li:nth-child(1) button:nth-of-type(2)', 2, 'middle'], ['#kindList li:nth-child(1) button:nth-of-type(3)', 3, 'middle'], ['#kindAdd', 4], ['#kindsReset', 5], ['#levelAdd', 6]] });
+  await picture(page, 'settings-summary', { part: '#settingsDialog', pad: 16, marks: [['#kindList li:nth-child(1) button:nth-of-type(1)', 1, 'middle'], ['#kindList li:nth-child(1) button:nth-of-type(2)', 2, 'middle'], ['#kindList li:nth-child(1) button:nth-of-type(3)', 3, 'middle'], ['#kindAdd', 4], ['#kindsReset', 5], ['#levelAdd', 6]] });
   await page.click('#settingsDialog .primary');
 
   await page.setViewportSize({ width: 1360, height: 850 });
@@ -666,7 +663,7 @@ if (wants('new-summary-settings', 'new-kind', 'new-kind-levels', 'new-kind-whole
   await page.selectOption('#detail', { label: 'For who was there' });
   await page.click('#summaryMore summary');
   await settle(page);
-  await picture(page, 'new-summary-choices', { part: 'main' });
+  await picture(page, 'summary-choices', { part: 'main' });
 }
 
 if (wants('merge')) {

@@ -1,6 +1,6 @@
 # Files and copies
 
-[Contents](README.md) · Previous: [Recordings](recordings.md) · Next: [Privacy and proof](privacy.md)
+[Contents](README.md) · Previous: [Recordings](recordings.md) · Next: [Where your data is](storage.md)
 
 ## Saving a meeting as a file
 
@@ -11,20 +11,33 @@ Open a meeting, and press **Download > Everything**.
 You get one ZIP file, which opens on any computer, without Thoth:
 
 ```
-2026-12-15 10.00 Website relaunch- weekly meeting.zip
+Thoth 2026-12-15 10.00.zip
 ├── transcript.md
 ├── transcript-first-version.md   only if you corrected words
 ├── summary.md
 ├── recording.mp3
 ├── photos/
 ├── documents/
-│   ├── Agenda website relaunch.docx
+│   ├── document.docx
 │   └── …
 ├── meeting.json          everything Thoth knows about the meeting
 └── signature/            to check that nothing was changed
 ```
 
 With several meetings in one file, each has its own folder. One file can hold 4 GB.
+
+### For yourself or for someone else
+
+Thoth asks for whom the file is:
+
+- **For me: everything.** That is also your agenda, notes, marks, questions with their answers, tags, and earlier versions of the text.
+- **For someone else: without my own notes.** This holds the transcript as it is now, the summary, and the audio, documents and photos if you want them. The audio still has everything that was said.
+
+### File names
+
+The files are called *Thoth* with the date and time, without the title, because [your browser can send the name of a file to its maker](storage.md#what-your-browser-tells-its-maker-about-files). That can go for names inside a ZIP too, so documents such as Word files get a plain name there, like `document.docx`. PDF files, texts and pictures keep theirs. Thoth still knows the title and the real names when you add the file again.
+
+**Put the title of the meeting in file names**, in **Settings > Saving**, puts the title and those names back.
 
 ### With a password
 
@@ -46,6 +59,8 @@ If that folder is synchronised, for example with OneDrive or iCloud, the files l
 
 The browser sometimes asks for permission for the folder again. Thoth then shows a message in the side panel with an **Allow** button, and saves what was waiting.
 
+Files from before 31 December 2026 have the title in their name. Each gets its new name the next time that meeting changes.
+
 With **Also keep saved meetings in Thoth** off, a meeting leaves Thoth once it is in the folder and you open another one.
 
 ### Rebuilding from the folder
@@ -56,6 +71,8 @@ The folder is also your safety net. If the browser's data is cleared, or you get
 2. Thoth reports the meetings it finds. Press **Look at them**, and add them.
 
 **Rebuild from this folder** reads everything in it again, also what you deleted in Thoth before.
+
+To have Thoth itself work from a folder, with the models and settings in it too, see [Keep everything in a folder](storage.md#keep-everything-in-a-folder).
 
 ## Adding a file to Thoth
 

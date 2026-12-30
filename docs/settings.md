@@ -21,7 +21,7 @@ Some settings can't be changed while Thoth records or transcribes.
 
 ## Models
 
-<img src="images/settings-models.webp" width="560" alt="Choosing models"> <img src="images/settings-storage.webp" width="560" alt="Models in use and stored">
+<img src="images/settings-models.webp" width="560" alt="Choosing models">
 
 **Speech model**
 
@@ -36,11 +36,11 @@ The mistakes are from the tests of Cohere, the maker. Nano is a good start. Try 
 
 **Summaries on this computer** is *Automatic* at first, which offers it if your computer has enough memory. *On* offers it with less as well. *Off* hides it. For the summary model, see [Summaries](summaries.md#on-this-computer).
 
-**Stored in this browser** lists the models you have downloaded. **Remove** frees the space. Thoth asks again before it downloads a model a second time.
+Which models are stored, and how to remove them, is under [Storage](#storage).
 
 ## Summary
 
-Only in [dev](new-in-dev.md) for now: the kinds of summary and detail levels, and the texts behind them. See [Writing your own summaries](writing-summaries.md).
+All kinds of summary and detail levels, with the texts behind them. You can change, copy, add and remove them, also the ones that Thoth comes with. **Put back the original kinds** brings those back. See [Writing your own summaries](writing-summaries.md).
 
 ## Word list
 
@@ -62,7 +62,17 @@ Names and terms that Thoth should write your way. See [Your own word list](trans
 | **Change folder** | | Choose another archive folder |
 | **Save the meetings that aren't there yet** | | Puts older meetings in the folder too |
 | **Rebuild from this folder** | | Reads all meetings in the folder |
-| **Ask the browser to keep them** | | Asks the browser not to delete the recordings by itself when the disk is full |
+| **Put the title of the meeting in file names** | Off | See [File names](files.md#file-names) |
+
+## Storage
+
+| Setting | |
+| --- | --- |
+| **Keep everything in a folder…** | Only in Edge and Chrome. See [Keep everything in a folder](storage.md#keep-everything-in-a-folder) |
+| **Choose a folder…** | In Firefox and Safari. Brings back all meetings in a folder |
+| **Ask the browser to keep them** | Asks the browser not to delete the recordings by itself when the disk is full |
+| **What takes up space** | The audio, the documents and photos, and each model, with a button to remove them |
+| **Remove everything from this browser** | Clears all of Thoth at once |
 
 ## Privacy
 
@@ -85,4 +95,4 @@ The language of Thoth itself. See [Your own language](getting-started.md#your-ow
 
 ## About
 
-Which models Thoth uses, with links, licences and short explanations.
+A banner, and which models Thoth uses, with links, licences and short explanations.

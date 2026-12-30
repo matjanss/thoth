@@ -21,9 +21,9 @@
 | *Summaries on this computer are now off* | The browser ran out of memory during a summary. Try a smaller model, with other programs closed |
 | *The browser wants your permission* for a folder | Press **Allow** |
 | One meeting became two recordings | [Merge them](recordings.md#merging-the-parts-of-a-meeting) |
-| Meetings are gone | The browser's data was cleared, or you use another browser or profile. [Rebuild from your archive folder](files.md#rebuilding-from-the-folder), or add a file you saved |
+| Meetings are gone | Just after an update: reload the page. Otherwise the browser's data was cleared, or you use another browser or profile. With a [folder for everything](storage.md#keep-everything-in-a-folder), choose it again. If not, [rebuild from your archive folder](files.md#rebuilding-from-the-folder), or add a file you saved |
 | *Thoth is open in another tab with an older version* | Close that tab, and reload this one |
-| The page looks wrong after an update | Reload it |
+| The page looks wrong or empty after an update | Reload it. The browser can mix old and new files if you used Thoth less than 10 minutes before. Your meetings are still there |
 
 ## Limits
 
@@ -32,7 +32,7 @@
 - **Speakers:** at most eight, or eight on each side of a call. Thoth keeps no voice profiles.
 - **PDF:** kept with a meeting, but not read for a summary.
 - **Saved files:** at most 4 GB in one ZIP.
-- **Storage belongs to one browser on one computer.** Another browser, another profile and a private window each have their own.
+- **Storage belongs to one browser on one computer**, unless you [keep everything in a folder](storage.md#keep-everything-in-a-folder). Another browser, another profile and a private window each have their own.
 - **Safari** can delete everything after about a week in which you don't open Thoth. Use it from the Dock (*File > Add to Dock*), and save copies.
 
 ### On a phone
@@ -63,6 +63,9 @@ Newer parts, on a computer without a graphics chip:
 - Every screen in the six languages, for leftover English and texts that don't fit. The translations were written by a language model, and no native speaker has checked them yet.
 - Merging, with short made-up recordings: the sound, the silence in between, the times, the names and the signature.
 - Updating from the version of 29 December 2026 with 31 meetings, their audio, documents, signatures and settings.
+- Updating from the version before this one with 31 meetings, their audio, documents, signatures, settings, archive folder and an own kind of summary, and going back.
+- Everything in a folder, in Chromium on Linux: the real window for choosing a folder and the real permission question, moving 400 made-up meetings there and back, a cleared browser, a folder that is gone, files that can't be written, a second tab, recording, a recording that was cut off, and the real speech model from that folder.
+- The names that Chromium sends to Google, and the rules against other sites, with hostile code put in a library on purpose.
 - Firefox 162 on Linux: recording, listening back, minutes, ZIP files, signatures and use offline, [with a stand-in for the speech model](browsers.md#how-this-was-checked).
 
-Not tested systematically: Edge on Windows, Safari, Firefox with the real models, a real iPhone, iPad or Android phone, Microsoft Word itself, the print window, recording real Teams and Webex calls, recording all computer sound, meetings of an hour or more, and archives of many gigabytes. So try it with a short meeting on your own laptop before you rely on it.
+Not tested systematically: Edge on Windows, Safari, Firefox with the real models, a real iPhone, iPad or Android phone, Microsoft Word itself, the print window, recording real Teams and Webex calls, recording all computer sound, meetings of an hour or more, archives of many gigabytes, and a folder for everything on Windows, on a Mac, on a network drive, in OneDrive, or with summary models in it. So try it with a short meeting on your own laptop before you rely on it.

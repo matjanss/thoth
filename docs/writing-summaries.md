@@ -2,8 +2,6 @@
 
 [Contents](README.md) · See also: [Summaries](summaries.md)
 
-> This is in the [dev version](https://matjanss.github.io/thoth/dev/) for now. See [New in dev](new-in-dev.md).
-
 Behind every summary is a text that tells the language model what to write. You can read and change these texts, and add your own, under **Settings > Summary**.
 
 - [What the model is told](#what-the-model-is-told)
@@ -39,7 +37,7 @@ The same instructions go to the model on your computer and into the text for an 
 
 Open **Settings > Summary**, or press **Change the kinds and detail levels** under **More options** on the Summary tab.
 
-<img src="images/new-summary-settings.webp" width="620" alt="The kinds of summary and the detail levels in the settings">
+<img src="images/settings-summary.webp" width="620" alt="The kinds of summary and the detail levels in the settings">
 
 | | |
 | --- | --- |
@@ -58,7 +56,7 @@ Every change counts from the next summary. What is already written stays as it i
 
 This example is a report for a board that was not in the meeting.
 
-<img src="images/new-kind.webp" width="620" alt="The window for a new kind of summary, filled in">
+<img src="images/kind.webp" width="620" alt="The window for a new kind of summary, filled in">
 
 1. **Name.** What you choose on the Summary tab. The model doesn't see it, unless you leave the task empty.
 2. **The task, in one sentence.** Start with a verb and say for whom it is: “Write a report of this meeting for the board, who were not there”. Leave out the full stop. If it is empty, the task is: Write a “Board report” of this meeting.
@@ -70,7 +68,7 @@ This example is a report for a board that was not in the meeting.
 
 Press **Save**, and choose the new kind on the Summary tab:
 
-![The Summary tab with an own kind and an own detail level](images/new-summary-choices.webp)
+![The Summary tab with an own kind and an own detail level](images/summary-choices.webp)
 
 ### What came out
 
@@ -111,7 +109,7 @@ So try a new kind on a meeting you know well, and make the text sharper where th
 
 A detail level says how much to write, in general. Sometimes a kind needs something else at one level: fewer parts, or other columns in a table. Write that under **Another text for one detail level**.
 
-<img src="images/new-kind-levels.webp" width="620" alt="A separate text for Outcomes only, with the other levels empty">
+<img src="images/kind-levels.webp" width="620" alt="A separate text for Outcomes only, with the other levels empty">
 
 - A text here **replaces** “What has to be in it” when that level is chosen. So write all the parts you want, not only the difference.
 - Empty means that the text above counts.
@@ -123,7 +121,7 @@ The kinds that Thoth comes with use this: *Outcomes only* and *Who said what* ha
 
 Open this to see the complete instructions, with what you typed so far. Choose another detail level to compare.
 
-<img src="images/new-kind-whole.webp" width="620" alt="The complete instructions, with the four parts, the detail level and the fixed rules">
+<img src="images/kind-whole.webp" width="620" alt="The complete instructions, with the four parts, the detail level and the fixed rules">
 
 This is the quickest way to find out why a summary looks the way it does. Read it as if you were the secretary: is it clear what to do, and is nothing said twice?
 
@@ -131,7 +129,7 @@ This is the quickest way to find out why a summary looks the way it does. Read i
 
 A detail level has a name and one or two sentences. They go along with **every** kind of summary.
 
-<img src="images/new-level.webp" width="620" alt="The window for a new detail level">
+<img src="images/level.webp" width="620" alt="The window for a new detail level">
 
 So write only about *how much*, and not about *what*: no headings, tables or columns. “Give the numbers with each point” fits every kind. “Make a table of the risks” doesn't, and belongs in a kind.
 
@@ -149,7 +147,7 @@ The model is told to follow the level *as far as the kind leaves it open*. If a 
 
 Press the pen behind a built-in kind or level. Here, the task of the email is changed from “businesslike and friendly” to “informal”:
 
-<img src="images/new-kind-original.webp" width="620" alt="Changing the follow-up email">
+<img src="images/kind-original.webp" width="620" alt="Changing the follow-up email">
 
 - **Fill in the original text**, at the bottom of the window, brings back Thoth's own text for this one. Press **Save** to keep it.
 - **Put back the original kinds**, under the list, brings back all of them, also those you removed. What you made yourself stays.
@@ -260,7 +258,7 @@ For a wish that is only for one meeting, you don't need a new kind. Use **Your o
 
 ## Good to know
 
-- **Where the texts are kept.** In this browser, on this computer, like your other settings. They don't go to another browser or colleague by themselves: copy the text and paste it there. Clearing the data of the site removes them.
+- **Where the texts are kept.** In this browser, on this computer, like your other settings, or in your [folder for everything](storage.md#keep-everything-in-a-folder). They don't go to another browser or colleague by themselves: copy the text and paste it there. Clearing the data of the site removes them.
 - **What leaves your computer.** Nothing, with a summary on this computer. With an external AI service, your text is part of what you copy or download. So don't put names in it that the service shouldn't see: **Replace the names I gave** doesn't change what you wrote here.
 - **With a template.** If a meeting has a [document](recordings.md#documents) that is a template, its headings and order count. The model still gets what you wrote yourself, for as far as the template has a place for it. It doesn't get the text of a built-in kind that you didn't change.
 - **After an update of Thoth.** Of a built-in kind that you changed, Thoth keeps the fields you changed. The other fields follow the new version.

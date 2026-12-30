@@ -32,24 +32,20 @@ Thoth turns a meeting into a transcript that says who said what, and into a summ
 2. [Browsers](browsers.md): **what works in Edge, Chrome, Firefox and Safari, what doesn't, and why**
 3. [Recording](recording.md): a meeting in the room, a call in Teams or Webex, or a file you already have. Marking moments, off the record, notes and the agenda
 4. [The transcript](transcript.md): naming speakers, correcting, photos, asking questions, downloading
-5. [Summaries](summaries.md): on your own computer, or with another AI service. Also the mind map
+5. [Summaries](summaries.md): on your own computer, or with another AI service. Also the mind map. And [writing your own](writing-summaries.md): the texts behind the kinds and detail levels, with examples
 6. [Recordings](recordings.md): searching, tagging, preparing a meeting, merging parts, asking all meetings
 7. [Files and copies](files.md): saving automatically, the archive folder, passwords, minutes in Word or PDF, open formats
-8. [Privacy and proof](privacy.md): automatic clean-up, taking out names, signatures, the receipt
-9. [On a phone](phone.md): recording, taking photos, and bringing both to your computer
-10. [Extras](extras.md): bingo, the price of a meeting, and other fun
-11. [All settings](settings.md)
-12. [Problems and limits](problems.md)
-
-**In dev only, for now**
-
-- [New in dev](new-in-dev.md)
-- [Writing your own summaries](writing-summaries.md): changing and making kinds of summary and detail levels, with examples
+8. [Where your data is](storage.md): what takes up space, and keeping everything in a folder
+9. [Privacy and proof](privacy.md): automatic clean-up, taking out names, signatures, the receipt
+10. [On a phone](phone.md): recording, taking photos, and bringing both to your computer
+11. [Extras](extras.md): bingo, the price of a meeting, and other fun
+12. [All settings](settings.md)
+13. [Problems and limits](problems.md)
 
 **How it works**
 
-13. [Architecture](architecture.md): how the parts work together, what is stored where, and **exactly what does and doesn't go over the internet**
-14. [Development](development.md): running it yourself, publishing, and the software it uses
+14. [Architecture](architecture.md): how the parts work together, what is stored where, and **exactly what does and doesn't go over the internet**
+15. [Development](development.md): running it yourself, publishing, and the software it uses
 
 ## In short
 

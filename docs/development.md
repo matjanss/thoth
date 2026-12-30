@@ -34,13 +34,13 @@ There are two versions on one site:
 - Stable, at `/thoth/`: the commit named in the file `STABLE`
 - Dev, at `/thoth/dev/`: the latest commit on `main`
 
-A push to `main` deploys both with GitHub Actions, through `scripts/build.sh`. So new work only changes dev.
+A push to `main` deploys both with GitHub Actions, through `scripts/build.sh`, after the owner approves it on GitHub. So new work only changes dev.
 To promote dev, put the full hash of the tested commit in `STABLE` and push that to `main`. To go back, put the previous hash there.
 
 The browser lets both versions reach the same storage. `site/edition.js` gives dev its own names, so it can't change the
 stable version's transcripts, settings, models or offline copy. Anything new that is stored must use it too.
 
-This manual describes stable. Describe what is only in dev on a page `docs/new-in-dev.md`, and move it to the other pages at the promotion. `docs/screenshots.mjs` makes the pictures of the dev version.
+This manual describes stable. Describe what is only in dev on a new page `docs/new-in-dev.md`, and move it to the other pages at the promotion. `docs/screenshots.mjs` makes the pictures of the dev version.
 
 In the repository,
 **Settings → Pages → Source** must be set to **GitHub Actions**.

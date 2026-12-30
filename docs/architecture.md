@@ -29,7 +29,7 @@ Thoth is a set of static files: HTML, CSS and JavaScript. **There is no server t
 
 | When | With whom | What comes in | What they get to see | Asked first? |
 | --- | --- | --- | --- | --- |
-| You open the page | GitHub Pages, `matjanss.github.io` | About 85 small files, 0.5 MB together, and a second copy for offline use. Next time the browser asks for each file whether it has changed | Your internet address, browser type, language and the time, as with any website | No, this is opening the page |
+| You open the page | GitHub Pages, `matjanss.github.io` | About 90 small files, 0.5 MB together, and a second copy for offline use. Next time the browser asks for each file whether it has changed | Your internet address, browser type, language and the time, as with any website | No, this is opening the page |
 | A model is loaded for the first time | GitHub Pages | The libraries that run models, up to 30 MB, stored afterwards | The same | No |
 | You record or save | GitHub Pages | A few program files, such as the MP3 maker, if they are needed for the first time or may have changed | The same. The name of a file such as `tap.js` shows that this function was started | No |
 | You download a speech model | Hugging Face, `huggingface.co`, and its download servers, `*.hf.co` | 450 to 630 MB, or 1.7 to 2.4 GB for the full model, including the model for speakers | Your internet address, browser type, and which model | **Yes, every time** |
@@ -37,7 +37,7 @@ Thoth is a set of static files: HTML, CSS and JavaScript. **There is no server t
 | You choose *Try a sample* | GitHub Pages | One recording of 0.5 MB | As when opening the page | No, this is your click |
 | You click a link, such as *Documentation* | The site of that link, such as `github.com` | A web page, in a new tab or instead of Thoth | What any website sees. Not that you came from Thoth | Your click |
 
-All of these are requests to *get* a file. They hold the address of that file and nothing about your meetings. To Hugging Face no cookies are sent, and not from which page the request comes.
+All of these are requests to *get* a file. They hold the address of that file and nothing about your meetings. To Hugging Face no cookies are sent. The browser can add the address of the site, `https://matjanss.github.io`, but nothing about the page or the meeting.
 
 ### This does not
 
@@ -61,11 +61,12 @@ Thoth can't control what happens with something once you take it out:
 
 - **Files you save** are ordinary files. In a folder that OneDrive, iCloud or something similar synchronises, they go to that service.
 - **Text you copy** is on the clipboard. Windows and macOS can share the clipboard with your other devices, if you switched that on.
+- **The name of a saved file** can go to the maker of your browser, to check whether the file is safe. So Thoth [leaves the title out of it](storage.md#what-your-browser-tells-its-maker-about-files).
 - **An external AI service** gets what you paste or upload there. Thoth doesn't open the service and doesn't see the answer.
 
 ### Around Thoth
 
-Some things are outside its reach. In a Teams or Webex call, the call itself goes through those services as always. The browser, its extensions and the operating system have connections of their own, and an extension that may read every page can also read Thoth. The network of your organisation can see *that* you visit `matjanss.github.io` and `huggingface.co`.
+Some things are outside its reach. In a Teams or Webex call, the call itself goes through those services as always. The browser, its extensions and the operating system have connections of their own, and an extension that may read every page can also read Thoth. Thoth switches off the spelling check, text prediction and translation of the browser, because some of these send the text to its maker. The network of your organisation can see *that* you visit `matjanss.github.io` and `huggingface.co`.
 
 ### Measured
 
@@ -84,20 +85,23 @@ Every request was a `GET` without content, and without cookies. After that the c
 
 ## What stops everything else
 
-It isn't only a promise in the code. There are three layers:
+It isn't only a promise in the code. There are four layers:
 
 ![A download needs your yes, and then the guard opens for that download only. All other addresses are refused.](diagrams/guards.svg)
 
 1. **The question.** Every download from another site goes through one function, `askFirst()` in [`app.js`](../site/app.js). The answer is not remembered.
-2. **The guard in the workers.** [`net.js`](../site/net.js) replaces the browser's own `fetch` before anything else in the workers with models is loaded, so also before the libraries. It throws an error for every other site. Only while an allowed download lasts does it let requests to `huggingface.co` through. If a stored model turns out to be incomplete, Thoth therefore asks again instead of quietly downloading it.
-3. **The rule in the page.** A Content Security Policy at the top of [`index.html`](../site/index.html) makes the browser itself refuse connections, scripts, forms and embedded pages from anywhere else than Thoth's own site, except connections to `huggingface.co` and `*.hf.co`.
+2. **The guard in the workers.** [`net.js`](../site/net.js) replaces the browser's own `fetch` before anything else in the workers with models is loaded, so also before the libraries. It throws an error for every other site, and the other ways to open a connection are removed there. Only while an allowed download lasts does it let requests to `huggingface.co` through. If a stored model turns out to be incomplete, Thoth therefore asks again instead of quietly downloading it.
+3. **The rule in the page.** A Content Security Policy at the top of [`index.html`](../site/index.html) makes the browser itself refuse connections, scripts, forms and embedded pages from anywhere else than Thoth's own site. The page itself can't contact Hugging Face either.
+4. **The rule in the workers.** A worker doesn't follow the rule of the page, so [`sw.js`](../site/sw.js) gives it one of its own: only Thoth's own site, and for the workers with models also `huggingface.co` and `*.hf.co`. It also forbids other sites to show Thoth inside a page of theirs. This works once the copy for offline use is there, a few seconds after the first visit.
+
+One way out remains for hostile code *in the page itself*: WebRTC, the technique for video calls. Thoth removes it, but such code can get it back, and browsers have no rule to forbid it. We found no way to get such code into the page.
 
 Links are ordinary links: they open when you click them.
 
 ## What you have to trust
 
 - **The code that is served.** The page comes from GitHub at every visit with a connection. Whoever can change this repository can change what Thoth does. The code is public and is served as it is here. Publishing only fills in a version name.
-- **The addresses that are allowed.** The policy lets the page reach its own site and Hugging Face. That Thoth sends nothing about you there is a matter of the code, not of the policy.
+- **The addresses that are allowed.** The policy lets the workers with models reach Thoth's own site and Hugging Face. That Thoth sends nothing about you there is a matter of the code, not of the policy.
 - **The libraries.** Transformers.js, ONNX Runtime and LAME are served by Thoth's own site, in fixed versions with a fixed checksum. See [`get-libraries.sh`](../scripts/get-libraries.sh).
 - **The models.** They are data, and can't use the network by themselves. The summary models have a fixed version. The speech and speaker models are the latest version at the moment of the download.
 - **The computer.** Thoth doesn't encrypt its storage. Anyone who can use your account on this computer can open Thoth and read your meetings. Disk encryption and locking your screen protect them.
@@ -112,8 +116,9 @@ An organisation that wants more certainty can put the files on a web server of i
 | --- | --- | --- |
 | The page | `index.html`, `style.css`, `app.js`, `library.js` | Everything you see. Starts the rest |
 | Archive | `meetings.js`, `archive.js`, `recordings.js`, `labels.js`, `documents.js`, `privacy.js`, `merge.js`, `merge-meetings.js` | Storing, searching, tagging, cleaning up and merging |
+| Storage | `storage.js`, `home.js`, `home-door.js`, `home-settings.js`, `model-files.js`, `moving.js` | What takes up space, and keeping everything in a folder |
 | Recording | `audio.js`, `tap.js`, `live.js`, `quiet.js`, `desk.js`, `agenda.js`, `notes.js`, `floating.js` | Microphone and call, the text while recording, silence, and the agenda and notes next to it |
-| Text and summary | `words.js`, `moments.js`, `photos.js`, `kinds.js`, `mindmap.js`, `parked.js`, `brief.js`, `ask.js`, `ask-all.js` | Corrections, marks, photos, kinds of summary, and questions |
+| Text and summary | `words.js`, `moments.js`, `photos.js`, `kinds.js`, `summary-kinds.js`, `mindmap.js`, `parked.js`, `brief.js`, `ask.js`, `ask-all.js` | Corrections, marks, photos, kinds of summary, and questions |
 | Languages | `i18n.js`, `lang/` | The interface in six languages |
 | Speech worker | `worker.js`, `diarize.js`, `calls.js`, `format.js` | From sound to text with speakers |
 | Summary worker | `writer.js`, with `summary.js` for the instructions | From transcript to summary |
@@ -165,7 +170,7 @@ Without a language model, the category and tags come from word lists, from how o
 
 ## What is stored where
 
-All of this is in the profile of your browser, on your own disk. Only pages from `matjanss.github.io` can reach it.
+All of this is in the profile of your browser, on your own disk. Only pages from `matjanss.github.io` can reach it. That goes for every page at that address, so also for other projects that the owner of this repository might publish there.
 
 | Storage | What is in it | Until when |
 | --- | --- | --- |
@@ -179,6 +184,7 @@ All of this is in the profile of your browser, on your own disk. Only pages from
 | | The models | You remove them in the settings |
 | Local storage | The other settings, including your own instructions for summaries, the word list and the bingo phrases | You clear the browser's data |
 | Session storage | A random name for the tab, and whether a summary is being written | You close the tab |
+| Your folder for everything, *Thoth data* | Only if [you chose one](storage.md#keep-everything-in-a-folder): the meetings, texts, recordings, documents, models and a copy of the settings, instead of in the browser. The key for signing stays in the browser | You delete it |
 | Your archive folder | A ZIP file per meeting, only if you chose a folder | You delete it, or the clean-up does if you allowed that |
 
 Browsers may delete stored data when the disk is full, and Safari also after about a week without a visit. Thoth asks the browser not to, and shows in the settings whether it agreed.

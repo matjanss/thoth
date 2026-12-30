@@ -91,4 +91,4 @@ All your meetings together are far too long for a small model. So the model firs
 
 ## Keeping them safe
 
-The meetings are in this browser only. Clearing the browser's data deletes them. The bar at the top of the list says how many meetings have no copy, and **Save a copy** makes one. Better still, let Thoth [save every meeting by itself](files.md#saving-automatically).
+Unless you [keep everything in a folder](storage.md#keep-everything-in-a-folder), the meetings are in this browser only. Clearing the browser's data deletes them. The bar at the top of the list says how many meetings have no copy, and **Save a copy** makes one. Better still, let Thoth [save every meeting by itself](files.md#saving-automatically).

@@ -26,7 +26,7 @@ A summary is optional. Open the **Summary** tab of a transcript and choose who w
 | **Interview**, **One-to-one**, **Stand-up**, **Retrospective**, **Lecture** | Headings that fit that kind of meeting |
 | **My rough notes, filled in** | [Your own notes](recording.md#your-own-notes), completed from the transcript. Only there if you made notes |
 
-| Detail | |
+| Detail level | |
 | --- | --- |
 | **Outcomes only** | The shortest |
 | **Main points and reasons** | |
@@ -39,7 +39,7 @@ What few people need is under **More options**.
 - **Your own instructions:** for example “put the budget first”. Where they differ from the format, your instructions win.
 - **Use these documents too:** appears if the meeting has [documents](recordings.md#documents) with text that Thoth can read. A template decides the headings, and the summary follows the order of an agenda.
 
-**Make your own kind of summary**, under **More options**, starts from the kind you chose and your own instructions, and keeps the result under a name. **Change this kind** edits or deletes it. Your own kinds stay in this browser. In [dev](new-in-dev.md), this has moved to **Settings > Summary**, where you can also change the built-in kinds and the detail levels: see [Writing your own summaries](writing-summaries.md).
+**Change the kinds and detail levels**, under **More options**, opens **Settings > Summary**. There you can change the kinds above, make your own, and read everything the model is told. See [Writing your own summaries](writing-summaries.md).
 
 ## On this computer
 
@@ -88,7 +88,7 @@ This works for summaries that Thoth wrote itself, not for those from an external
 Thoth has no link with any service, and never asks for an account. It prepares the text, and you take it there:
 
 1. Check that you may share this meeting. The other company may store the text, read it or use it.
-2. Switch on **Replace the names I gave** if the service doesn't need to know who is who. Names that people say aloud stay in the text.
+2. Switch on **Replace the names I gave** if the service doesn't need to know who is who. Names that people say aloud stay in the text, and so do names in documents that go along.
 3. Press **Copy instructions and transcript** and paste it, or press **Download as a file** and upload that. With a file, also type: “Follow the instructions in this file.”
 
 This also works with an AI service that your own organisation runs. The answer doesn't come back to Thoth by itself. You can keep it with the meeting as a [document](recordings.md#documents).
