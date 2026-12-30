@@ -1,18 +1,20 @@
-// The recordings manager: a list of all meetings, with everything about the chosen one next to it. For computers only.
+// The recordings manager: a list of all meetings, with facts about the chosen one next to it. For computers only.
+// Also the details of the meeting that is open, where everything about it can be changed.
 import * as archive from './archive.js';
 import { options } from './archive.js';
 import { guessKind, kindsFor, LARGEST, opensAs, readText } from './documents.js';
 import { $, download, element, icon, megabytes } from './dom.js';
 import { shortTime } from './format.js';
 import * as meetings from './meetings.js';
-import { pointsFor, showPoints } from './open-points.js';
+import { pointsFor } from './open-points.js';
 import { isPicture, placeInMeeting, readPhoto } from './photos.js';
 import { PLANS } from './privacy.js';
 import { noteTaken } from './receipt.js';
 import { ownPem, codeOf } from './seal.js';
 
 let app; // What this needs of the rest of Thoth; see the call in app.js
-let chosen; // The id of the meeting in the details
+let chosen; // The id of the meeting that is chosen in the list
+let detailed; // The id of the meeting that is open, with its details
 const marked = new Set(); // The ids with a tick
 let found; // What the search gave: a Map from id to a passage. Undefined without a search
 let searching = 0;
@@ -21,12 +23,15 @@ let shown = []; // The meetings in the list, in order
 const day = new Intl.DateTimeFormat(undefined, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
 const clock = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit' });
 const month = new Intl.DateTimeFormat(undefined, { month: 'long', year: 'numeric' });
-const moment = (time) => `${day.format(time)}, ${clock.format(time)}`;
+export const moment = (time) => `${day.format(time)}, ${clock.format(time)}`;
 const several = (count, one, more = `${one}s`) => (count === 1 ? `1 ${one}` : `${count} ${more}`);
 const colourOf = (category) => {
   const place = options.categories.findIndex(({ name }) => name === category);
   return place < 0 ? '' : String(place % 8);
 };
+
+// “47 min” says more than “47:00” where there is nothing to look up.
+export const lengthOf = (seconds) => (seconds < 60 ? `${Math.round(seconds)} s` : seconds < 3600 ? `${Math.round(seconds / 60)} min` : `${Math.floor(seconds / 3600)} h ${Math.floor((seconds % 3600) / 60)} min`);
 
 function categoryLabel(meeting) {
   const label = element('span', meeting.category, { className: 'category' });
@@ -34,6 +39,8 @@ function categoryLabel(meeting) {
   return label;
 }
 const tagLabel = ({ name, auto }) => element('span', name, { className: auto ? 'tag auto' : 'tag', title: auto ? 'Tagged by Thoth' : '' });
+
+export const labelsOf = (meeting) => [...(meeting.category ? [categoryLabel(meeting)] : []), ...(meeting.tags ?? []).map(tagLabel)];
 
 // The list
 
@@ -71,6 +78,7 @@ export function showLibrary() {
   fillSelect($('byCategory'), 'All categories', categories);
   const tags = [...new Set(all.flatMap((meeting) => (meeting.tags ?? []).map(({ name }) => name)))].sort((a, b) => a.localeCompare(b));
   fillSelect($('byTag'), 'All tags', tags);
+  $('byTag').hidden = tags.length === 0;
   $('knownTags').replaceChildren(...tags.map((name) => new Option(name)));
   fillSelect($('markedCategory'), 'Set category', categories);
 
@@ -83,11 +91,11 @@ export function showLibrary() {
   const seconds = all.reduce((sum, meeting) => sum + (meeting.duration ?? 0), 0);
   const bytes = all.reduce((sum, meeting) => sum + (meeting.bytes ?? 0), 0);
   $('libraryFacts').textContent = all.length
-    ? [several(all.length, 'meeting'), `${(seconds / 3600).toFixed(1)} hours`, `${megabytes(bytes)} of audio`, 'only in this browser'].join(' · ')
+    ? [several(all.length, 'meeting'), `${(seconds / 3600).toFixed(1)} hours`, `${megabytes(bytes)} of audio`].join(' · ')
     : 'Everything here is kept in this browser only.';
   const alone = archive.withoutCopy();
   $('copyNote').hidden = alone.length === 0;
-  $('copyNoteText').textContent = `${alone.length === 1 ? '1 meeting exists' : `${alone.length} meetings exist`} only in this browser, or changed since the last copy. Clearing the browser’s data would delete ${alone.length === 1 ? 'it' : 'them'}.`;
+  $('copyNoteText').textContent = `${alone.length === 1 ? '1 meeting has' : `${alone.length} meetings have`} no copy outside this browser yet, or changed since. Clearing the browser’s data would delete ${alone.length === 1 ? 'it' : 'them'}.`;
   const byDate = ['newest', 'oldest'].includes($('order').value);
   let last;
   $('meetings').replaceChildren(...shown.flatMap((meeting) => {
@@ -97,9 +105,11 @@ export function showLibrary() {
     return [...(isNew ? [element('li', heading, { className: 'month' })] : []), rowOf(meeting)];
   }));
   $('noMeetings').hidden = shown.length > 0;
-  $('noMeetings').textContent = all.length ? 'No meeting fits these filters.' : 'No meetings yet. Record one, prepare one with its agenda, or add the file you saved on your phone. Did you have an archive folder? Choose it again in Settings, under “Save automatically”.';
+  $('noMeetings').textContent = all.length ? 'No meeting fits these filters.' : 'No meetings yet. Record one, prepare one with its agenda, or add the file you saved on your phone. Did you have an archive folder? Choose it again in Settings, under Saving.';
   showMarked();
 }
+
+const peopleOf = ({ people = [] }, most) => people.slice(0, most).join(', ') + (people.length > most ? '…' : '');
 
 function rowOf(meeting) {
   const { id } = meeting;
@@ -114,30 +124,20 @@ function rowOf(meeting) {
   if (id === chosen) open.setAttribute('aria-current', 'true');
   const kind = meetings.kindOf(meeting);
   const next = archive.nextCleanup(meeting);
-  const facts = [
-    moment(meetings.timeOf(meeting)),
-    kind !== 'planned' && shortTime(meeting.duration ?? 0),
-    meeting.people?.length && meeting.people.slice(0, 4).join(', ') + (meeting.people.length > 4 ? '…' : ''),
-    meeting.documents?.length && several(meeting.documents.length, 'document'),
-    meeting.photos?.length && several(meeting.photos.length, 'photo'),
-  ];
+  const facts = [moment(meetings.timeOf(meeting)), kind !== 'planned' && lengthOf(meeting.duration ?? 0), peopleOf(meeting, 4)];
   const states = [
     kind === 'planned' && 'Planned',
     kind === 'recording' && 'Not transcribed',
     kind === 'transcript' && !meeting.recording && 'No audio',
-    meeting.summarised && 'Summary',
-    meeting.anonymised && 'Without names',
     meeting.keep && 'Kept',
     next && next.at - Date.now() < 7 * 86400000 && { sound: 'Audio goes soon', names: 'Names go soon', all: 'Removed soon' }[next.what],
   ].filter(Boolean);
-  const title = element('span', '', { className: 'line' });
-  title.append(element('strong', meetings.titleOf(meeting)), ...(meeting.category ? [categoryLabel(meeting)] : []));
-  open.append(title, element('span', facts.filter(Boolean).join(' · '), { className: 'muted' }));
+  open.append(element('strong', meetings.titleOf(meeting)), element('span', facts.filter(Boolean).join(' · '), { className: 'muted' }));
   const passage = found?.get(id);
   if (passage) open.append(element('span', `${shortTime(passage.start)} ${passage.text}`, { className: 'passage' }));
-  const labels = element('span', '', { className: 'line labels' });
-  labels.append(...states.map((text) => element('span', text, { className: 'state' })), ...(meeting.tags ?? []).map(tagLabel));
-  if (labels.children.length) open.append(labels);
+  const side = element('span', '', { className: 'side' });
+  side.append(...(meeting.category ? [categoryLabel(meeting)] : []), ...(states.length ? [element('span', states.join(' · '), { className: 'muted' })] : []));
+  open.append(side);
   open.onclick = () => choose(id);
   open.ondblclick = () => app.open(id);
   row.append(tick, open);
@@ -150,12 +150,13 @@ function choose(id) {
     if (shown[i]?.id === id) button.setAttribute('aria-current', 'true');
     else button.removeAttribute('aria-current');
   }
-  showDetails();
+  showInfo();
 }
 
 function showMarked() {
   $('marked').hidden = marked.size === 0;
-  $('markedCount').textContent = `${marked.size} selected`;
+  $('order').hidden = marked.size > 0;
+  $('markedCount').textContent = marked.size ? `${marked.size} selected` : 'Select all';
   $('markAll').checked = shown.length > 0 && shown.every(({ id }) => marked.has(id));
   $('markAll').disabled = shown.length === 0;
 }
@@ -186,23 +187,83 @@ const field = (text, input) => {
 };
 const local = (time) => new Date(time - new Date(time).getTimezoneOffset() * 60000).toISOString().slice(0, 16);
 
-export async function showDetails() {
-  const box = $('details');
+const facts = (list) => {
+  const box = element('dl', '');
+  box.append(...list.filter(([, value]) => value).flatMap(([name, value]) => [element('dt', name), element('dd', value)]));
+  return box;
+};
+
+// What happens to a meeting by itself.
+function planOf(meeting) {
+  const next = archive.nextCleanup(meeting);
+  if (next) return `${{ sound: 'The audio is removed', names: 'The names, audio, documents and photos are removed', all: 'This meeting is removed' }[next.what]} ${next.at <= Date.now() ? 'once this meeting is closed' : `on ${day.format(next.at)}`}.`;
+  return options.plan === 'off' ? 'Automatic clean-up is off. You can turn it on in Settings, under Privacy.' : 'Nothing is planned to be removed.';
+}
+
+// The text under the first heading of a summary, without marks and times.
+function startOf(text) {
+  const lines = text.split('\n').map((line) => line.trim());
+  const from = lines.findIndex((line) => line && !line.startsWith('#'));
+  const rest = lines.slice(Math.max(0, from));
+  const to = rest.findIndex((line) => line.startsWith('#'));
+  const plain = rest.slice(0, to < 0 ? undefined : to).filter((line) => line && !line.startsWith('|')).join(' ').replace(/[*_`]|\s?\[[\d:, ]+\]/g, '').trim();
+  return plain.length > 280 ? `${plain.slice(0, plain.lastIndexOf(' ', 280))}…` : plain;
+}
+
+// Next to the list: only what there is to know. Everything there is to do is in the meeting itself.
+async function showInfo() {
+  const box = $('info');
   const id = chosen;
   const meeting = meetings.get(id);
   $('library').classList.toggle('chosen', Boolean(meeting));
   if (!meeting) {
-    box.replaceChildren(element('p', 'Choose a meeting to see its details.', { className: 'muted' }));
+    box.replaceChildren(element('p', 'Select a meeting to see what is in it.', { className: 'muted' }));
+    return;
+  }
+  const { summary } = (meeting.summarised && (await meetings.load(id).catch(() => undefined))) || {};
+  if (id !== chosen || !meetings.get(id)) return;
+  const kind = meetings.kindOf(meeting);
+  const head = element('div', '');
+  head.append(element('h3', meetings.titleOf(meeting)), element('p', moment(meetings.timeOf(meeting)), { className: 'muted' }));
+  const labels = element('p', '', { className: 'line' });
+  labels.append(...labelsOf(meeting));
+  const start = summary?.text && startOf(summary.text);
+  const parked = pointsFor(meeting).filter(({ point }) => !point.done).length;
+  box.replaceChildren(
+    head, ...(labels.children.length ? [labels] : []),
+    button(kind === 'planned' ? 'Open meeting' : 'Open recording', () => app.open(id), undefined, { className: 'primary' }),
+    ...(start ? [element('p', start, { className: 'excerpt' })] : []),
+    facts([
+      ['Length', kind !== 'planned' && lengthOf(meeting.duration ?? 0)],
+      ['People', peopleOf(meeting, 12)],
+      ['Transcript', { planned: '', recording: 'Not yet', transcript: meeting.anonymised ? 'Yes, without names' : 'Yes' }[kind]],
+      ['Summary', kind === 'transcript' && (meeting.summarised ? 'Yes' : 'Not yet')],
+      ['Audio', kind !== 'planned' && (meeting.recording ? megabytes(meeting.bytes ?? 0) : 'Removed')],
+      ['Documents', meeting.documents?.join(', ')],
+      ['Photos', meeting.photos?.length ? String(meeting.photos.length) : ''],
+      ['Parked before', parked ? several(parked, 'open point') : ''],
+      ['Copy outside Thoth', kind !== 'planned' && (archive.hasCopy(meeting) ? 'Yes' : 'Not of the latest version')],
+      ['Clean-up', meeting.keep ? 'Never: this meeting is kept' : archive.nextCleanup(meeting) && planOf(meeting)],
+      ['Notes', meeting.notes],
+    ]),
+  );
+}
+
+// The details of the meeting that is open.
+export async function showDetails(open = detailed) {
+  const box = $('details');
+  const id = open;
+  detailed = open;
+  const meeting = meetings.get(id);
+  if (!meeting) {
+    box.replaceChildren();
     return;
   }
   const files = await meetings.documentsOf(id).catch(() => []);
-  if (id !== chosen || !meetings.get(id)) return;
-  const { scrollTop } = box;
+  if (id !== detailed || !meetings.get(id)) return;
   const kind = meetings.kindOf(meeting);
   const change = (changes) => meetings.update(id, changes);
 
-  const title = element('input', '', { value: meeting.title ?? '', placeholder: meetings.titleOf(meeting), maxLength: 200, autocomplete: 'off' });
-  title.onchange = () => change({ title: title.value.trim() || undefined, titleBy: undefined });
   // Thoth knows when it made a recording itself, so only the date of a plan or of an opened file can be filled in.
   let when;
   if (meeting.at) {
@@ -219,45 +280,32 @@ export async function showDetails() {
   category.value = meeting.category ?? '';
   category.onchange = () => change({ category: category.value || undefined, categoryBy: 'user' });
   const pair = element('div', '', { className: 'pair' });
-  pair.append(when, field(meeting.category && meeting.categoryBy !== 'user' ? 'Category (chosen by Thoth)' : 'Category', category));
+  pair.append(when, field(meeting.category && meeting.categoryBy !== 'user' ? 'Category, chosen by Thoth' : 'Category', category));
+  const tags = element('div', 'Tags', { className: 'field' });
+  tags.append(tagsOf(meeting));
 
-  const main = element('div', '', { className: 'row' });
-  if (kind === 'planned') main.append(button('Record this meeting', () => app.record(id), 'mic', { className: 'primary' }));
-  else main.append(button('Open', () => app.open(id), 'play', { className: 'primary' }));
-  if (kind === 'transcript') main.append(button('Summarise', () => app.open(id, 'summary')));
-  if (meeting.recording) main.append(button(kind === 'transcript' ? 'Transcribe again' : 'Transcribe', () => app.transcribe(id)));
-  if (kind !== 'planned') main.append(button('Save as file', () => exportMeetings([id]), 'down'));
-
-  const notes = element('textarea', '', { rows: 3, value: meeting.notes ?? '', maxLength: 20000 });
+  const notes = element('textarea', '', { rows: 4, value: meeting.notes ?? '', maxLength: 20000 });
   notes.onchange = () => change({ notes: notes.value.trim() || undefined });
 
   const keep = element('label', '', { className: 'check' });
   const keepBox = element('input', '', { type: 'checkbox', className: 'switch', checked: Boolean(meeting.keep) });
-  keepBox.onchange = () => change({ keep: keepBox.checked || undefined }).then(showDetails);
+  keepBox.onchange = () => change({ keep: keepBox.checked || undefined }).then(() => showDetails());
   keep.append(keepBox, 'Keep: never clean this meeting up automatically');
-  const next = archive.nextCleanup(meeting);
-  const plan = next
-    ? `${{ sound: 'The audio is removed', names: 'The names, audio, documents and photos are removed', all: 'This meeting is removed' }[next.what]} ${next.at <= Date.now() ? 'once this meeting is closed' : `on ${day.format(next.at)}`}.`
-    : options.plan === 'off' ? 'Automatic clean-up is off. You can turn it on in the settings.' : 'Nothing is planned to be removed.';
+  const receipt = app.receipt(id);
 
-  const danger = element('div', '', { className: 'row' });
-  if (kind === 'transcript' && !meeting.anonymised) danger.append(button('Remove names', () => askNames(id)));
-  if (kind === 'transcript' && meeting.recording) danger.append(button('Remove audio', () => removeSound([id])));
-  danger.append(button('Delete', () => removeMeetings([id]), 'bin'));
-
-  const open = pointsFor(meeting);
-  const points = element('ul', '', { className: 'points' });
-  showPoints(points, meeting, open);
-
-  box.replaceChildren(
-    field('Title', title), pair, main, tagsOf(meeting),
-    ...(open.length ? [part('Parked in earlier meetings', [points])] : []),
-    part('Documents and photos', documentList(meeting, files)),
-    field('Notes', notes),
-    ...(meeting.recording || meeting.origin ? [part('Authenticity', authenticity(meeting))] : []),
-    part('Privacy', [keep, element('p', plan, { className: 'muted' }), danger]),
-  );
-  box.scrollTop = scrollTop;
+  const main = element('div', '');
+  main.append(pair, tags, part('Documents and photos', documentList(meeting, files)), part('Notes', [notes]));
+  notes.ariaLabel = 'Notes';
+  const more = element('div', '');
+  const made = [...app.transcriptFacts(), ['Audio', meeting.recording && megabytes(meeting.bytes ?? 0)]];
+  if (made.some(([, value]) => value)) more.append(part('Recording', [facts(made)]));
+  if (meeting.recording || meeting.origin) more.append(part('Authenticity', authenticity(meeting)));
+  more.append(part('Privacy', [
+    ...(receipt ? [button(receipt.text, receipt.open, 'lock', { title: 'Show the receipt: what Thoth contacted, and what you took out' })] : []),
+    ...(app.mobile ? [] : [keep, element('p', planOf(meeting), { className: 'muted' })]),
+  ]));
+  if (app.mobile && !receipt) more.lastElementChild.remove();
+  box.replaceChildren(main, more);
 }
 
 function part(title, content) {
@@ -288,7 +336,7 @@ function tagsOf(meeting) {
     $('details').querySelector('.tags input')?.focus();
   };
   box.append(input);
-  if (meeting.words) box.append(button('Suggest again', () => archive.label(id).then(showDetails), undefined, { className: 'quiet', title: 'Choose the category and the tags again. What you filled in yourself stays.' }));
+  if (meeting.words) box.append(button('Suggest again', () => archive.label(id).then(() => showDetails()), undefined, { className: 'quiet', title: 'Choose the category and the tags again. What you filled in yourself stays.' }));
   return box;
 }
 
@@ -321,7 +369,7 @@ export async function attach(id, list, at) {
 
 function documentList(meeting, files) {
   const list = element('ul', '', { className: 'documents' });
-  for (const file of files) {
+  for (const file of files.toSorted((a, b) => a.name.localeCompare(b.name))) {
     const item = element('li', '');
     const type = opensAs(file.name);
     const open = element('button', file.name, { type: 'button', className: 'quiet', title: type ? 'Open in a new tab' : 'Save a copy to open it in another program' });
@@ -355,7 +403,7 @@ function documentList(meeting, files) {
   }
   const input = element('input', '', { type: 'file', multiple: true, hidden: true });
   input.onchange = () => attach(meeting.id, [...input.files]);
-  const hint = files.length ? [] : [element('p', 'Add the agenda, a template for the notes, or what is discussed. You can also drop files here. A summary can use the text of Word, PowerPoint, OpenDocument and text files. Photos are shown in the transcript.', { className: 'muted' })];
+  const hint = files.length ? [] : [element('p', 'Add the agenda, a template for the notes, slides or photos, or drop them here. A summary can use the text of Word, PowerPoint, OpenDocument and text files.', { className: 'muted' })];
   return [...(files.length ? [list] : []), ...hint, button('Add files', () => input.click(), 'file'), input];
 }
 
@@ -375,7 +423,7 @@ function authenticity(meeting) {
   else result.textContent = seal ? 'Signed as soon as the recording ended. You can check that it is still the same.' : 'This recording is not signed, because it was made with an earlier version, or this browser could not keep a key.';
   const row = element('div', '', { className: 'row' });
   if (seal && meeting.recording) {
-    const check = button('Check the recording', async () => {
+    const check = button('Check this recording', async () => {
       check.disabled = true;
       result.textContent = 'Checking…';
       result.textContent = describe(await archive.checkRecording(meeting.id));
@@ -394,7 +442,8 @@ function authenticity(meeting) {
     });
     row.append(copy);
   }
-  return [result, ...(row.children.length ? [row] : [])];
+  row.append(button('Check a saved copy', () => $('checkFile').click(), undefined, { title: 'See whether a ZIP or MP3 file is still as Thoth signed it' }));
+  return [result, row];
 }
 
 // Removing
@@ -407,23 +456,23 @@ const isInUse = (ids) => {
 const quoted = (ids) => (ids.length === 1 ? `“${meetings.titleOf(meetings.get(ids[0]))}”` : `${ids.length} meetings`);
 const SAVED = 'Files that you saved outside Thoth stay where they are.';
 
-async function removeMeetings(ids) {
-  if (isInUse(ids)) return;
-  if (!(await app.ask({ title: `Delete ${quoted(ids)}?`, text: 'The recording, the transcript, the summary, the notes, the documents and the photos are removed from this browser. This can’t be undone.', small: SAVED, yes: 'Delete' }))) return;
+export async function removeMeetings(ids) {
+  if (isInUse(ids)) return false;
+  if (!(await app.ask({ title: `Delete ${quoted(ids)}?`, text: 'The recording, the transcript, the summary, the notes, the documents and the photos are removed from this browser. This can’t be undone.', small: SAVED, yes: 'Delete' }))) return false;
   await meetings.remove(ids);
   await meetings.log(`Deleted by hand: ${several(ids.length, 'meeting')}`);
+  return true;
 }
 
-async function removeSound(ids) {
+export async function removeSound(ids) {
   const some = ids.filter((id) => meetings.get(id).recording && meetings.get(id).words);
   if (!some.length || isInUse(some)) return;
   if (!(await app.ask({ title: `Remove the audio of ${quoted(some)}?`, text: 'The transcript stays. You can’t listen to the meeting or transcribe it again after this, and it can’t be undone.', small: SAVED, yes: 'Remove audio' }))) return;
   for (const id of some) await meetings.removeSound(id);
   await meetings.log(`Audio removed by hand from ${several(some.length, 'meeting')}`);
-  showDetails();
 }
 
-async function askNames(id) {
+export async function askNames(id) {
   if (isInUse([id])) return;
   const { given, always, guessed } = await archive.namesIn(id);
   const line = (name, count, checked, fixed) => {
@@ -440,7 +489,6 @@ async function askNames(id) {
     const picked = [...$('namesList').querySelectorAll('input:checked')].map(({ value }) => value).filter((name) => !given.includes(name));
     await archive.removeNames(id, [...picked, ...archive.splitNames($('namesMore').value)]);
     await meetings.log('Names removed by hand from 1 meeting');
-    showDetails();
   };
 }
 
@@ -589,8 +637,7 @@ export async function importFiles(list, onRead = async () => {}) {
   }
   app.note('');
   if (count) chosen = wanted[0].meeting.id;
-  showLibrary();
-  showDetails();
+  openLibrary();
   app.cleanUp(); // Something old can already be due.
 }
 
@@ -670,7 +717,7 @@ async function changePlan(changes) {
   const before = { ...options };
   Object.assign(options, changes);
   const now = options.plan === 'off' ? '' : archive.cleanupNow();
-  const agreed = !now || (await app.ask({ title: 'Clean up now?', text: `With these settings, this happens right away: ${now}. It can’t be undone.`, small: 'To keep some of these meetings, choose “Keep” in their details first.', yes: 'Clean up' }));
+  const agreed = !now || (await app.ask({ title: 'Clean up now?', text: `With these settings, this happens right away: ${now}. It can’t be undone.`, small: 'To keep some of these meetings, first switch on “Keep” on their Details tab.', yes: 'Clean up' }));
   Object.assign(options, before);
   if (agreed) await archive.setOptions(changes);
   if (agreed) await app.cleanUp();
@@ -692,14 +739,12 @@ export function setUpLibrary(hooks) {
     const category = $('markedCategory').value;
     for (const id of [...marked]) await meetings.update(id, { category, categoryBy: 'user' });
     $('markedCategory').value = '';
-    showDetails();
   });
   $('markedTag').addEventListener('change', async () => {
     const name = $('markedTag').value.trim();
     $('markedTag').value = '';
     if (!name) return;
     for (const id of [...marked]) await meetings.update(id, { tags: [...(meetings.get(id).tags ?? []).filter((tag) => tag.name !== name), { name }] });
-    showDetails();
   });
   $('markedNone').addEventListener('click', () => {
     marked.clear();
@@ -707,22 +752,21 @@ export function setUpLibrary(hooks) {
   });
   $('copyAll').addEventListener('click', () => app.copy(copyAll));
   $('prepare').addEventListener('click', async () => {
+    if (app.isRunning()) {
+      app.showError('Thoth is still working on another meeting. Wait until it is done, or stop it first.');
+      return;
+    }
     const id = crypto.randomUUID();
     await meetings.save({ id, source: 'Planned meeting', date: '', duration: 0, segments: [] }, { when: Date.now() });
-    showLibrary();
-    await choose(id);
-    await showDetails();
-    $('details').querySelector('input')?.focus();
+    if (await app.open(id)) app.rename();
   });
-  const pick = (buttonId, inputId, act) => {
-    $(buttonId).addEventListener('click', () => $(inputId).click());
-    $(inputId).addEventListener('change', () => {
-      act([...$(inputId).files]);
-      $(inputId).value = '';
+  $('importOpen').addEventListener('click', () => $('importFile').click());
+  for (const [id, act] of [['importFile', importFiles], ['checkFile', ([file]) => file && checkFile(file)]]) {
+    $(id).addEventListener('change', () => {
+      act([...$(id).files]);
+      $(id).value = '';
     });
-  };
-  pick('importOpen', 'importFile', importFiles);
-  pick('checkOpen', 'checkFile', ([file]) => file && checkFile(file));
+  }
 
   $('plan').append(...Object.entries(PLANS).map(([key, { name }]) => new Option(name, key)), new Option('My own number of days', 'custom'));
   $('plan').addEventListener('change', () => {
@@ -761,14 +805,10 @@ export function setUpLibrary(hooks) {
 export function openLibrary(id) {
   if (id) chosen = id;
   showLibrary();
-  showDetails();
+  if (!$('library').hidden) showInfo();
 }
 
-// After a change that this page did not make itself in the details. Doesn't take away what the user is typing.
 export function refreshLibrary(ids) {
   showLibrary();
-  if (!$('library').hidden && ids.includes(chosen) && !$('details').contains(document.activeElement)) showDetails();
-  else if (!chosen) showDetails();
+  if (!$('library').hidden && (!chosen || ids.includes(chosen))) showInfo();
 }
-
-export const chosenMeeting = () => chosen;

@@ -16,7 +16,7 @@ import { KINDS, opensAs } from './documents.js';
 import { $, download, element, icon, megabytes } from './dom.js';
 import { holdsMeetings } from './package.js';
 import { labelRequest, readLabels } from './labels.js';
-import { attach, chosenMeeting, exportMeetings, importFiles, openLibrary, refreshLibrary, setUpLibrary, showOptions } from './library.js';
+import { askNames, attach, exportMeetings, importFiles, labelsOf, lengthOf, moment, openLibrary, refreshLibrary, removeMeetings, removeSound, setUpLibrary, showDetails, showOptions } from './library.js';
 import * as meetings from './meetings.js';
 import { markdownElements } from './markdown.js';
 import { MODELS, SPEAKERS, SPEECH, SUMMARIES, summaryFits } from './models.js';
@@ -104,6 +104,8 @@ let folder; // Where to save by itself, if the user picked a folder
 let saving = Promise.resolve(); // Files are written one after the other.
 let unwritten = 0; // How many of those jobs are not finished
 let libraryOpen = false;
+let tab = 'text'; // The view of a meeting that the user chose
+let choosing = false; // Whether the user is choosing a new summary, although there is one
 const RECENT = 6; // Meetings in the side panel of a computer
 let device; // What this computer has for writing summaries; see summaryFits()
 let writer; // The worker that does it
@@ -125,9 +127,7 @@ function refreshControls() {
   $('limit').disabled = $('limitMinutes').disabled = locked; // Not while recording, because a meeting can run late.
   $('folderMove').disabled = busy || Boolean(recording) || Boolean(live) || Boolean(writing);
   $('settingsLocked').hidden = !$('speech').disabled || !supported;
-  $('copy').disabled = !hasText && !(live && current?.segments.length);
-  $('clear').disabled = !hasText;
-  document.querySelectorAll('[data-export], #summarise, #saveRequest').forEach((button) => (button.disabled = !hasText));
+  document.querySelectorAll('#summarise, #saveRequest').forEach((button) => (button.disabled = !hasText));
   if ($('writer').value === 'device' && (writing || recording || starting)) $('summarise').disabled = true;
   $('askGo').disabled = !hasText || Boolean(writing) || Boolean(recording) || starting;
   $('loadModel').disabled = $('summariser').disabled = Boolean(writing);
@@ -137,36 +137,51 @@ function refreshControls() {
   document.querySelectorAll('.listen').forEach((button) => (button.disabled = busy || Boolean(live) || !audio));
   $('saveRecording').hidden = !audio?.mp3 || audio.recording !== current?.recording;
   $('saveFirst').hidden = !current?.original;
-  $('photoAdd').hidden = !current || !meetings.get(current.id);
-  $('photoAdd').disabled = busy || Boolean(live);
-  $('minutesOpen').disabled = !hasText;
   $('markHere').hidden = !hasText || !audio;
   $('speakers').hidden = !hasText;
-  $('undo').hidden = !hasText || earlier.length === 0;
   document.querySelectorAll('#storedModels button').forEach((button) => {
     button.disabled = busy || starting || Boolean(recording) || Boolean(live) || Boolean(writing) || modelState === 'loading';
   });
   $('working').hidden = !busy;
   $('chooseHere').disabled = $('choose').disabled;
   $('library').hidden = !libraryOpen;
-  $('libraryOpen').setAttribute('aria-pressed', String(libraryOpen));
+  if (libraryOpen) $('libraryOpen').setAttribute('aria-current', 'page');
+  else $('libraryOpen').removeAttribute('aria-current');
+  $('showWork').hidden = !libraryOpen || !current;
+  $('ongoing').hidden = !libraryOpen || !recording;
+  $('record').hidden = Boolean(recording); // Stopping is in the bar at the bottom, which is always in view.
+  $('setup').hidden = modelState !== 'absent';
   $('empty').hidden = libraryOpen || Boolean(current) || busy || Boolean(recording);
   $('listening').hidden = libraryOpen || Boolean(current) || !recording;
   $('document').hidden = libraryOpen || !current;
-  const kind = current && !busy && !live && !recording && !current.segments.length && meetings.get(current.id) && meetings.kindOf(meetings.get(current.id));
+  const meeting = meetings.get(current?.id);
+  const kind = current && !busy && !live && !recording && !current.segments.length && meeting && meetings.kindOf(meeting);
   $('noText').hidden = !kind;
-  $('noTextGo').hidden = kind !== 'recording';
   $('noTextNote').textContent = kind === 'recording'
     ? 'This recording has no transcript yet.'
-    : 'Nothing is recorded yet. Press Record, or drop an audio file here, and it becomes part of this meeting.';
-  $('noTextGo').disabled = $('again').disabled || !audio;
-  $('again').lastChild.textContent = current && !current.segments.length && !busy ? 'Transcribe' : 'Transcribe again';
-  $('savePackage').hidden = !current || !meetings.get(current.id);
+    : 'Nothing is recorded yet. You can also drop an audio file here, and it becomes part of this meeting.';
+  $('noTextGo').textContent = kind === 'recording' ? 'Transcribe' : 'Record this meeting';
+  $('noTextGo').disabled = locked || (kind === 'recording' && !audio);
+  $('back').hidden = MOBILE && locked && supported;
+  const idle = Boolean(meeting) && !busy && !live && !recording;
+  $('rename').hidden = !meeting;
+  $('more').hidden = !idle;
+  $('again').hidden = !hasText || !audio;
+  $('removeNames').hidden = !hasText || Boolean(meeting?.anonymised);
+  $('removeSound').hidden = !hasText || !meeting?.recording;
+  $('downloadText').hidden = !hasText;
+  $('downloadSummary').hidden = !current?.summary?.text;
+  $('minutesOpen').hidden = !hasText;
+  $('savePackage').hidden = !meeting || kind === 'planned';
+  $('downloads').hidden = busy || Boolean(live) || Boolean(recording) || (!hasText && (!meeting || kind === 'planned'));
+  showTools();
+  // In a narrow window, a meeting takes the whole page. The notes about a recording are in the side panel.
+  document.body.classList.toggle('viewing', !$('document').hidden && !recording);
   $('recordBar').hidden = !recording;
   $('audioInfo').hidden = Boolean(recording);
   $('playerMore').hidden = $('player').hidden;
-  $('dock').hidden = $('player').hidden && !recording;
-  for (const id of ['cuePrevious', 'cuePlay', 'cueFollowing']) $(id).disabled = !audio || Boolean(live) || cues.length === 0;
+  $('dock').hidden = !recording && ($('player').hidden || libraryOpen);
+  for (const id of ['cuePrevious', 'cueFollowing']) $(id).disabled = !audio || Boolean(live) || cues.length === 0;
 }
 
 // Keeps the screen on, because a sleeping laptop stops the recording and the transcription.
@@ -216,37 +231,27 @@ function setModel(state) {
   $('modelText').textContent = {
     unknown: 'Checking for the speech models…',
     unsupported: 'Transcription is not available in this browser.',
-    absent: `${stored.speakers?.complete ? 'This speech model is' : 'The speech models are'} not on this computer yet. The one-time download is about ${chosenSpeech().size}.`,
-    stored: 'The speech models are stored on this computer and load when you need them.',
+    absent: `Not on this computer yet. The one-time download is about ${chosenSpeech().size}.`,
+    stored: 'Stored on this computer. It loads when you need it.',
     loading: 'Starting the speech models…',
-    ready: loaded?.speakers ? `Loaded, together with ${SPEAKERS.name} for the speakers.` : 'Loaded, but without the model that tells speakers apart.',
+    ready: `Loaded (4-bit, ${loaded?.dtype === 'q4f16' ? 'half' : 'full'} precision), ${loaded?.speakers ? `together with ${SPEAKERS.name} for the speakers.` : 'but without the model that tells speakers apart.'}`,
   }[state];
-  $('modelCard').dataset.state = state;
+  $('modelStatus').dataset.state = state;
+  $('setupText').textContent = `Thoth first needs its speech models: a one-time download of about ${chosenSpeech().size}.`;
+  if (state !== 'loading') $('downloading').hidden = true;
   $('loadModel').hidden = !['absent', 'stored'].includes(state);
-  $('loadModel').textContent = state === 'absent' ? 'Download models' : 'Load now';
+  $('loadModel').textContent = state === 'absent' ? 'Download' : 'Load now';
   $('modelProgress').hidden = state !== 'loading';
   $('modelProgress').removeAttribute('value'); // Only a download tells how far it is.
   showModels();
   refreshControls();
 }
 
-// Which models are in use and whether they are loaded, and below that which ones are stored.
+// Whether the summary model is there, and which models are stored.
 function showModels() {
-  $('modelName').textContent = chosenSpeech().name;
-  const status = (key) => {
-    if (modelState === 'ready') {
-      if (key === 'speakers' && !loaded.speakers) return 'Could not be loaded, so speakers are not told apart';
-      return `Loaded (4-bit, ${loaded.dtype === 'q4f16' ? 'half' : 'full'} precision)`;
-    }
-    if (modelState === 'loading') return 'Loading…';
-    return stored[key]?.complete ? 'Stored, not loaded' : 'Not downloaded';
-  };
-  const rows = [[chosenSpeech().name, $('speech').value], [`${SPEAKERS.name}, for the speakers`, 'speakers']];
   $('summaryModel').textContent = canWrite()
     ? { true: 'Loaded.', false: stored[$('summariser').value]?.complete ? 'Stored, and loads when you ask for a summary.' : `Not downloaded yet. The one-time download is about ${summariser().size}.` }[Boolean(writer) && !writing?.waiting]
     : '';
-  $('models').hidden = ['unknown', 'unsupported'].includes(modelState);
-  $('models').replaceChildren(...rows.flatMap(([name, key]) => [element('dt', name), element('dd', status(key))]));
   $('storedModels').replaceChildren(
     ...Object.keys(MODELS).filter((key) => stored[key]?.bytes).map((key) => {
       const row = element('li', '', { className: 'row' });
@@ -313,6 +318,9 @@ async function loadModel() {
   if (writing) showError('The summary stopped, because transcribing needs the memory. You can start it again afterwards.');
   dropWriter();
   setModel('loading');
+  $('downloading').hidden = !download;
+  $('downloadingText').textContent = 'Downloading the speech models…';
+  $('downloadingProgress').removeAttribute('value');
   getWorker().postMessage({ type: 'load', speech: $('speech').value, download });
   return true;
 }
@@ -320,9 +328,10 @@ async function loadModel() {
 const handlers = {
   contact: noteContact,
   loading({ loaded: done, total }) {
-    $('modelProgress').value = done / total;
-    $('modelText').textContent =
-      done < total ? `Loading the speech models: ${megabytes(done)} of ${megabytes(total)}` : 'Starting the speech models…';
+    const text = done < total ? `Loading the speech models: ${megabytes(done)} of ${megabytes(total)}` : 'Starting the speech models…';
+    $('modelProgress').value = $('downloadingProgress').value = done / total;
+    $('modelText').textContent = $('downloadingText').textContent = text;
+    if (busy && !live && !job.started) $('workText').textContent = text;
   },
   ready({ gpu, dtype, speakers }) {
     loaded = { dtype, speakers };
@@ -505,25 +514,35 @@ function showMain() {
 function showTitle() {
   const meeting = meetings.get(current?.id);
   $('title').textContent = current ? meetings.titleOf(meeting ?? current) : '';
-  $('detailsOpen').hidden = MOBILE || !meeting;
-  const { receipt } = meeting ?? {};
-  $('receiptOpen').hidden = !receipt?.from;
-  $('receiptHeadline').textContent = receipt?.from ? headline(receipt) : '';
+  $('detailsTab').hidden = !meeting;
   showOpenPoints();
-  $('labels').replaceChildren(...[meeting?.category, ...(meeting?.tags ?? []).map(({ name }) => name)].filter(Boolean).map((name) => element('span', name, { className: 'tag' })));
+  $('labels').replaceChildren(...(meeting ? labelsOf(meeting) : []));
 }
 
-function showFacts(note = '') {
+// For the details: how the transcript was made.
+function transcriptFacts() {
+  if (!current?.segments.length) return [];
+  const languages = [...new Set(current.segments.map((s) => s.language).filter(Boolean))];
+  return [
+    ['Language', languages.map((code) => LANGUAGES[code] ?? code).join(' and ')],
+    ['Words', countWords(current.segments).toLocaleString()],
+    ['Speech model', SPEECH[Object.hasOwn(SPEECH, current.model ?? '') ? current.model : '']?.name],
+    ['Transcribed at', current.elapsed && `${(current.duration / current.elapsed).toFixed(1)} times real time`],
+  ];
+}
+
+// A note, such as that no speech was found, stays until another meeting is shown.
+let note = '';
+function showFacts(text = note) {
+  note = text;
   const facts = [note];
+  const meeting = meetings.get(current?.id);
+  if (current) facts.push(meeting && moment(meetings.timeOf(meeting)), current.duration && lengthOf(current.duration));
   if (current?.segments.length) {
-    const languages = [...new Set(current.segments.map((s) => s.language).filter(Boolean))];
     const speakers = listSpeakers(current.segments, current.names).length;
     if (speakers) facts.push(speakers === 1 ? '1 speaker' : `${speakers} speakers`);
-    facts.push(`${countWords(current.segments)} words`, languages.map((code) => LANGUAGES[code] ?? code).join(' and '));
-    if (Object.hasOwn(SPEECH, current.model ?? '')) facts.push(SPEECH[current.model].name);
-    if (current.elapsed) facts.push(`${(current.duration / current.elapsed).toFixed(1)} times real time`);
   }
-  showCost();
+  showFun();
   showTitle();
   $('facts').textContent = facts.filter(Boolean).join(' · ');
   $('emptyNote').textContent = current ? '' : note;
@@ -531,6 +550,8 @@ function showFacts(note = '') {
 
 function showTranscript(item) {
   current = item;
+  choosing = false;
+  stopRenaming();
   $('savedNote').hidden = true;
   $('summaryStatus').hidden = true;
   files = [];
@@ -539,12 +560,13 @@ function showTranscript(item) {
   $('lesson').hidden = true;
   renderText();
   showCues();
-  showFacts();
+  showFacts('');
   showNames();
   showHistory();
   showSummary();
   showAnswers();
   showFun();
+  showDetails(item?.id ?? null);
 }
 
 function saveCurrent() {
@@ -571,7 +593,7 @@ async function showAgain(id) {
   if (item?.recording !== audio?.recording) closeAudio();
 }
 
-async function openMeeting(id, tab = 'text') {
+async function openMeeting(id, view = 'text') {
   if (busy || live || recording) {
     showError('Thoth is still working on another meeting. Wait until it is done, or stop it first.');
     return false;
@@ -582,7 +604,7 @@ async function openMeeting(id, tab = 'text') {
   libraryOpen = false;
   closeAudio();
   showTranscript(item);
-  showTab(tab);
+  showTab(view);
   $('document').scrollIntoView({ block: 'start' });
   await openRecording(item);
   cleanUp(); // The meeting that was open before may have been waiting for it.
@@ -603,18 +625,22 @@ function startTranscript(id, source, duration, names = {}) {
   $('savedNote').hidden = true;
   $('summaryStatus').hidden = true;
   libraryOpen = false;
+  choosing = false;
+  stopRenaming();
   files = [];
+  tab = 'text';
   current = { id, source, date: new Date().toLocaleString(), duration, segments: [], names, model: $('speech').value };
   earlier = [];
   atEnd = true;
   renderText();
   showCues();
-  showFacts();
+  showFacts('');
   showNames();
   showSummary();
   showAnswers();
   showFun();
   $('lesson').hidden = true;
+  showDetails(id);
   readDocuments();
 }
 
@@ -686,9 +712,58 @@ $('stop').addEventListener('click', () => {
   }
 });
 
-$('clear').addEventListener('click', () => {
+// Closes the meeting on screen. It stays under Recordings.
+function closeMeeting() {
+  closeAudio();
   showTranscript(undefined);
+  refreshControls();
   cleanUp();
+}
+const isRunning = () => busy || starting || Boolean(live) || Boolean(recording);
+
+function goHome() {
+  libraryOpen = false;
+  if (isRunning()) refreshControls();
+  else closeMeeting();
+}
+$('home').addEventListener('click', goHome);
+$('showWork').addEventListener('click', goHome);
+$('showRecording').addEventListener('click', goHome);
+$('back').addEventListener('click', () => (MOBILE ? goHome() : toggleLibrary(true, current?.id)));
+
+// The title
+
+function renameMeeting() {
+  const meeting = meetings.get(current?.id);
+  if (!meeting) return;
+  const input = $('titleInput');
+  input.value = meeting.title ?? '';
+  input.placeholder = meeting.source ?? '';
+  input.hidden = false;
+  $('titleRow').hidden = true;
+  input.focus();
+  input.select();
+}
+function stopRenaming() {
+  $('titleInput').hidden = true;
+  $('titleRow').hidden = false;
+}
+async function saveTitle() {
+  if ($('titleInput').hidden) return;
+  const { id } = current;
+  const title = $('titleInput').value.trim() || undefined;
+  stopRenaming();
+  if (title !== meetings.get(id)?.title) await meetings.update(id, { title, titleBy: undefined });
+}
+$('rename').addEventListener('click', renameMeeting);
+$('titleInput').addEventListener('blur', saveTitle);
+$('titleInput').addEventListener('keydown', (event) => {
+  if (event.isComposing) return;
+  if (event.key === 'Escape') stopRenaming();
+  else if (event.key === 'Enter') saveTitle();
+  else return;
+  event.preventDefault(); // Enter would press the button that gets the focus.
+  $('rename').focus();
 });
 
 // Live transcript
@@ -773,7 +848,9 @@ function showPlaying() {
   const playing = !player.paused;
   if (!playing) listeningTo = undefined;
   document.querySelectorAll('#names .listen').forEach((button) => {
-    button.textContent = playing && button.dataset.speaker === String(listeningTo) ? 'Stop' : 'Listen';
+    const own = playing && button.dataset.speaker === String(listeningTo);
+    button.replaceChildren(icon(own ? 'stop' : 'play'));
+    button.title = own ? 'Stop' : 'Play the longest turn of this speaker';
   });
   $('whoStop').hidden = !playing;
   $('dock').classList.toggle('playing', playing);
@@ -785,7 +862,7 @@ function showPosition() {
   const time = player.currentTime;
   const total = audio?.duration ?? 0;
   const segment = current?.segments.findLast((s) => s.start <= time && time < s.end);
-  $('playTime').textContent = [player.paused ? '' : nameOf(segment?.speaker), `${shortTime(time)} / ${shortTime(total)}`].filter(Boolean).join(' · ');
+  $('audioInfo').textContent = [player.paused ? '' : nameOf(segment?.speaker), `${shortTime(time)} / ${shortTime(total)}`].filter(Boolean).join(' · ');
   $('waveform').ariaValueMax = Math.round(total);
   $('waveform').ariaValueNow = Math.round(time);
   $('waveform').ariaValueText = `${shortTime(time)} of ${shortTime(total)}`;
@@ -804,12 +881,12 @@ function showNames() {
       const row = element('div', '', { className: 'row' });
       markSpeaker(row, speaker);
       const sides = new Set(segments.filter((s) => s.speaker === speaker).map((s) => s.track));
-      const side = sides.size === 1 && { mic: ' (microphone)', call: ' (call)' }[[...sides][0]];
+      const side = sides.size === 1 && { mic: ', microphone', call: ', call' }[[...sides][0]];
       const label = element('label', speakerName(speaker) + (side || ''));
       const input = element('input', '', { value: current.names?.[speaker] ?? '', maxLength: 60, placeholder: 'Name', autocomplete: 'off' });
       input.addEventListener('change', () => rename(speaker, input));
       label.append(input);
-      const listen = element('button', 'Listen', { type: 'button', className: 'listen', title: 'Play the longest turn of this speaker' });
+      const listen = element('button', '', { type: 'button', className: 'listen', ariaLabel: `Listen to ${speakerName(speaker)}` });
       listen.dataset.speaker = speaker;
       listen.onclick = () => {
         if (!player.paused && listeningTo === speaker) {
@@ -1130,16 +1207,16 @@ function showBitterbal() {
 const priceAt = (seconds, people = Number($('people').value)) =>
   priceOf(seconds, { people, rate: Number($('rate').value), unit: $('unit').value, prices: bitterbal && { bitterballen: bitterbal.price } });
 
-// Under the title, for the number of people that were heard, unless the user knows better.
+// For the number of people that were heard, unless the user knows better.
 function showCost() {
   const shown = $('price').checked && Boolean(current?.segments.length) && !busy && !live;
-  $('cost').hidden = !shown;
+  $('costCard').hidden = !shown;
   if (!shown) return;
   const heard = listSpeakers(current.segments, current.names).length;
   const heads = current.heads || heard || Number($('people').value);
   $('costText').textContent = priceAt(current.duration, heads);
   if (document.activeElement !== $('heads')) $('heads').value = heads;
-  $('heard').textContent = heard ? `${heard} heard` : '';
+  $('heard').textContent = heard ? `Thoth heard ${heard}.` : '';
 }
 $('heads').addEventListener('change', () => {
   const heads = Math.min(1000, Math.round(Number($('heads').value)));
@@ -1222,11 +1299,11 @@ async function addPhotos(list, at) {
     own.adding = own.adding.then(() => attach(own.meeting, list, now)).catch((error) => showError(`The photo could not be kept: ${error.message}`));
     return;
   }
-  const id = libraryOpen ? chosenMeeting() : current?.id;
+  const id = libraryOpen ? undefined : current?.id;
   if (!meetings.get(id) || busy || live) showError('Open a meeting first, and add its photos there.');
   else await attach(id, list, at).catch((error) => showError(`The photo could not be kept: ${error.message}`));
 }
-for (const id of ['photo', 'photoAdd']) $(id).addEventListener('click', () => $('photoFile').click());
+$('photo').addEventListener('click', () => $('photoFile').click());
 $('photoFile').addEventListener('change', () => {
   addPhotos([...$('photoFile').files]);
   $('photoFile').value = '';
@@ -1310,12 +1387,12 @@ function onFloatingKey({ key, repeat }) {
 
 // Receipt
 
-$('receiptOpen').addEventListener('click', () => {
+function openReceipt() {
   const meeting = meetings.get(current.id);
   $('receipt').textContent = receiptText({ title: meetings.titleOf(meeting), duration: meeting.duration }, meeting.receipt, location.host);
   $('receiptCopy').textContent = 'Copy';
   $('receiptDialog').showModal();
-});
+}
 $('receiptCopy').addEventListener('click', async () => {
   try {
     await navigator.clipboard.writeText($('receipt').textContent);
@@ -1343,17 +1420,17 @@ function bingoCard(segments, id) {
     return square;
   }));
   const count = squares.filter(({ at }) => at !== undefined).length;
-  const verdict = bingo !== undefined ? `Bingo at ${shortTime(bingo)}!` : segments.length ? `${count} of ${squares.length}. ${count < size ? 'A remarkably clear meeting.' : 'Nearly there.'}` : 'Listen carefully.';
-  return [element('h3', verdict, { className: bingo === undefined ? '' : 'won' }), grid];
+  const verdict = bingo !== undefined ? `won at ${shortTime(bingo)}!` : segments.length ? `${count} of ${squares.length}. ${count < size ? 'A remarkably clear meeting' : 'Nearly there'}` : 'listen carefully';
+  return [element('h3', `Bingo: ${verdict}`, { className: bingo === undefined ? '' : 'won' }), grid];
 }
 
 function showBingo() {
   const on = $('bingo').checked;
-  $('bingoTab').hidden = !on;
-  if (!on && !$('bingoView').hidden) showTab('text');
-  $('bingoView').replaceChildren(...(on && current ? bingoCard(current.segments, current.id) : []));
+  $('bingoCard').hidden = !on;
+  showFunTab();
+  $('bingoCard').replaceChildren(...(on && current ? bingoCard(current.segments, current.id) : []));
   $('bingoLive').hidden = !on || !session || Boolean(current);
-  $('bingoLive').replaceChildren(...($('bingoLive').hidden ? [] : [...bingoCard([], session.meeting), element('p', 'The squares are ticked when the transcript is written. With “Show the text while recording”, under Advanced, you see it happen.', { className: 'muted' })]));
+  $('bingoLive').replaceChildren(...($('bingoLive').hidden ? [] : [...bingoCard([], session.meeting), element('p', 'The squares are ticked when the transcript is written. With “Show the text while recording” in Settings, you see it happen.', { className: 'muted' })]));
 }
 
 // The selected words, as positions in the text of each paragraph.
@@ -1377,9 +1454,10 @@ function selectedRanges() {
   return ranges;
 }
 
+const hasSelection = (selection) => !selection.isCollapsed && $('transcript').contains(selection.anchorNode);
 document.addEventListener('selectionchange', () => {
   const selection = getSelection();
-  $('assign').disabled = busy || selection.isCollapsed || !$('transcript').contains(selection.anchorNode);
+  $('assign').hidden = busy || Boolean(live) || !hasSelection(selection);
 });
 $('assign').addEventListener('mousedown', (event) => event.preventDefault()); // Keeps the selection.
 $('assign').addEventListener('click', () => {
@@ -1477,11 +1555,9 @@ function dropAudio() {
 }
 
 function showPlayer(blob) {
-  const { name } = audio;
   URL.revokeObjectURL(player.src);
   player.src = URL.createObjectURL(blob);
   player.playbackRate = player.defaultPlaybackRate = Number($('speed').value);
-  $('audioName').textContent = name;
   $('player').hidden = false;
   refreshControls(); // Shows the dock, so that the waveform has a width.
   showPosition();
@@ -1492,6 +1568,7 @@ function showPlayer(blob) {
 // Everything with a time to listen from, which only works with audio.
 function showTimes() {
   showMoments();
+  showSummary();
   showFun();
   showBingo();
   showAnswers();
@@ -1540,7 +1617,7 @@ $('waveform').addEventListener('keydown', (event) => {
   player.currentTime = Math.min(player.duration, Math.max(0, player.currentTime + step));
 });
 $('volume').addEventListener('input', () => (player.volume = $('volume').value));
-$('back').addEventListener('click', () => (player.currentTime -= 10));
+$('rewind').addEventListener('click', () => (player.currentTime -= 10));
 $('forward').addEventListener('click', () => (player.currentTime += 10));
 $('speed').addEventListener('change', () => {
   player.playbackRate = player.defaultPlaybackRate = Number($('speed').value);
@@ -1570,7 +1647,8 @@ async function transcribeAgain() {
   transcribe(wasCall && (current.live || !audio.tracks.call) ? {} : { ...current?.names });
 }
 $('again').addEventListener('click', transcribeAgain);
-$('noTextGo').addEventListener('click', transcribeAgain);
+$('again').addEventListener('click', () => ($('more').open = false));
+$('noTextGo').addEventListener('click', () => (audio && audio.meeting === current.id ? transcribeAgain() : startRecorder()));
 
 for (const id of ['choose', 'chooseHere']) $(id).addEventListener('click', () => $('file').click());
 $('file').addEventListener('change', () => {
@@ -1606,16 +1684,16 @@ window.addEventListener('drop', (event) => {
   const [file] = list;
   if (!file || document.querySelector('dialog[open]')) return;
   // Documents go to the meeting in view, archives are added, and anything else is audio.
-  const target = libraryOpen ? chosenMeeting() : current?.id;
+  const target = libraryOpen ? undefined : current?.id;
   const isSound = /^(audio|video)\//.test(file.type) || /\.(mp3|m4a|wav|ogg|opus|flac|aac|webm|mp4|mov|mkv)$/i.test(file.name);
   if (/\.(zip|thoth)$/i.test(file.name)) importFiles(list);
   else if (session && list.every(isPicture)) addPhotos(list);
   else if (!isSound && !MOBILE && meetings.get(target)) {
     // A photo goes to the paragraph it is dropped on.
     const place = [...paragraphs()].indexOf(event.target.closest?.('#transcript > p'));
-    attach(target, list, libraryOpen ? undefined : current.segments[place]?.start);
+    attach(target, list, current.segments[place]?.start);
   }
-  else if (!isSound && (opensAs(file.name) || isPicture(file) || /\.(docx?|pptx?|xlsx?|odt)$/i.test(file.name))) showError('Open a meeting first, or choose one under Recordings, and drop its documents there.');
+  else if (!isSound && (opensAs(file.name) || isPicture(file) || /\.(docx?|pptx?|xlsx?|odt)$/i.test(file.name))) showError('Open a meeting first, and drop its documents there.');
   else if (!$('choose').disabled) openAudio(file, file.name);
 });
 
@@ -1648,11 +1726,9 @@ function checkLimit() {
 }
 
 $('recordStop').addEventListener('click', () => recording?.stop());
-$('record').addEventListener('click', async () => {
-  if (recording) {
-    recording.stop();
-    return;
-  }
+$('record').addEventListener('click', startRecorder);
+async function startRecorder() {
+  if (recording || $('record').disabled) return;
   showError();
   player.pause();
   let sound; // The MP3, made while recording
@@ -1715,8 +1791,6 @@ $('record').addEventListener('click', async () => {
   }
   libraryOpen = false;
   bars = [];
-  $('recordLabel').textContent = 'Stop recording';
-  $('record').classList.add('on');
   showRecorder();
   showBingo();
   $('player').hidden = true;
@@ -1740,8 +1814,6 @@ $('record').addEventListener('click', async () => {
   if (!limit || recorded < limit) noteLimit('');
   recorded = 0;
   setLimit();
-  $('recordLabel').textContent = 'Record';
-  $('record').classList.remove('on');
   $('recordNote').hidden = true;
   refreshControls();
   const name = `${call ? 'Call' : 'Recording'} ${new Date().toLocaleString()}`;
@@ -1756,7 +1828,7 @@ $('record').addEventListener('click', async () => {
     if (!worker) await checkModel();
     openAudio(mic, name, { call, sound, at, meeting, begun, marks, offRecord });
   }
-});
+}
 
 // Subtitles
 
@@ -1805,9 +1877,6 @@ function syncCue() {
 
 $('cuePrevious').addEventListener('click', () => goToCue(Math.max(0, activeCue - 1)));
 $('cueFollowing').addEventListener('click', () => goToCue(activeCue + 1));
-$('cuePlay').addEventListener('click', () => (player.paused ? player.play() : player.pause()));
-player.addEventListener('play', () => ($('cuePlay').textContent = 'Pause'));
-player.addEventListener('pause', () => ($('cuePlay').textContent = 'Play'));
 for (const type of ['timeupdate', 'seeked', 'loadedmetadata']) {
   player.addEventListener(type, () => {
     drawWaveform();
@@ -1815,25 +1884,38 @@ for (const type of ['timeupdate', 'seeked', 'loadedmetadata']) {
   });
 }
 
-function showTab(name) {
-  for (const tab of ['text', 'cue', 'summary', 'ask', 'fun', 'bingo']) {
-    $(`${tab}View`).hidden = tab !== name;
-    $(`${tab}Tab`).setAttribute('aria-pressed', String(tab === name));
-  }
+// Without a transcript, the details are all there is to see.
+const isBare = () => Boolean(current) && !current.segments.length && !busy && !live;
+function showTab(name = tab) {
+  tab = name;
+  showTools();
 }
-$('textTab').addEventListener('click', () => showTab('text'));
-$('cueTab').addEventListener('click', () => showTab('cue'));
-$('summaryTab').addEventListener('click', () => showTab('summary'));
-$('askTab').addEventListener('click', () => showTab('ask'));
-$('funTab').addEventListener('click', () => showTab('fun'));
-$('bingoTab').addEventListener('click', () => showTab('bingo'));
+
+// Shows the chosen view, and next to the tabs what can be done with it.
+function showTools() {
+  const bare = isBare();
+  const chosen = bare ? 'details' : tab;
+  $('views').hidden = bare;
+  for (const view of ['text', 'cue', 'summary', 'ask', 'details', 'fun']) {
+    $(`${view}View`).hidden = view !== chosen;
+    $(`${view}Tab`).setAttribute('aria-pressed', String(view === chosen));
+  }
+  const hasSummary = chosen === 'summary' && !$('summaryResult').hidden && !(writing && writing.id === current?.id && !writing.labels);
+  $('undo').hidden = chosen !== 'text' || busy || Boolean(live) || earlier.length === 0;
+  $('copy').hidden = !(hasSummary || (chosen === 'text' && current?.segments.length));
+  $('mapToggle').hidden = !hasSummary || !canDraw(current.summary.text);
+  $('summaryNew').hidden = !hasSummary || Boolean(writing);
+  $('openPoints').hidden = !$('openPointsList').children.length || !(chosen === 'details' || recording);
+}
+for (const view of ['text', 'cue', 'summary', 'ask', 'details', 'fun']) $(`${view}Tab`).addEventListener('click', () => showTab(view));
 
 // Export
 
 $('copy').addEventListener('click', async () => {
+  const isSummary = tab === 'summary';
   try {
-    await navigator.clipboard.writeText(toText(current.segments, current.names));
-    noteTaken(current.id, 'Copied the transcript');
+    await navigator.clipboard.writeText(isSummary ? current.summary.text : toText(current.segments, current.names));
+    noteTaken(current.id, isSummary ? 'Copied the summary' : 'Copied the transcript');
     $('copyLabel').textContent = 'Copied';
     setTimeout(() => ($('copyLabel').textContent = 'Copy'), 1500);
   } catch {
@@ -1873,15 +1955,31 @@ document.querySelectorAll('[data-export]').forEach((button) => {
   });
 });
 
-// The menu closes with Escape and with a click anywhere else.
-document.addEventListener('click', ({ target }) => {
-  if (!$('downloads').contains(target)) $('downloads').open = false;
-});
-$('downloads').addEventListener('keydown', ({ key }) => {
-  if (key !== 'Escape' || !$('downloads').open) return;
-  $('downloads').open = false;
-  $('downloads').firstElementChild.focus();
-});
+// What removes something asks first. After deleting, there is nothing left to show.
+for (const [id, act] of [
+  ['removeNames', askNames],
+  ['removeSound', (meeting) => removeSound([meeting])],
+  ['removeMeeting', async (meeting) => {
+    if ((await removeMeetings([meeting])) && !MOBILE) toggleLibrary(true);
+  }],
+]) {
+  $(id).addEventListener('click', () => {
+    $('more').open = false;
+    act(current.id);
+  });
+}
+
+// A menu closes with Escape and with a click anywhere else.
+for (const menu of document.querySelectorAll('.menu')) {
+  document.addEventListener('click', ({ target }) => {
+    if (!menu.contains(target)) menu.open = false;
+  });
+  menu.addEventListener('keydown', ({ key }) => {
+    if (key !== 'Escape' || !menu.open) return;
+    menu.open = false;
+    menu.firstElementChild.focus();
+  });
+}
 
 // Saving by itself
 
@@ -2137,6 +2235,7 @@ const buildRequest = () =>
   });
 
 function showFiles() {
+  showSummaryRecap();
   const readable = files.filter(({ text }) => text);
   $('summaryDocuments').hidden = readable.length === 0;
   $('summaryFiles').replaceChildren(...readable.map((file) => {
@@ -2144,6 +2243,7 @@ function showFiles() {
     const box = element('input', '', { type: 'checkbox', className: 'switch', checked: file.use });
     box.onchange = () => {
       file.use = box.checked;
+      showSummaryRecap();
       meetings.putDocument(file);
     };
     label.append(box, `${file.name} (${KINDS[file.kind].toLowerCase()})`);
@@ -2161,20 +2261,31 @@ function saveRequest() {
   noteTaken(current.id, 'Downloaded the transcript for an external AI service');
 }
 
+// What is set under the folded options.
+function showSummaryRecap() {
+  const used = files.filter(({ use, text }) => use && text).length;
+  $('summaryRecap').textContent = [
+    $('times').checked && $('style').value !== 'email' && 'times',
+    used && (used === 1 ? '1 document' : `${used} documents`),
+    $('own').value.trim() && 'your own instructions',
+  ].filter(Boolean).join(', ');
+}
+
 function showSummaryOptions() {
   const onDevice = $('writer').value === 'device';
   const external = $('writer').value === 'external';
-  $('summaryOptions').hidden = !onDevice && !external;
+  document.querySelectorAll('.summaryOption').forEach((node) => (node.hidden = !onDevice && !external));
   $('externalWarning').hidden = !external;
   $('timesLabel').hidden = $('style').value === 'email';
   $('kindChange').hidden = !chosenKind();
-  $('summariserOpen').hidden = !onDevice;
-  $('hideNamesLabel').hidden = onDevice; // Nothing leaves this computer.
-  $('hideNamesHint').hidden = onDevice || !$('hideNames').checked;
+  $('hideNamesLabel').hidden = !external; // Nothing leaves this computer.
+  $('hideNamesHint').hidden = !external || !$('hideNames').checked;
   $('saveRequest').hidden = onDevice;
+  $('summaryCancel').hidden = !choosing;
+  showSummaryRecap();
   $('summarise').textContent = onDevice ? 'Write the summary' : 'Copy instructions and transcript';
   $('summaryHint').textContent = onDevice
-    ? `${summariser().name} writes it on this computer, and the transcript stays here. It is a small model: check decisions, names and dates.`
+    ? `${summariser().name} writes it on this computer, and the transcript stays here. It is a small model: check decisions, names and dates. You can choose another one in Settings, under Models.`
     : `Paste the copied text into the service of your choice, or upload the file there and type: ${TYPE_THIS} Thoth sends nothing itself.`;
   $('summaryStatus').hidden = true;
   showFiles();
@@ -2208,7 +2319,7 @@ function showWriters() {
   const offered = $('writer').options[0].value === 'device';
   if (canWrite() && !offered) {
     $('writer').prepend(new Option(WRITERS.device.name, 'device'));
-    if ($('writer').value !== 'none') $('writer').value = 'device';
+    $('writer').value = 'device';
   } else if (!canWrite() && offered) {
     const chosen = $('writer').value;
     $('writer').options[0].remove();
@@ -2219,7 +2330,7 @@ function showWriters() {
   $('deviceState').textContent = {
     no: 'This computer or browser can\u2019t run the summary model, so a summary needs an external AI service.',
     maybe: `This computer reports less than ${summariser().memory} GB of memory, so “Automatic” leaves it off. You can try it with “On”, with other apps closed.`,
-    yes: canWrite() ? `This computer can do it. ${summariser().name} writes the summaries. You can choose another model under Models.` : 'This computer can do it.',
+    yes: canWrite() ? `This computer can do it. ${summariser().name} writes the summaries.` : 'This computer can do it.',
   }[fits()];
   showSummaryOptions();
   showAsk();
@@ -2253,27 +2364,28 @@ function showSummary() {
   const fresh = own && !writing.labels; // While it chooses a title and tags, the summary is there already.
   const text = fresh && writing.text ? writing.text : current?.summary?.text;
   $('summaryWork').hidden = !own;
-  $('summaryResult').hidden = !text;
-  $('summaryCopy').disabled = $('summarySave').disabled = fresh;
+  $('summaryResult').hidden = !text || (choosing && !fresh);
+  $('summaryForm').hidden = own || (Boolean(text) && !choosing);
+  $('summaryCancel').hidden = !choosing;
   const { by, date, cut, seconds } = current?.summary ?? {};
   $('summaryBy').textContent = fresh ? '' : `Written on this computer by ${by}${seconds ? ` in ${shortTime(seconds)} min` : ''}, ${date}.${cut ? ' It stopped early.' : ''}`;
-  $('summaryText').replaceChildren(...markdownElements(text ?? ''));
-  $('mapToggle').hidden = fresh || !text || !canDraw(text);
-  showMap();
+  $('summaryText').replaceChildren(...(fresh ? markdownElements(text ?? '') : answerText(text ?? '')));
+  $('mapSave').hidden = !text || !canDraw(text);
+  showTools();
+  showMap(fresh);
 }
 
 // The summary as text or as a mind map
 let asMap = false;
 let drawn; // What the map on screen was made of
 const mapTitle = () => meetings.titleOf(meetings.get(current.id) ?? current);
-async function showMap() {
-  const on = asMap && !$('mapToggle').hidden;
+async function showMap(fresh = Boolean(writing) && writing.id === current?.id && !writing.question && !writing.labels) {
+  const text = current?.summary?.text;
+  const on = asMap && !fresh && Boolean(text) && canDraw(text);
   $('mapToggleLabel').textContent = on ? 'Show as text' : 'Mind map';
   $('summaryText').hidden = on;
-  $('summaryMap').hidden = $('mapSave').hidden = !on;
-  $('summaryCopy').hidden = $('summarySave').hidden = on;
+  $('summaryMap').hidden = !on;
   if (!on) return;
-  const { text } = current.summary;
   const title = mapTitle();
   const source = `${title}\n${text}`;
   if (drawn === source) return;
@@ -2288,7 +2400,16 @@ $('mapToggle').addEventListener('click', () => {
   asMap = !asMap;
   showMap();
 });
+$('summaryNew').addEventListener('click', () => {
+  choosing = true;
+  showSummary();
+});
+$('summaryCancel').addEventListener('click', () => {
+  choosing = false;
+  showSummary();
+});
 $('mapSave').addEventListener('click', async () => {
+  $('downloads').open = false;
   const { id, summary } = current;
   const name = `${fileName(current)}-mind-map.png`;
   try {
@@ -2304,7 +2425,7 @@ let pointsOf; // The meeting that the list is for
 function showOpenPoints() {
   const meeting = meetings.get(current?.id);
   const left = showPoints($('openPointsList'), meeting);
-  $('openPoints').hidden = !$('openPointsList').children.length;
+  showTools();
   $('openPointsTitle').textContent = left ? `${left} ${left === 1 ? 'point' : 'points'} parked in earlier meetings` : 'Everything parked in earlier meetings is settled';
   if (pointsOf === meeting?.id) return;
   pointsOf = meeting?.id;
@@ -2446,6 +2567,7 @@ async function startWriting(job, build) {
     writer.onerror = (event) => writing && writerHandlers.error({ text: event.message || 'it did not start' });
   }
   writing = { id, text: '', waiting: true, begun, ...job };
+  if (!job.question) choosing = false;
   step('Starting the summary model…');
   writer.postMessage({ type: 'write', model, mayDownload, ...build() });
   showSummary();
@@ -2463,7 +2585,6 @@ const ask = (question) => startWriting({ question }, () => askRequest(current, q
 function showAsk() {
   const here = canWrite();
   $('askWarning').hidden = here;
-  $('askModel').hidden = !here;
   $('askGo').textContent = here ? 'Ask' : 'Copy question and transcript';
   $('askHint').textContent = here
     ? `${summariser().name} answers on this computer, and nothing leaves it. The first question about a meeting takes the longest, because the model then reads the transcript. It makes mistakes: click a time to hear what was said.`
@@ -2478,10 +2599,17 @@ function answerText(text) {
     const texts = [];
     while (walker.nextNode()) texts.push(walker.currentNode);
     for (const piece of texts) {
-      piece.replaceWith(...findTimes(piece.data).map(({ text: part, at }) => {
+      const parts = findTimes(piece.data).map(({ text: part, at }) => {
         if (at === undefined || !audio || at > audio.duration) return part;
         return element('button', part, { type: 'button', className: 'jump', title: 'Listen from here', onclick: () => playFrom(at) });
-      }));
+      });
+      // A button needs no brackets around it.
+      for (let i = 1; i < parts.length - 1; i++) {
+        if (typeof parts[i] === 'string' || !/\[$/.test(parts[i - 1]) || !/^\]/.test(parts[i + 1])) continue;
+        parts[i - 1] = parts[i - 1].slice(0, -1);
+        parts[i + 1] = parts[i + 1].slice(1);
+      }
+      piece.replaceWith(...parts);
     }
   }
   return nodes;
@@ -2530,7 +2658,6 @@ $('askForm').addEventListener('submit', async (event) => {
     showError('The browser did not allow copying.');
   }
 });
-$('askModel').addEventListener('click', () => openSettings('models'));
 
 // For fun: { haiku, said } with { text, by, date } are kept with the meeting. Fortune cookies are not, because they are always there.
 
@@ -2552,11 +2679,16 @@ async function keepFun(id, kind, text) {
   await meetings.save(item);
 }
 
+function showFunTab() {
+  const any = ['bingo', 'price', 'haiku', 'said', 'fortune'].some((kind) => $(kind).checked);
+  $('funTab').hidden = !any;
+  if (!any && tab === 'fun') showTab('text');
+}
+
 function showFun() {
   const on = (kind) => $(kind).checked;
-  const any = on('haiku') || on('said') || on('fortune');
-  $('funTab').hidden = !any;
-  if (!any && !$('funView').hidden) showTab('text');
+  showCost();
+  showFunTab();
   $('funNote').hidden = canWrite() || !(on('haiku') || on('said'));
   $('funWork').hidden = !(writing?.fun && writing.id === current?.id);
   for (const kind of ['haiku', 'said']) {
@@ -2599,17 +2731,8 @@ for (const id of ['summaryStop', 'askStop', 'funStop']) $(id).addEventListener('
     refreshStorage();
   }
 });
-$('summaryCopy').addEventListener('click', async () => {
-  try {
-    await navigator.clipboard.writeText(current.summary.text);
-    noteTaken(current.id, 'Copied the summary');
-    $('summaryCopyLabel').textContent = 'Copied';
-    setTimeout(() => ($('summaryCopyLabel').textContent = 'Copy'), 1500);
-  } catch {
-    showError('The browser did not allow copying.');
-  }
-});
 $('summarySave').addEventListener('click', () => {
+  $('downloads').open = false;
   download(`${current.summary.text}\n`, `${fileName(current)}-summary.md`);
   noteTaken(current.id, 'Downloaded the summary');
 });
@@ -2648,16 +2771,10 @@ function showHistory() {
       const title = meetings.titleOf(item);
       const open = element('button', title, { type: 'button', className: 'open' });
       const when = new Date(meetings.timeOf(item)).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
-      open.append(element('span', [when, shortTime(item.duration ?? 0), !item.words && 'not transcribed'].filter(Boolean).join(' · '), { className: 'muted' }));
+      open.append(element('span', [when, meetings.kindOf(item) === 'planned' ? 'planned' : lengthOf(item.duration ?? 0), meetings.kindOf(item) === 'recording' && 'not transcribed'].filter(Boolean).join(' · '), { className: 'muted' }));
       if (item.id === current?.id) open.setAttribute('aria-current', 'true');
       open.onclick = () => openMeeting(item.id);
       row.append(open);
-      if (MOBILE) {
-        const remove = element('button', '', { type: 'button', className: 'quiet', title: 'Delete', ariaLabel: `Delete ${title}` });
-        remove.append(icon('bin'));
-        remove.onclick = () => meetings.remove([item.id]);
-        row.append(remove);
-      }
       return row;
     }),
   );
@@ -2668,6 +2785,7 @@ function showHistory() {
 function onArchive(ids) {
   showHistory();
   refreshLibrary(ids);
+  if (ids.includes(current?.id) && !$('details').contains(document.activeElement)) showDetails(current.id);
   showOpenPoints();
   if (current && ids.includes(current.id)) {
     const meeting = meetings.get(current.id);
@@ -2675,9 +2793,10 @@ function onArchive(ids) {
     if (gone || (meeting && (Boolean(meeting.anonymised) !== Boolean(current.anonymised)))) showAgain(current.id);
     else {
       if (meeting && !meeting.recording && audio?.recording === current.recording && meeting.soundRemoved) closeAudio();
-      showTitle();
+      showFacts();
       showMap(); // It has the title in the middle.
       readDocuments();
+      refreshControls();
     }
   }
   follow(ids);
@@ -2697,12 +2816,16 @@ async function cleanUp() {
 $('cleanNoteClose').addEventListener('click', () => ($('cleanNote').hidden = true));
 
 function toggleLibrary(open, id) {
+  if (open) {
+    if (isRunning()) player.pause();
+    else closeMeeting();
+  }
   libraryOpen = open;
   refreshControls();
   if (open) openLibrary(id);
 }
-$('libraryOpen').addEventListener('click', () => toggleLibrary(!libraryOpen));
-$('detailsOpen').addEventListener('click', () => toggleLibrary(true, current.id));
+$('libraryOpen').addEventListener('click', () => toggleLibrary(true));
+$('backLabel').textContent = MOBILE ? 'Back' : 'Recordings';
 $('sendAll').addEventListener('click', () => exportMeetings(meetings.all().map(({ id }) => id)));
 
 setUpLibrary({
@@ -2728,12 +2851,10 @@ setUpLibrary({
   isBusyWith,
   cleanUp,
   documentsChanged: (id) => id === current?.id && readDocuments(),
-  async record(id) {
-    if (await openMeeting(id)) $('record').click();
-  },
-  async transcribe(id) {
-    if (await openMeeting(id)) $('again').click();
-  },
+  rename: renameMeeting,
+  isRunning,
+  transcriptFacts,
+  receipt: (id) => (meetings.get(id)?.receipt?.from ? { text: headline(meetings.get(id).receipt), open: openReceipt } : undefined),
 });
 
 // The player must not show the audio of another transcript than the one on screen.
@@ -2889,8 +3010,8 @@ function openSettings(pane) {
   showPane(pane);
   $('settingsDialog').showModal();
 }
-$('settingsOpen').addEventListener('click', () => openSettings('general'));
-for (const id of ['modelsOpen', 'summariserOpen']) $(id).addEventListener('click', () => openSettings('models'));
+$('settingsOpen').addEventListener('click', () => openSettings('recording'));
+$('setupOpen').addEventListener('click', () => openSettings('models'));
 
 window.addEventListener('beforeunload', (event) => {
   if (recording || busy || writing || unwritten) event.preventDefault();
@@ -2901,7 +3022,6 @@ if (DEV) {
   $('devLabel').hidden = false;
 }
 navigator.serviceWorker?.register('./sw.js').catch(() => {});
-$('autoSaveSetting').hidden = MOBILE;
 if (!canPick()) $('autoSave').querySelector('[value=folder]').remove();
 $('autoSave').value = MOBILE ? '' : settings.autoSave ?? '';
 if ($('autoSave').selectedIndex < 0) $('autoSave').value = '';
@@ -2912,7 +3032,7 @@ loadFolder().catch(() => undefined).then((found) => {
 });
 showRecap();
 showSources();
-$('archiveTab').hidden = MOBILE;
+document.querySelectorAll('[data-computer]').forEach((node) => (node.hidden = MOBILE));
 $('historyHint').textContent = MOBILE ? 'The last 20 are kept in this browser, with their recordings.' : '';
 $('historyHint').hidden = !MOBILE;
 refreshControls();

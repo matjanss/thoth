@@ -5,7 +5,6 @@ import { mainLanguage, shortTime, speakerName, toMarkdown } from './format.js';
 export const WRITERS = {
   device: { name: 'This computer' },
   '': { name: 'Choose…' },
-  none: { name: 'Nobody, I only want the transcript' },
   external: { name: 'External AI Service' },
 };
 

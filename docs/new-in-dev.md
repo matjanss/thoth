@@ -4,6 +4,7 @@
 
 These features are only in [the dev version](https://matjanss.github.io/thoth/dev/), to be tried first. The rest of this manual describes the stable version. Dev has its own storage, so it doesn't see your meetings in stable, and it downloads the models once more.
 
+- [A tidier interface](#a-tidier-interface)
 - [Correcting the words](#correcting-the-words)
 - [Your own word list](#your-own-word-list)
 - [Marking a moment](#marking-a-moment)
@@ -22,6 +23,41 @@ These features are only in [the dev version](https://matjanss.github.io/thoth/de
 
 ![A transcript with a marked moment and a part off the record](images/new-transcript.webp)
 
+## A tidier interface
+
+Everything now has one place. The other pages of this manual still describe the stable version.
+
+![A meeting with its summary](images/new-summary.webp)
+
+**One meeting** has everything there is to do with it:
+
+- **Recordings**, at the top left, goes back to the list. The pen next to the title renames the meeting.
+- **Download** has every file: transcript, subtitles, summary, mind map, minutes, audio, and everything in one ZIP.
+- **More** has **Transcribe again**, **Remove names**, **Remove audio** and **Delete meeting**.
+- Next to the tabs is what you can do with the tab you see, such as **Copy** or **Undo correction**.
+- **Summary** shows only the summary. **New summary** brings back the choices, and what few people need is under **More options**. Click a time in the summary to listen.
+- **Details** has the date, category, tags, documents, photos and notes, how the transcript was made, the signature and the clean-up. **Check this recording** and **Check a saved copy** are both here.
+
+![The details of a meeting](images/new-details.webp)
+
+**Recordings** is for finding meetings. The panel on the right only tells what is in a meeting. **Open recording** or a double click opens it. Tick meetings to do something with several at once.
+
+![The list of recordings](images/new-recordings.webp)
+
+**Settings** and **Documentation** are at the bottom of the side panel. The speech models are in **Settings > Models**, with their download. The settings are sorted anew:
+
+| Tab | What is there |
+| --- | --- |
+| **Recording** | Text while recording, silence, the “Open a file” button |
+| **Models** | The speech model, summaries on this computer, and what is stored |
+| **Word list** | Names and terms |
+| **Categories** | Choosing categories and tags automatically, and the words for each category |
+| **Saving** | The archive folder and Downloads, and storage in the browser |
+| **Privacy** | Clean-up, signing, and what was removed |
+| **Extras** | Bingo, the price, and the rest for fun |
+
+On a phone, an open meeting fills the screen, and **Back** returns to the list.
+
 ## Correcting the words
 
 Point at a paragraph and press the pen next to the time. **Enter** saves, **Escape** cancels, and an empty paragraph disappears. **Undo correction** takes it back.
@@ -32,7 +68,7 @@ Thoth keeps the text as it first wrote it. Find it under **Download > First vers
 
 ## Your own word list
 
-Speech recognition doesn't know your colleagues and projects. In **Settings > Words**, write one name or term per line:
+Speech recognition doesn't know your colleagues and projects. In **Settings > Word list**, write one name or term per line:
 
 ```
 SharePoint
@@ -81,7 +117,7 @@ If your computer can't run a summary model, Thoth copies your question and the t
 
 ## Photos
 
-Add a photo of the whiteboard with **Add photos** above a transcript or **Photo** while recording, by pasting a screenshot, or by dropping it on a paragraph. It shows at its time in the transcript, with a caption. You can change both. A photo that your phone took during the recording finds its own place.
+Add a photo of the whiteboard with **Add files** on the **Details** tab or **Photo** while recording, by pasting a screenshot, or by dropping it on a paragraph. It shows at its time in the transcript, with a caption. You can change both. A photo that your phone took during the recording finds its own place.
 
 Thoth makes large photos smaller, and leaves out what the camera stored with them, such as the location. The models can't see photos, so a summary doesn't use them. They go along in the ZIP file, and disappear when you remove the names. Photos can't be added while you are off the record.
 
@@ -89,21 +125,21 @@ Thoth makes large photos smaller, and leaves out what the camera stored with the
 
 After 5 minutes of silence Thoth warns you, also in the title of the tab. After 10 minutes it pauses, and hears nothing until you press **Continue recording**. So a forgotten recording doesn't pick up the next conversation. The transcript shows the pause.
 
-The clock runs on during a pause, and the recording holds silence there. Switch this off in **Settings > General > Notice when nobody talks**.
+The clock runs on during a pause, and the recording holds silence there. Switch this off in **Settings > Recording > Notice when nobody talks**.
 
 ## Mind map
 
 ![A summary as a mind map](images/new-map.webp)
 
-**Mind map** above a summary draws the summary as a map. No model is needed for that. **Download picture** saves it as a PNG file. The summary needs at least two headings or points.
+**Mind map** above a summary draws the summary as a map. No model is needed for that. **Download > Mind map** saves it as a PNG file. The summary needs at least two headings or points.
 
 ## More kinds of summary
 
-New are **Interview**, **One-to-one**, **Stand-up**, **Retrospective** and **Lecture**. **Make your own kind** starts from the kind you chose and your own instructions, and keeps the result under a name. **Change this kind** edits or deletes it. Your own kinds stay in this browser.
+New are **Interview**, **One-to-one**, **Stand-up**, **Retrospective** and **Lecture**. **Make your own kind of summary**, under **More options**, starts from the kind you chose and your own instructions, and keeps the result under a name. **Change this kind** edits or deletes it. Your own kinds stay in this browser.
 
 ## Parked points
 
-Meeting notes and stand-ups now have a part **Parked**, for what the meeting put off. The next meeting with the same title shows what is still open, until you tick it. Dates and numbers in the title don't count. For a meeting you prepared, you see the list before and during the recording if you start it with **Record this meeting**.
+Meeting notes and stand-ups now have a part **Parked**, for what the meeting put off. The next meeting with the same title shows what is still open on its **Details** tab, until you tick it. Dates and numbers in the title don't count. For a meeting you prepared, you see the list before and during the recording if you start it with **Record this meeting**.
 
 This works for summaries that Thoth wrote itself, not for those from an external service.
 
@@ -115,7 +151,7 @@ This works for summaries that Thoth wrote itself, not for those from an external
 
 <img src="images/new-receipt.webp" width="520" alt="The receipt of a meeting">
 
-**0 bytes of this meeting sent**, above the transcript, opens a receipt. It shows which sites Thoth contacted while it worked on this meeting, for which files, whether any request carried content, and what you copied or downloaded yourself.
+**0 bytes of this meeting sent**, on the **Details** tab, opens a receipt. It shows which sites Thoth contacted while it worked on this meeting, for which files, whether any request carried content, and what you copied or downloaded yourself.
 
 Thoth measures this in the page and in its workers. It is Thoth's own statement, not proof by somebody else: [check it yourself](architecture.md#checking-it-yourself) with the network panel of your browser, or by going offline. Not on the receipt:
 
@@ -128,19 +164,19 @@ If the browser can't report requests, there is no receipt.
 
 ## Extras
 
-All of these are off until you switch them on in **Settings > Extras**.
+All of these are off until you switch them on in **Settings > Extras**. Then they are on a tab called **Fun**.
 
 ![A bingo card that ticks itself](images/new-bingo.webp)
 
 **Bingo** makes a card for each meeting from a list of phrases that you can change. The squares tick themselves when a phrase is said. Click one to hear it. With [text while you record](recording.md#text-while-you-record) you see it happen.
 
-**The price** shows what the meeting costs, also in coffee or bitterballen. While you record, it uses the number of people and the hourly rate from the settings. Afterwards it counts the people it heard, and you can change that number under the title. Somebody who said nothing isn't counted.
+**The price** shows what the meeting costs, also in coffee or bitterballen. While you record, it uses the number of people and the hourly rate from the settings. Afterwards it counts the people it heard, and you can change that number. Somebody who said nothing isn't counted.
 
 The price of a bitterbal is the typical one in Den Haag, from [Horecapi](https://www.horecapi.nl/en/prices/bitterballen/den-haag) ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)): the median of the menus they read. GitHub fetches it every week and publishes it with Thoth. Your computer doesn't contact Horecapi.
 
 ![Haiku, what was really said, and a fortune cookie](images/new-fun.webp)
 
-The other three are on a tab called **Fun**:
+The other three:
 
 - **Haiku:** the meeting in three lines. Thoth counts the syllables, because the model often can't.
 - **What was really said:** “interesting idea” becomes “gaat niet werken”, in three grades from British to Rotterdam. It is a joke by a language model, not what anyone meant. Thoth only shows words that are really in the transcript, and replaces the names you gave.

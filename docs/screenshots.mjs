@@ -1,4 +1,6 @@
 // Makes the pictures in docs/images, with a made-up meeting and stand-ins for the models. So no model is downloaded.
+// The site here is the dev version. Until it is promoted, only make the pictures that start with "new-", because the other
+// ones belong to the pages about the stable version.
 // Usage: scripts/get-libraries.sh, then node docs/screenshots.mjs [names of pictures]
 // Needs Playwright with Chromium, and Python with Pillow to make the files small.
 import { execFileSync } from 'node:child_process';
@@ -310,8 +312,8 @@ async function open({ models = true, filled = true, ready = true, settings = {},
   await page.reload();
   await page.waitForFunction(() => !document.getElementById('modelText').textContent.startsWith('Checking'));
   if (models && ready && gpu) {
-    await page.click('#loadModel');
-    await page.waitForSelector('[data-state=ready]');
+    await page.evaluate(() => document.getElementById('loadModel').click()); // It is in the settings window.
+    await page.waitForSelector('[data-state=ready]', { state: 'attached' });
   }
   await page.waitForTimeout(300);
   return { page, ids };
@@ -352,12 +354,13 @@ const wants = (...names) => !only.length || names.some((name) => only.includes(n
 if (wants('start', 'ask-download', 'downloading')) {
   const { page } = await open({ models: false, filled: false });
   await picture(page, 'start');
+  await page.click('#setupOpen');
   await page.click('#loadModel');
   await settle(page);
   await picture(page, 'ask-download', { part: '#ask', pad: 24 });
   await page.click('#askYes');
   await settle(page, 600);
-  await picture(page, 'downloading', { part: '#foot', pad: 12 });
+  await picture(page, 'downloading', { part: '#modelStatus', pad: 12 });
 }
 
 if (wants('no-webgpu')) {
@@ -403,15 +406,15 @@ if (wants('live-text')) {
 }
 
 // The transcript, its summary, the recordings and the settings
-if (wants('window', 'transcript', 'download-menu', 'who-said-this', 'select-words', 'player', 'subtitles', 'summary-options', 'summary', 'external-service', 'recordings', 'details', 'details-below', 'searching', 'planned', 'several', 'save-as-file', 'check-same', 'check-changed', 'remove-names', 'settings-general', 'clean-up-now', 'settings-clean-up', 'settings-categories', 'settings-models', 'settings-storage', 'settings-advanced', 'add-from-file')) {
+if (wants('window', 'transcript', 'download-menu', 'who-said-this', 'select-words', 'player', 'subtitles', 'summary-options', 'summary', 'external-service', 'recordings', 'details', 'searching', 'planned', 'several', 'save-as-file', 'check-same', 'check-changed', 'remove-names', 'settings-recording', 'settings-saving', 'clean-up-now', 'settings-clean-up', 'settings-categories', 'settings-models', 'settings-storage', 'add-from-file')) {
   const { page } = await open();
   await page.click('#history .open >> nth=0');
   await settle(page, 700);
-  await picture(page, 'window', { marks: [['#record', 1], ['#recordSettings', 2], ['#libraryOpen', 3], ['#historyPanel', 4, 'right'], ['#modelCard', 5], ['#settingsOpen', 6], ['#textTab', 7, 'left', -16], ['#transcript > p', 8, 'left', -10], ['#speakers', 9], ['#downloads', 10], ['#play', 11], ['#docsLink', 12, 'left', -22]] });
+  await picture(page, 'window', { marks: [['#record', 1], ['#recordSettings', 2], ['#libraryOpen', 3], ['#historyPanel', 4, 'right'], ['#settingsOpen', 5], ['#docsLink', 6], ['#back', 7], ['#textTab', 8, 'left', -16], ['#transcript > p', 9, 'left', -10], ['#speakers', 10], ['#downloads', 11], ['#more', 12], ['#play', 13]] });
   await picture(page, 'transcript', { part: 'main' });
   await page.click('#downloads summary');
   await settle(page);
-  await picture(page, 'download-menu', { clip: { x: 860, y: 0, width: 500, height: 340 } });
+  await picture(page, 'download-menu', { clip: { x: 860, y: 0, width: 500, height: 480 } });
   await page.keyboard.press('Escape');
   await page.click('#downloads summary');
   await page.click('#downloads summary');
@@ -437,12 +440,13 @@ if (wants('window', 'transcript', 'download-menu', 'who-said-this', 'select-word
   // Summaries
   await page.click('#summaryTab');
   await settle(page);
-  await picture(page, 'summary-options', { part: 'main' });
-  await page.evaluate(() => document.getElementById('summaryResult').scrollIntoView());
-  await settle(page);
   await picture(page, 'summary', { part: 'main' });
+  await page.click('#summaryNew');
+  await page.click('#summaryMore summary');
+  await settle(page);
+  await picture(page, 'summary-options', { part: 'main' });
   await page.selectOption('#writer', 'external');
-  await page.evaluate(() => (document.getElementById('summaryView').scrollTop = 0));
+  await page.evaluate(() => ((document.getElementById('summaryView').scrollTop = 0), (document.getElementById('summaryMore').open = false)));
   await settle(page);
   await picture(page, 'external-service', { part: 'main' });
   await page.selectOption('#writer', 'device');
@@ -453,12 +457,12 @@ if (wants('window', 'transcript', 'download-menu', 'who-said-this', 'select-word
   await page.locator('.meeting', { hasText: 'weekly meeting' }).click();
   await settle(page, 500);
   await picture(page, 'recordings');
-  await picture(page, 'details', { part: '#details' });
-  await page.evaluate(() => (document.getElementById('details').scrollTop = 9999));
-  await page.click('text=Check the recording');
+  await page.click('#info .primary');
+  await page.click('#detailsTab');
+  await page.click('text=Check this recording');
   await settle(page, 700);
-  await picture(page, 'details-below', { part: '#details' });
-  await page.evaluate(() => (document.getElementById('details').scrollTop = 0));
+  await picture(page, 'details', { part: 'main' });
+  await page.click('#back');
   await page.fill('#search', 'search phone');
   await settle(page, 900);
   await picture(page, 'searching', { part: 'main' });
@@ -466,19 +470,21 @@ if (wants('window', 'transcript', 'download-menu', 'who-said-this', 'select-word
   await settle(page, 700);
   await page.locator('.meeting', { hasText: 'go or no-go' }).click();
   await settle(page, 500);
-  await page.evaluate(() => (document.getElementById('details').scrollTop = 0));
+  await page.click('#info .primary');
+  await settle(page, 500);
   await picture(page, 'planned', { part: 'main' });
+  await page.click('#back');
   for (const title of ['weekly meeting', 'test server']) await page.locator('#meetings li', { hasText: title }).locator('input').check();
   await settle(page);
-  await page.evaluate(() => (document.getElementById('details').scrollTop = 0));
   await page.evaluate(() => (document.querySelector('.shelf .list').scrollTop = 0));
   await picture(page, 'several', { part: 'main' });
   await page.click('#markedNone');
 
   // Files
-  await page.locator('.meeting', { hasText: 'weekly meeting' }).click();
-  await settle(page, 400);
-  await page.locator('#details button', { hasText: 'Save as file' }).click();
+  await page.locator('.meeting', { hasText: 'weekly meeting' }).dblclick();
+  await settle(page, 700);
+  await page.click('#downloads summary');
+  await page.click('#savePackage');
   await settle(page);
   await picture(page, 'save-as-file', { part: '#exportDialog', pad: 24 });
   const [saved] = await Promise.all([page.waitForEvent('download'), page.click('#exportStart')]);
@@ -506,17 +512,21 @@ with zipfile.ZipFile(sys.argv[1]) as old, zipfile.ZipFile(sys.argv[2], 'w', zipf
   await page.click('#checkDialog button');
 
   // Names
-  await page.locator('#details button', { hasText: 'Remove names' }).click();
+  await page.click('#more summary');
+  await page.click('#removeNames');
   await settle(page, 500);
   await picture(page, 'remove-names', { part: '#namesDialog', pad: 24 });
   await page.keyboard.press('Escape');
 
   // Settings
   await page.click('#settingsOpen');
+  await settle(page);
+  await picture(page, 'settings-recording', { part: '#settingsDialog', pad: 16 });
+  await page.click('[data-pane=saving]');
   await page.selectOption('#autoSave', 'folder');
   await settle(page, 700);
-  await picture(page, 'settings-general', { part: '#settingsDialog', pad: 16 });
-  await page.click('#archiveTab');
+  await picture(page, 'settings-saving', { part: '#settingsDialog', pad: 16 });
+  await page.click('[data-pane=privacy]');
   await page.selectOption('#plan', 'short');
   await page.waitForSelector('#ask[open]');
   await settle(page);
@@ -524,10 +534,7 @@ with zipfile.ZipFile(sys.argv[1]) as old, zipfile.ZipFile(sys.argv[2], 'w', zipf
   await page.click('#askYes');
   await settle(page);
   await picture(page, 'settings-clean-up', { part: '#settingsDialog', pad: 16 });
-  await page.evaluate(() => {
-    document.getElementById('categoryEditor').open = true;
-    document.getElementById('autoLabels').closest('.setting').previousElementSibling.scrollIntoView();
-  });
+  await page.click('[data-pane=categories]');
   await settle(page);
   await picture(page, 'settings-categories', { part: '#settingsDialog', pad: 16 });
   await page.click('[data-pane=models]');
@@ -535,9 +542,6 @@ with zipfile.ZipFile(sys.argv[1]) as old, zipfile.ZipFile(sys.argv[2], 'w', zipf
   await picture(page, 'settings-models', { part: '#settingsDialog', pad: 16 });
   await page.evaluate(() => (document.getElementById('panes').scrollTop = 9999));
   await picture(page, 'settings-storage', { part: '#settingsDialog', pad: 16 });
-  await page.click('[data-pane=advanced]');
-  await settle(page);
-  await picture(page, 'settings-advanced', { part: '#settingsDialog', pad: 16 });
 
   // The same file in another Thoth
   if (wants('add-from-file')) {
@@ -562,13 +566,12 @@ if (wants('writing-summary')) {
 if (wants('without-names')) {
   const { page } = await open();
   await page.click('#libraryOpen');
-  await page.locator('.meeting', { hasText: 'weekly meeting' }).click();
-  await settle(page, 400);
-  await page.locator('#details button', { hasText: 'Remove names' }).click();
-  await page.click('#namesDialog button[value=yes]');
-  await settle(page, 900);
-  await page.locator('#details button', { hasText: /^Open$/ }).click();
+  await page.locator('.meeting', { hasText: 'weekly meeting' }).dblclick();
   await settle(page, 700);
+  await page.click('#more summary');
+  await page.click('#removeNames');
+  await page.click('#namesDialog button[value=yes]');
+  await settle(page, 1200);
   await picture(page, 'without-names', { part: 'main' });
 }
 
@@ -588,6 +591,20 @@ if (wants('phone', 'phone-send')) {
 }
 
 // What is new in the dev version
+if (wants('new-summary', 'new-details', 'new-recordings')) {
+  const { page } = await open();
+  await page.click('#libraryOpen');
+  await page.locator('.meeting', { hasText: 'weekly meeting' }).click();
+  await settle(page, 500);
+  await picture(page, 'new-recordings');
+  await page.click('#info .primary');
+  await page.click('#summaryTab');
+  await settle(page, 700);
+  await picture(page, 'new-summary');
+  await page.click('#detailsTab');
+  await settle(page);
+  await picture(page, 'new-details');
+}
 if (wants('new-transcript', 'new-ask', 'new-bingo', 'new-receipt')) {
   const { page, ids } = await open({ settings: { bingo: true, price: true, phrases: 'launch\nnewsletter\nthe search\nserver\nphone\nweek\nsynergy\ncustomers\nbudget' } });
   await page.evaluate(async (id) => {
@@ -603,7 +620,8 @@ if (wants('new-transcript', 'new-ask', 'new-bingo', 'new-receipt')) {
   await page.evaluate(() => document.querySelector('.moment').scrollIntoView({ block: 'center' }));
   await page.locator('#transcript > p').nth(9).hover();
   await picture(page, 'new-transcript', { part: 'main' });
-  await page.click('#receiptOpen');
+  await page.click('#detailsTab');
+  await page.locator('#details button', { hasText: 'sent' }).click();
   await settle(page);
   await page.evaluate((host) => {
     const text = document.getElementById('receipt');
@@ -614,9 +632,9 @@ if (wants('new-transcript', 'new-ask', 'new-bingo', 'new-receipt')) {
   await page.click('#askTab');
   await settle(page);
   await picture(page, 'new-ask', { part: 'main' });
-  await page.click('#bingoTab');
+  await page.click('#funTab');
   await settle(page);
-  await picture(page, 'new-bingo', { part: '#bingoView' });
+  await picture(page, 'new-bingo', { part: '#funView' });
 }
 if (wants('new-map')) {
   const { page } = await open({ height: 1300 });

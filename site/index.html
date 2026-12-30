@@ -28,6 +28,8 @@
     <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 8h9M18 8h2M4 16h2M11 16h9"/><circle cx="15.5" cy="8" r="2.5"/><circle cx="8.5" cy="16" r="2.5"/></symbol>
     <symbol id="i-shelf" viewBox="0 0 24 24"><path d="M4.5 5v14M9 5v14M13 5.5l5 13M4 19.5h16"/></symbol>
     <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m7 10 5 5 5-5"/></symbol>
+    <symbol id="i-left" viewBox="0 0 24 24"><path d="m14 7-5 5 5 5"/></symbol>
+    <symbol id="i-book" viewBox="0 0 24 24"><path d="M12 7c-2-1.6-4.6-2-8-2v13c3.4 0 6 .4 8 2 2-1.6 4.6-2 8-2V5c-3.4 0-6 .4-8 2zM12 7v13"/></symbol>
     <symbol id="i-out" viewBox="0 0 24 24"><path d="M10 6H6a1 1 0 0 0-1 1v11a1 1 0 0 0 1 1h11a1 1 0 0 0 1-1v-4M13.5 5H19v5.5M19 5l-8.5 8.5"/></symbol>
     <symbol id="i-star" viewBox="0 0 24 24"><path d="m12 4 2.5 5.2 5.7.8-4.1 4 1 5.7-5.1-2.7-5.1 2.7 1-5.7-4.1-4 5.7-.8z"/></symbol>
     <symbol id="i-ear" viewBox="0 0 24 24"><path d="M9 5.6A3 3 0 0 1 15 6v5M15 14a3 3 0 0 1-6-.5V9M5.5 11.5a6.5 6.5 0 0 0 10.6 5M12 18v3M4 4l16 16"/></symbol>
@@ -40,16 +42,11 @@
 
   <aside>
     <header>
-      <img src="icon.svg" alt="" width="40" height="40">
-      <div>
-        <h1>Thoth <span id="devLabel" hidden>dev</span></h1>
-        <p>Meeting transcripts</p>
-      </div>
-      <button id="settingsOpen" type="button" class="quiet"><svg class="icon" aria-hidden="true"><use href="#i-sliders"/></svg>Settings</button>
+      <h1><button id="home" type="button" title="To the start screen"><img src="icon.svg" alt="" width="40" height="40">Thoth <span id="devLabel" hidden>dev</span></button></h1>
     </header>
 
     <section id="capture" aria-label="New transcript">
-      <button id="record" type="button"><svg class="icon" aria-hidden="true"><use href="#i-mic"/></svg><svg class="icon" aria-hidden="true"><use href="#i-stop"/></svg><span id="recordLabel">Record</span></button>
+      <button id="record" type="button"><svg class="icon" aria-hidden="true"><use href="#i-mic"/></svg>Record</button>
       <button id="choose" type="button" hidden><svg class="icon" aria-hidden="true"><use href="#i-file"/></svg>Open a file</button>
       <input id="file" type="file" accept="audio/*,video/*" hidden>
       <p id="recordNote" class="notice" role="status" hidden></p>
@@ -94,7 +91,7 @@
       </div>
     </div>
 
-    <button id="libraryOpen" type="button" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-shelf"/></svg><span class="grow">Recordings</span><span id="libraryCount" class="muted"></span></button>
+    <button id="libraryOpen" type="button" class="nav"><svg class="icon" aria-hidden="true"><use href="#i-shelf"/></svg><span class="grow">Recordings</span><span id="libraryCount" class="muted"></span></button>
 
     <div id="folderNote" class="notice" hidden>
       <p id="folderNoteText" role="status"></p>
@@ -112,16 +109,12 @@
     </section>
 
     <div id="foot">
-      <section id="modelCard" aria-label="Speech models">
-        <div class="row">
-          <strong id="modelName" class="grow"></strong>
-          <button id="modelsOpen" type="button" class="quiet">Change</button>
-        </div>
-        <p id="modelText" role="status">Checking for the speech models…</p>
-        <progress id="modelProgress" max="1" value="0" aria-label="Loading the speech models" hidden></progress>
-        <button id="loadModel" type="button" hidden>Download models</button>
-      </section>
-      <a id="docsLink" href="https://github.com/matjanss/thoth/blob/main/docs/README.md" target="_blank" rel="noreferrer" title="Opens GitHub in a new tab">Documentation<svg class="icon" aria-hidden="true"><use href="#i-out"/></svg></a>
+      <div id="downloading" hidden>
+        <p id="downloadingText" role="status"></p>
+        <progress id="downloadingProgress" max="1" value="0" aria-label="Downloading the speech models"></progress>
+      </div>
+      <button id="settingsOpen" type="button" class="nav"><svg class="icon" aria-hidden="true"><use href="#i-sliders"/></svg>Settings</button>
+      <a id="docsLink" class="nav" href="https://github.com/matjanss/thoth/blob/main/docs/README.md" target="_blank" rel="noreferrer" title="Opens GitHub in a new tab"><svg class="icon" aria-hidden="true"><use href="#i-book"/></svg><span class="grow">Documentation</span><svg class="icon" aria-hidden="true"><use href="#i-out"/></svg></a>
     </div>
   </aside>
 
@@ -141,8 +134,14 @@
 
     <div id="working" hidden>
       <p id="workText" class="grow" role="status"></p>
+      <button id="showWork" type="button" hidden>Show the transcript</button>
       <button id="stop" type="button"><svg class="icon" aria-hidden="true"><use href="#i-stop"/></svg>Stop</button>
       <progress id="workProgress" max="1" value="0" aria-label="Progress"></progress>
+    </div>
+
+    <div id="ongoing" class="notice" hidden>
+      <span class="grow">Thoth is recording.</span>
+      <button id="showRecording" type="button">Show the recording</button>
     </div>
 
     <section id="empty">
@@ -154,6 +153,10 @@
         <button id="sample" type="button">Try a sample</button>
       </div>
       <p id="emptyNote" role="status"></p>
+      <div id="setup" class="notice" hidden>
+        <span id="setupText" class="grow"></span>
+        <button id="setupOpen" type="button">Set up</button>
+      </div>
       <p class="promise"><svg class="icon" aria-hidden="true"><use href="#i-lock"/></svg><span>Everything happens on this computer. Your audio is not uploaded, and Thoth asks before it contacts another site.</span></p>
     </section>
 
@@ -170,11 +173,9 @@
           <p id="libraryFacts" class="muted"></p>
         </div>
         <div class="row">
+          <button id="importOpen" type="button" title="A file with meetings from Thoth, such as the one you made on your phone">Add from file</button>
           <button id="prepare" type="button">Prepare a meeting</button>
-          <button id="importOpen" type="button" title="Such as the file you made on your phone">Add from file</button>
-          <button id="checkOpen" type="button" title="See whether a file is still as Thoth signed it">Check a file</button>
           <input id="importFile" type="file" accept=".zip,.thoth" multiple hidden>
-          <input id="checkFile" type="file" accept=".zip,.thoth,.mp3" hidden>
         </div>
       </div>
       <div id="copyNote" class="notice" hidden>
@@ -182,11 +183,11 @@
         <button id="copyAll" type="button">Save a copy</button>
       </div>
       <div class="filters">
-        <input id="search" type="search" placeholder="Search in titles, people, tags and everything said" aria-label="Search" autocomplete="off">
+        <input id="search" type="search" placeholder="Search in everything" aria-label="Search" autocomplete="off">
         <select id="byCategory" aria-label="Category"></select>
         <select id="byTag" aria-label="Tag"></select>
         <select id="byState" aria-label="Show">
-          <option value="">Everything</option>
+          <option value="">All meetings</option>
           <option value="planned">Planned</option>
           <option value="todo">Not transcribed</option>
           <option value="unsummarised">Without a summary</option>
@@ -195,6 +196,17 @@
           <option value="names">With names</option>
           <option value="keep">Kept</option>
         </select>
+      </div>
+      <div class="row picks">
+        <label class="check"><input id="markAll" type="checkbox"> <span id="markedCount" role="status">Select all</span></label>
+        <div id="marked" class="row" hidden>
+          <button id="markedSave" type="button">Save as one file</button>
+          <select id="markedCategory" aria-label="Set the category of the selection"></select>
+          <input id="markedTag" maxlength="40" list="knownTags" placeholder="Add a tag" aria-label="Add a tag to the selection" autocomplete="off">
+          <button id="markedSound" type="button">Remove audio</button>
+          <button id="markedDelete" type="button">Delete</button>
+          <button id="markedNone" type="button" class="quiet">Cancel</button>
+        </div>
         <select id="order" aria-label="Order">
           <option value="newest">Newest first</option>
           <option value="oldest">Oldest first</option>
@@ -203,78 +215,87 @@
           <option value="largest">Largest first</option>
         </select>
       </div>
-      <div class="row picks">
-        <label class="check"><input id="markAll" type="checkbox"> Select all</label>
-        <div id="marked" class="row" hidden>
-          <span id="markedCount" role="status"></span>
-          <button id="markedSave" type="button">Save as one file</button>
-          <select id="markedCategory" aria-label="Set the category of the selection"></select>
-          <input id="markedTag" maxlength="40" list="knownTags" placeholder="Add a tag" aria-label="Add a tag to the selection" autocomplete="off">
-          <button id="markedSound" type="button">Remove audio</button>
-          <button id="markedDelete" type="button">Delete</button>
-          <button id="markedNone" type="button" class="quiet">Clear selection</button>
-        </div>
-      </div>
       <datalist id="knownTags"></datalist>
       <div class="shelf">
         <div class="list">
           <ul id="meetings"></ul>
           <p id="noMeetings" class="muted" hidden></p>
         </div>
-        <div id="details" role="region" aria-label="Details of the meeting"></div>
+        <div id="info" role="region" aria-label="About the selected meeting"></div>
       </div>
     </section>
 
-    <section id="document" aria-label="Transcript" hidden>
+    <section id="document" aria-label="Meeting" hidden>
+      <button id="back" type="button" class="quiet"><svg class="icon" aria-hidden="true"><use href="#i-left"/></svg><span id="backLabel">Recordings</span></button>
       <div class="top">
         <div class="grow">
-          <h2 id="title"></h2>
-          <p id="facts" class="muted"></p>
-          <p id="cost" class="muted" hidden><span id="costText"></span> for <input id="heads" type="number" min="1" max="1000" step="1" aria-label="People in this meeting"> people <span id="heard"></span></p>
-          <p id="labels" class="line"></p>
-          <button id="receiptOpen" type="button" class="quiet" hidden><svg class="icon" aria-hidden="true"><use href="#i-lock"/></svg><span id="receiptHeadline"></span></button>
+          <div id="titleRow">
+            <h2 id="title"></h2>
+            <button id="rename" type="button" class="quiet" title="Rename" aria-label="Rename this meeting"><svg class="icon" aria-hidden="true"><use href="#i-pen"/></svg></button>
+          </div>
+          <input id="titleInput" maxlength="200" aria-label="Title" autocomplete="off" hidden>
+          <p class="line"><span id="facts" class="muted"></span><span id="labels" class="line"></span></p>
         </div>
         <div class="row">
-          <button id="detailsOpen" type="button">Details</button>
-          <button id="photoAdd" type="button" title="You can also drop a photo on the paragraph it belongs to, or paste a screenshot"><svg class="icon" aria-hidden="true"><use href="#i-photo"/></svg>Add photos</button>
-          <input id="photoFile" type="file" accept="image/*" multiple hidden>
-          <button id="undo" type="button" hidden><svg class="icon" aria-hidden="true"><use href="#i-undo"/></svg>Undo correction</button>
-          <button id="copy" type="button"><svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg><span id="copyLabel">Copy</span></button>
           <details id="downloads" class="menu">
             <summary><svg class="icon" aria-hidden="true"><use href="#i-down"/></svg>Download</summary>
             <div>
-              <button type="button" data-export="md">Markdown <span>.md</span></button>
-              <button type="button" data-export="txt">Text <span>.txt</span></button>
-              <button type="button" data-export="srt">Subtitles <span>.srt</span></button>
-              <button type="button" data-export="vtt">Web subtitles <span>.vtt</span></button>
-              <button id="minutesOpen" type="button">Minutes <span>Word, PDF</span></button>
-              <button id="saveFirst" type="button" hidden>First version <span>.md</span></button>
-              <button id="saveRecording" type="button" hidden>Recording <span>.mp3</span></button>
-              <button id="savePackage" type="button">Everything <span>.zip</span></button>
+              <div id="downloadText">
+                <p>Transcript</p>
+                <button type="button" data-export="md">Markdown <span>.md</span></button>
+                <button type="button" data-export="txt">Text <span>.txt</span></button>
+                <button type="button" data-export="srt">Subtitles <span>.srt</span></button>
+                <button type="button" data-export="vtt">Web subtitles <span>.vtt</span></button>
+                <button id="saveFirst" type="button" hidden>First version <span>.md</span></button>
+              </div>
+              <div id="downloadSummary">
+                <p>Summary</p>
+                <button id="summarySave" type="button">Markdown <span>.md</span></button>
+                <button id="mapSave" type="button">Mind map <span>.png</span></button>
+              </div>
+              <div>
+                <p>Meeting</p>
+                <button id="minutesOpen" type="button">Minutes <span>Word, PDF</span></button>
+                <button id="saveRecording" type="button" hidden>Audio <span>.mp3</span></button>
+                <button id="savePackage" type="button">Everything <span>.zip</span></button>
+              </div>
             </div>
           </details>
-          <button id="clear" type="button"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg>Clear</button>
+          <details id="more" class="menu">
+            <summary>More<svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg></summary>
+            <div>
+              <button id="again" type="button">Transcribe again</button>
+              <button id="removeNames" type="button">Remove names…</button>
+              <button id="removeSound" type="button">Remove audio…</button>
+              <button id="removeMeeting" type="button">Delete meeting…</button>
+            </div>
+          </details>
         </div>
       </div>
-      <div class="tabs" role="group" aria-label="View">
+      <div id="views" class="tabs" role="group" aria-label="View">
         <button id="textTab" type="button" aria-pressed="true">Text</button>
         <button id="cueTab" type="button" aria-pressed="false">Subtitles</button>
         <button id="summaryTab" type="button" aria-pressed="false">Summary</button>
         <button id="askTab" type="button" aria-pressed="false">Ask</button>
+        <button id="detailsTab" type="button" aria-pressed="false">Details</button>
         <button id="funTab" type="button" aria-pressed="false" hidden>Fun</button>
-        <button id="bingoTab" type="button" aria-pressed="false" hidden>Bingo</button>
+        <div class="tools">
+          <button id="undo" type="button" class="quiet" hidden><svg class="icon" aria-hidden="true"><use href="#i-undo"/></svg>Undo correction</button>
+          <button id="mapToggle" type="button" class="quiet" hidden><svg class="icon" aria-hidden="true"><use href="#i-map"/></svg><span id="mapToggleLabel">Mind map</span></button>
+          <button id="summaryNew" type="button" class="quiet" hidden><svg class="icon" aria-hidden="true"><use href="#i-pen"/></svg>New summary</button>
+          <button id="copy" type="button" class="quiet"><svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg><span id="copyLabel">Copy</span></button>
+        </div>
       </div>
       <p id="liveNote" class="notice" role="status" hidden></p>
-
       <p id="savedNote" class="notice" role="status" hidden></p>
       <div id="lesson" class="notice row" hidden>
         <span id="lessonText" class="grow" role="status"></span>
         <button id="lessonYes" type="button">Always correct this</button>
         <button id="lessonNo" type="button" class="quiet">Only here</button>
       </div>
-      <div id="noText" class="notice" hidden>
-        <p id="noTextNote"></p>
-        <button id="noTextGo" type="button" class="primary">Transcribe</button>
+      <div id="noText" class="notice row" hidden>
+        <p id="noTextNote" class="grow"></p>
+        <button id="noTextGo" type="button" class="primary"></button>
       </div>
 
       <details id="openPoints" class="notice" hidden>
@@ -288,12 +309,17 @@
         <div id="speakers" hidden>
           <h3>Speakers</h3>
           <div id="names"></div>
-          <p class="muted">
-            Give two speakers the same name if they are one person. To correct a paragraph, click the name above it.
-            To correct part of one, select the words first. To correct the words themselves, press the pen.
-          </p>
-          <button id="assign" type="button" disabled>Choose who said the selected words</button>
+          <button id="assign" type="button" class="primary" hidden>Who said the selected words?</button>
           <button id="useWords" type="button" hidden></button>
+          <details class="fold">
+            <summary>How to correct mistakes</summary>
+            <ul class="muted">
+              <li>One person has two numbers: give both the same name.</li>
+              <li>Wrong speaker: click the name above the paragraph.</li>
+              <li>Wrong speaker for a part: select those words first.</li>
+              <li>Wrong words: press the pen next to the time.</li>
+            </ul>
+          </details>
         </div>
       </div>
 
@@ -303,9 +329,8 @@
           <p id="cueNext"></p>
         </div>
         <div class="row">
-          <button id="cuePrevious" type="button">Previous</button>
-          <button id="cuePlay" type="button">Play</button>
-          <button id="cueFollowing" type="button">Next</button>
+          <button id="cuePrevious" type="button">Previous line</button>
+          <button id="cueFollowing" type="button">Next line</button>
           <label class="check"><input id="follow" class="switch" type="checkbox" checked> Scroll along</label>
         </div>
         <ol id="cues"></ol>
@@ -319,7 +344,6 @@
           <p id="askWarning" class="alert" hidden><strong>Information may leak.</strong> This computer can't answer questions itself, so you would paste the transcript into an external AI service. That company may store it, read it or use it. Check first that you may share this meeting.</p>
           <div class="row">
             <button id="askGo" class="primary"></button>
-            <button id="askModel" type="button" class="quiet">Change model</button>
           </div>
           <p id="askHint" class="muted"></p>
         </form>
@@ -331,15 +355,24 @@
         <div id="answers"></div>
       </div>
 
-      <div id="bingoView" class="view" hidden></div>
+      <div id="detailsView" class="view" hidden>
+        <div id="details"></div>
+        <input id="checkFile" type="file" accept=".zip,.thoth,.mp3" hidden>
+        <input id="photoFile" type="file" accept="image/*" multiple hidden>
+      </div>
 
       <div id="funView" class="view" hidden>
-        <p id="funNote" class="notice" hidden>This computer can't write these itself. Only the fortune cookie works without a language model.</p>
+        <p id="funNote" class="notice" hidden>This computer can't write the haiku and the translation itself, because they need a language model.</p>
         <div id="funWork" class="work" hidden>
           <p id="funStep" class="grow" role="status"></p>
           <button id="funStop" type="button"><svg class="icon" aria-hidden="true"><use href="#i-stop"/></svg>Stop</button>
           <progress id="funProgress" max="1" aria-label="Progress"></progress>
         </div>
+        <section id="bingoCard" hidden></section>
+        <section id="costCard" hidden>
+          <h3>What it cost</h3>
+          <p><span id="costText"></span> for <input id="heads" type="number" min="1" max="1000" step="1" aria-label="People in this meeting"> people <span id="heard" class="muted"></span></p>
+        </section>
         <section id="haikuCard" hidden>
           <h3>Haiku</h3>
           <blockquote id="haikuText" hidden></blockquote>
@@ -364,13 +397,12 @@
       </div>
 
       <div id="summaryView" class="view" hidden>
-        <label class="field">Written by <select id="writer"></select></label>
-        <p id="externalWarning" class="alert" role="alert" hidden><strong>Information may leak.</strong> An external AI service is run by another company. Whatever you paste or upload there leaves this computer, and that company may store it, read it or use it. Check first that you may share this meeting.</p>
-        <div id="summaryOptions">
+        <div id="summaryForm">
           <div class="pair">
-            <label class="field">Kind of summary <select id="style"></select></label>
-            <label class="field">Detail <select id="detail"></select></label>
-            <label class="field">Language
+            <label class="field">Written by <select id="writer"></select></label>
+            <label class="field summaryOption">Kind of summary <select id="style"></select></label>
+            <label class="field summaryOption">Detail <select id="detail"></select></label>
+            <label class="field summaryOption">Language
               <select id="notes">
                 <option value="">That of the meeting</option>
                 <option value="nl">Dutch</option>
@@ -378,27 +410,33 @@
               </select>
             </label>
           </div>
-          <div class="row">
-            <button id="kindNew" type="button">Make your own kind</button>
-            <button id="kindChange" type="button" hidden>Change this kind</button>
-          </div>
-          <label id="timesLabel" class="check"><input id="times" class="switch" type="checkbox"> Add the time of each passage, to check it against the audio</label>
+          <p id="externalWarning" class="alert" role="alert" hidden><strong>Information may leak.</strong> An external AI service is run by another company. Whatever you paste or upload there leaves this computer, and that company may store it, read it or use it. Check first that you may share this meeting.</p>
           <label id="hideNamesLabel" class="check"><input id="hideNames" class="switch" type="checkbox"> Replace the names I gave with Speaker 1, Speaker 2 and so on</label>
           <p id="hideNamesHint" class="muted">Names that people say aloud stay in the transcript.</p>
-          <fieldset id="summaryDocuments" hidden>
-            <legend>Use these documents too</legend>
-            <div id="summaryFiles"></div>
-            <p id="summaryFilesHint" class="muted"></p>
-          </fieldset>
-          <label class="field">Your own instructions (optional)
-            <textarea id="own" rows="3" maxlength="2000" placeholder="For example: put the budget first, and keep it under one page"></textarea>
-          </label>
-          <div class="row">
+          <details id="summaryMore" class="fold summaryOption">
+            <summary>More options <span id="summaryRecap" class="muted"></span></summary>
+            <div>
+              <label id="timesLabel" class="check"><input id="times" class="switch" type="checkbox"> Add the time of each passage, to check it against the audio</label>
+              <fieldset id="summaryDocuments" hidden>
+                <legend>Use these documents too</legend>
+                <div id="summaryFiles"></div>
+                <p id="summaryFilesHint" class="muted"></p>
+              </fieldset>
+              <label class="field">Your own instructions (optional)
+                <textarea id="own" rows="3" maxlength="2000" placeholder="For example: put the budget first, and keep it under one page"></textarea>
+              </label>
+              <div class="row">
+                <button id="kindNew" type="button">Make your own kind of summary</button>
+                <button id="kindChange" type="button" hidden>Change this kind</button>
+              </div>
+            </div>
+          </details>
+          <div class="row summaryOption">
             <button id="summarise" type="button" class="primary"></button>
             <button id="saveRequest" type="button">Download as a file</button>
-            <button id="summariserOpen" type="button" class="quiet" hidden>Change model</button>
+            <button id="summaryCancel" type="button" class="quiet">Cancel</button>
           </div>
-          <p id="summaryHint" class="muted"></p>
+          <p id="summaryHint" class="muted summaryOption"></p>
           <p id="summaryStatus" class="notice" role="status" hidden></p>
         </div>
         <div id="summaryWork" class="work" hidden>
@@ -407,15 +445,9 @@
           <progress id="summaryProgress" max="1" aria-label="Progress of the summary"></progress>
         </div>
         <section id="summaryResult" aria-label="Summary" hidden>
-          <div class="row">
-            <p id="summaryBy" class="muted grow"></p>
-            <button id="mapToggle" type="button"><svg class="icon" aria-hidden="true"><use href="#i-map"/></svg><span id="mapToggleLabel">Mind map</span></button>
-            <button id="mapSave" type="button" hidden><svg class="icon" aria-hidden="true"><use href="#i-down"/></svg>Download picture</button>
-            <button id="summaryCopy" type="button"><svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg><span id="summaryCopyLabel">Copy</span></button>
-            <button id="summarySave" type="button"><svg class="icon" aria-hidden="true"><use href="#i-down"/></svg>Download</button>
-          </div>
           <div id="summaryText" dir="auto"></div>
           <div id="summaryMap" tabindex="0" role="region" aria-label="Mind map" hidden></div>
+          <p id="summaryBy" class="muted"></p>
         </section>
       </div>
     </section>
@@ -424,7 +456,7 @@
   <footer id="dock" aria-label="Player" hidden>
     <audio id="audio"></audio>
     <div id="player" class="row" hidden>
-      <button id="back" type="button" title="Back 10 seconds" aria-label="Back 10 seconds">−10</button>
+      <button id="rewind" type="button" title="Back 10 seconds" aria-label="Back 10 seconds">−10</button>
       <button id="play" type="button" class="primary"><svg class="icon" aria-hidden="true"><use href="#i-play"/></svg><svg class="icon" aria-hidden="true"><use href="#i-stop"/></svg><span id="playLabel">Play</span></button>
       <button id="forward" type="button" title="Forward 10 seconds" aria-label="Forward 10 seconds">+10</button>
     </div>
@@ -437,7 +469,7 @@
       <button id="float" type="button" title="Show a small recorder on top of other programs" hidden><svg class="icon" aria-hidden="true"><use href="#i-float"/></svg><span>Float</span></button>
     </div>
     <div id="track">
-      <p id="audioInfo"><span id="audioName"></span><span id="playTime" class="time"></span></p>
+      <p id="audioInfo" class="time"></p>
       <canvas id="waveform" height="40" role="slider" tabindex="0" aria-label="Position in the audio" aria-valuemin="0"></canvas>
     </div>
     <div id="playerMore" class="row" hidden>
@@ -448,29 +480,102 @@
       </label>
       <label>Volume <input id="volume" type="range" min="0" max="1" step="0.05" value="1"></label>
       <button id="markHere" type="button" title="Mark this moment (M)"><svg class="icon" aria-hidden="true"><use href="#i-star"/></svg>Mark</button>
-      <button id="again" type="button">Transcribe again</button>
     </div>
   </footer>
 
-  <dialog id="settingsDialog" class="wide" aria-labelledby="settingsTitle">
+  <dialog id="settingsDialog" aria-labelledby="settingsTitle">
     <form method="dialog">
       <h2 id="settingsTitle">Settings</h2>
-      <div class="tabs" role="group" aria-label="Settings">
-        <button type="button" data-pane="general">General</button>
-        <button id="archiveTab" type="button" data-pane="archive">Recordings</button>
-        <button type="button" data-pane="models">Models</button>
-        <button type="button" data-pane="words">Words</button>
-        <button type="button" data-pane="advanced">Advanced</button>
-        <button type="button" data-pane="extras">Extras</button>
-        <button type="button" data-pane="about">About</button>
-      </div>
-      <p id="settingsLocked" class="notice" hidden>Some settings can't be changed while Thoth records or transcribes.</p>
+      <div id="settingsBody">
+        <div id="paneTabs" role="group" aria-label="Settings">
+          <button type="button" data-pane="recording">Recording</button>
+          <button type="button" data-pane="models">Models</button>
+          <button type="button" data-pane="words">Word list</button>
+          <button type="button" data-pane="categories" data-computer>Categories</button>
+          <button type="button" data-pane="saving" data-computer>Saving</button>
+          <button type="button" data-pane="privacy" data-computer>Privacy</button>
+          <button type="button" data-pane="extras">Extras</button>
+          <button type="button" data-pane="about">About</button>
+        </div>
       <div id="panes">
-        <section id="generalPane">
+        <p id="settingsLocked" class="notice" hidden>Some settings can't be changed while Thoth records or transcribes.</p>
+        <section id="recordingPane">
+          <div class="setting">
+            <label class="check"><input id="live" class="switch" type="checkbox"> Show the text while recording</label>
+            <p class="muted">The text follows about 10 to 30 seconds behind, and most of it is ready when you stop. When this is off, Thoth writes the transcript after the recording, which is lightest on the laptop.</p>
+            <details class="fold">
+              <summary>What it costs</summary>
+              <ul class="muted">
+                <li>The graphics chip works during the whole meeting. The battery drains faster, so plug the laptop in for a long meeting.</li>
+                <li>The speech model stays in memory. On a slower laptop, other apps can slow down and the text can fall further behind.</li>
+                <li>The text can hold slightly more mistakes, because it is written in shorter parts. “Transcribe again” writes it once more in longer parts.</li>
+              </ul>
+            </details>
+          </div>
+          <div class="setting">
+            <label class="check"><input id="quiet" class="switch" type="checkbox"> Notice when nobody talks</label>
+            <p class="muted">After 5 minutes of silence Thoth warns you, and after 10 minutes it pauses the recording. It only goes on when you say so, so a forgotten recording doesn't pick up the next conversation.</p>
+          </div>
           <div class="setting">
             <label class="check"><input id="openFile" class="switch" type="checkbox"> Show the “Open a file” button</label>
             <p class="muted">For transcribing a recording you already have. Without the button, you can still drop a file on the window.</p>
           </div>
+        </section>
+
+        <section id="modelsPane" hidden>
+          <h3>Transcribing</h3>
+          <label class="field">Speech model <select id="speech"></select></label>
+          <p id="speechHint" class="muted"></p>
+          <div id="modelStatus" class="row">
+            <p id="modelText" class="grow" role="status">Checking for the speech models…</p>
+            <button id="loadModel" type="button" hidden>Download</button>
+            <progress id="modelProgress" max="1" value="0" aria-label="Loading the speech models" hidden></progress>
+          </div>
+          <h3>Summaries</h3>
+          <div class="setting">
+            <label class="field">Summaries on this computer
+              <select id="deviceSummary">
+                <option value="auto">Automatic: if this computer can do it</option>
+                <option value="on">On</option>
+                <option value="off">Off</option>
+              </select>
+            </label>
+            <p id="deviceState" class="muted"></p>
+            <p class="muted">A language model on this computer then writes the summary, and the transcript stays here. It is a one-time download, and Thoth asks first. You can still choose an external AI service for any transcript, on its Summary tab.</p>
+          </div>
+          <label class="field">Summary model <select id="summariser"></select></label>
+          <p id="summariserHint" class="muted"></p>
+          <p id="summaryModel" class="muted"></p>
+          <h3>Stored in this browser</h3>
+          <ul id="storedModels"></ul>
+          <dl>
+            <dt>Total, with the page itself</dt><dd id="stored">0 MB</dd>
+            <dt>Graphics chip</dt><dd id="gpu">Shown once the models are loaded</dd>
+          </dl>
+        </section>
+
+        <section id="wordsPane" hidden>
+          <label class="field">Names, terms and abbreviations that Thoth should write your way, one per line
+            <textarea id="words" rows="9" maxlength="20000" spellcheck="false" placeholder="SharePoint&#10;Fenix, Feniks = Phoenix"></textarea>
+          </label>
+          <p class="muted">With only the right word, Thoth corrects capitals, accents and spaces, so “share point” becomes “SharePoint”. Before an equals sign, you can put what Thoth writes by mistake, separated by commas.</p>
+          <p class="muted">Every new transcript is corrected with this list as soon as it is complete. For an older one, press the button under its speakers. The list stays in this browser.</p>
+        </section>
+
+        <section id="categoriesPane" hidden>
+          <div class="setting">
+            <label class="check"><input id="autoLabels" class="switch" type="checkbox"> Choose a category and tags for new meetings</label>
+            <p class="muted">Thoth looks at the words that were said, at your own earlier choices, and at earlier meetings with the same title. This happens on this computer. What you fill in yourself is never changed.</p>
+          </div>
+          <h3>Categories and the words that point to them</h3>
+          <div id="categoryEditor">
+              <ul id="categories"></ul>
+              <button id="categoryAdd" type="button">Add a category</button>
+          </div>
+        </section>
+
+        <section id="savingPane" hidden>
+          <h3>As files</h3>
           <div id="autoSaveSetting" class="setting">
             <label class="field">Save automatically
               <select id="autoSave">
@@ -487,24 +592,14 @@
               <button id="folderRead" type="button">Rebuild from this folder</button>
             </div>
           </div>
+          <h3>In this browser</h3>
           <div class="setting">
-            <label class="check"><input id="quiet" class="switch" type="checkbox"> Notice when nobody talks</label>
-            <p class="muted">After 5 minutes of silence Thoth warns you, and after 10 minutes it pauses the recording. It only goes on when you say so, so a forgotten recording doesn't pick up the next conversation.</p>
-          </div>
-          <div class="setting">
-            <label class="field">Summaries on this computer
-              <select id="deviceSummary">
-                <option value="auto">Automatic: if this computer can do it</option>
-                <option value="on">On</option>
-                <option value="off">Off</option>
-              </select>
-            </label>
-            <p id="deviceState" class="muted"></p>
-            <p class="muted">A language model on this computer then writes the summary, and the transcript stays here. It is a one-time download, and Thoth asks first. You can still choose an external AI service for any transcript, on its Summary tab.</p>
+            <p id="storageState" class="muted"></p>
+            <div class="row"><button id="askKeep" type="button">Ask the browser to keep them</button></div>
           </div>
         </section>
 
-        <section id="archivePane" hidden>
+        <section id="privacyPane" hidden>
           <h3>Automatic clean-up</h3>
           <div class="setting">
             <label class="field">Remove personal data <select id="plan"></select></label>
@@ -522,60 +617,22 @@
               <label class="check"><input id="planFiles" class="switch" type="checkbox"> When everything goes, also remove the file that Thoth saved in your folder</label>
             </div>
           </div>
-          <h3>Categories and tags</h3>
-          <div class="setting">
-            <label class="check"><input id="autoLabels" class="switch" type="checkbox"> Choose a category and tags for new meetings</label>
-            <p class="muted">Thoth looks at the words that were said, at your own earlier choices, and at earlier meetings with the same title. This happens on this computer. What you fill in yourself is never changed.</p>
-            <details id="categoryEditor">
-              <summary>Categories and their words</summary>
-              <ul id="categories"></ul>
-              <button id="categoryAdd" type="button">Add a category</button>
-            </details>
-          </div>
           <h3>Signing</h3>
           <div class="setting">
             <label class="field">Your name or that of this computer (optional) <input id="signer" maxlength="100" placeholder="Is part of every signature" autocomplete="off"></label>
-            <p class="muted">Every recording is signed when it ends, and every file with a meeting when it is made. The key was made in this browser and can't be copied out of it. Its code is <strong id="keyCode"></strong>. A signature shows that nothing was changed since, and which browser signed it. It doesn't prove the time by itself, because that comes from this computer. “Copy proof” in a meeting's details helps with that.</p>
-          </div>
-          <h3>Storage</h3>
-          <div class="setting">
-            <p id="storageState" class="muted"></p>
-            <div class="row"><button id="askKeep" type="button">Ask the browser to keep them</button></div>
+            <p class="muted">Every recording is signed when it ends, and every file with a meeting when it is made. The key was made in this browser and can't be copied out of it. Its code is <strong id="keyCode"></strong>. A signature shows that nothing was changed since, and which browser signed it. It doesn't prove the time by itself, because that comes from this computer. “Copy proof” in the details of a meeting helps with that.</p>
           </div>
           <h3>What was removed</h3>
           <p id="logEmpty" class="muted">Nothing yet.</p>
           <ul id="log" class="muted"></ul>
         </section>
 
-        <section id="modelsPane" hidden>
-          <label class="field">Speech model <select id="speech"></select></label>
-          <p id="speechHint" class="muted"></p>
-          <label class="field">Summary model, on this computer <select id="summariser"></select></label>
-          <p id="summariserHint" class="muted"></p>
-          <p id="summaryModel" class="muted"></p>
-          <h3>In use</h3>
-          <dl id="models"></dl>
-          <h3>Stored in this browser</h3>
-          <ul id="storedModels"></ul>
-          <dl>
-            <dt>Total, with the page itself</dt><dd id="stored">0 MB</dd>
-            <dt>Graphics</dt><dd id="gpu">Shown once the models are loaded</dd>
-          </dl>
-        </section>
-
-        <section id="wordsPane" hidden>
-          <label class="field">Names, terms and abbreviations that Thoth should write your way, one per line
-            <textarea id="words" rows="9" maxlength="20000" spellcheck="false" placeholder="SharePoint&#10;Fenix, Feniks = Phoenix"></textarea>
-          </label>
-          <p class="muted">With only the right word, Thoth corrects capitals, accents and spaces, so “share point” becomes “SharePoint”. Before an equals sign, you can put what Thoth writes by mistake, separated by commas.</p>
-          <p class="muted">Every new transcript is corrected with this list as soon as it is complete. For an older one, press the button under its speakers. The list stays in this browser.</p>
-        </section>
-
         <section id="extrasPane" hidden>
           <h3>Do not open during board meetings</h3>
+          <p class="muted">What you switch on gets a place on the tab “Fun” of every meeting.</p>
           <div class="setting">
             <label class="check"><input id="bingo" class="switch" type="checkbox"> Meeting bingo that plays itself</label>
-            <p class="muted">Every meeting gets its own card, on a tab next to the summary. Thoth ticks a square when somebody says it. With “Show the text while recording” on, that happens during the meeting.</p>
+            <p class="muted">Every meeting gets its own card. Thoth ticks a square when somebody says it. With “Show the text while recording” on, that happens during the meeting.</p>
             <details>
               <summary>The phrases on the cards</summary>
               <textarea id="phrases" rows="8" maxlength="20000" spellcheck="false" aria-label="Phrases, one square per line, with slashes between different forms"></textarea>
@@ -589,28 +646,14 @@
               <label class="field">Euros per person per hour <input id="rate" type="number" min="1" max="10000" step="1"></label>
               <label class="field">Counted in <select id="unit"></select></label>
             </div>
-            <p class="muted">Runs along while you record, and is shown under the title afterwards. A cup of coffee counts as €3. Afterwards Thoth counts the people it heard, and you can change that number for each meeting. Who said nothing isn't heard.</p>
+            <p class="muted">Runs along while you record. A cup of coffee counts as €3. Afterwards Thoth counts the people it heard, and you can change that number for each meeting. Who said nothing isn't heard.</p>
             <p id="bitterbalNote" class="muted" hidden></p>
           </div>
           <div class="setting">
             <label class="check"><input id="haiku" class="switch" type="checkbox"> Haiku: the meeting in 17 syllables</label>
             <label class="check"><input id="said" class="switch" type="checkbox"> What was really said: “interesting idea” becomes “no”</label>
             <label class="check"><input id="fortune" class="switch" type="checkbox"> Fortune cookie: one sentence, out of context, as wisdom</label>
-            <p class="muted">These get a tab of their own next to the summary. The first two need the summary model on this computer.</p>
-          </div>
-        </section>
-
-        <section id="advancedPane" hidden>
-          <div class="setting">
-            <label class="check"><input id="live" class="switch" type="checkbox"> Show the text while recording</label>
-            <p class="muted">Off: Thoth only records, and writes the transcript when you stop. This is lightest on the laptop.</p>
-            <p class="muted">On: the text follows about 10 to 30 seconds behind, and most of it is ready when you stop. What it costs:</p>
-            <ul class="muted">
-              <li>The graphics chip works during the whole meeting. The battery drains faster and the laptop can get warm, so plug it in for a long meeting.</li>
-              <li>The speech model stays in memory while you record. On a slower laptop, other apps can slow down and the text can fall further behind.</li>
-              <li>The text can hold slightly more mistakes, because it is written in shorter parts. “Transcribe again” writes it once more in longer parts.</li>
-            </ul>
-            <p class="muted">Either way, the speakers are told apart after you stop.</p>
+            <p class="muted">The first two need the summary model on this computer.</p>
           </div>
         </section>
 
@@ -660,6 +703,7 @@ On a computer, all meetings stay in this browser until you remove them, or until
             MP3 files are made with <a href="https://lame.sourceforge.io">LAME</a> (LGPL), through
             <a href="https://github.com/arseneyr/wasm-media-encoders">wasm-media-encoders</a> (MIT).</p>
         </section>
+      </div>
       </div>
       <div class="row"><button class="primary">Done</button></div>
     </form>
