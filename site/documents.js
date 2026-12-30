@@ -1,7 +1,10 @@
 // Documents that belong to a meeting. They stay in this browser like everything else.
+import { isPhotoName } from './photos.js';
 import { readZip } from './zip.js';
 
-export const KINDS = { agenda: 'Agenda', template: 'Template for the notes', document: 'Document' };
+export const KINDS = { agenda: 'Agenda', template: 'Template for the notes', document: 'Document', photo: 'Photo' };
+// Only a picture that Thoth can show can be a photo.
+export const kindsFor = (name) => Object.entries(KINDS).filter(([kind]) => kind !== 'photo' || isPhotoName(name));
 const LONGEST = 200000; // Characters
 export const LARGEST = 200 * 1024 * 1024; // Bytes
 

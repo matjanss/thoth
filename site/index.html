@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <!-- The browser itself refuses every other address. The worker isn't covered by this; net.js guards it. -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://huggingface.co https://*.hf.co; media-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' blob:; connect-src 'self' https://huggingface.co https://*.hf.co; media-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
   <meta name="referrer" content="no-referrer">
   <meta http-equiv="x-dns-prefetch-control" content="off">
   <meta name="theme-color" content="#0d3835">
@@ -33,6 +33,7 @@
     <symbol id="i-ear" viewBox="0 0 24 24"><path d="M9 5.6A3 3 0 0 1 15 6v5M15 14a3 3 0 0 1-6-.5V9M5.5 11.5a6.5 6.5 0 0 0 10.6 5M12 18v3M4 4l16 16"/></symbol>
     <symbol id="i-pen" viewBox="0 0 24 24"><path d="M5 19l1-4L16 5l3 3L9 18zM14 7l3 3"/></symbol>
     <symbol id="i-float" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="2"/><rect x="12" y="12" width="5.5" height="4.5" rx="1" fill="currentColor"/></symbol>
+    <symbol id="i-photo" viewBox="0 0 24 24"><rect x="4" y="5.5" width="16" height="13" rx="2"/><circle cx="9" cy="10" r="1.5"/><path d="m5 17 4.5-4 3 2.5L16 12l4 4"/></symbol>
     <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5.5" y="10.5" width="13" height="9" rx="2"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/></symbol>
   </svg>
 
@@ -232,6 +233,8 @@
         </div>
         <div class="row">
           <button id="detailsOpen" type="button">Details</button>
+          <button id="photoAdd" type="button" title="You can also drop a photo on the paragraph it belongs to, or paste a screenshot"><svg class="icon" aria-hidden="true"><use href="#i-photo"/></svg>Add photos</button>
+          <input id="photoFile" type="file" accept="image/*" multiple hidden>
           <button id="undo" type="button" hidden><svg class="icon" aria-hidden="true"><use href="#i-undo"/></svg>Undo correction</button>
           <button id="copy" type="button"><svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg><span id="copyLabel">Copy</span></button>
           <details id="downloads" class="menu">
@@ -241,6 +244,7 @@
               <button type="button" data-export="txt">Text <span>.txt</span></button>
               <button type="button" data-export="srt">Subtitles <span>.srt</span></button>
               <button type="button" data-export="vtt">Web subtitles <span>.vtt</span></button>
+              <button id="minutesOpen" type="button">Minutes <span>Word, PDF</span></button>
               <button id="saveFirst" type="button" hidden>First version <span>.md</span></button>
               <button id="saveRecording" type="button" hidden>Recording <span>.mp3</span></button>
               <button id="savePackage" type="button">Everything <span>.zip</span></button>
@@ -382,6 +386,7 @@
       <span class="clock"><span id="recordTime" class="time">00:00</span><span id="recordPrice" class="muted" hidden></span></span>
       <button id="mark" type="button" title="Mark this moment (M)"><svg class="icon" aria-hidden="true"><use href="#i-star"/></svg><span id="markLabel">Mark</span></button>
       <button id="off" type="button" aria-pressed="false" title="Click, or hold the button or the O key: Thoth hears nothing until you go back"><svg class="icon" aria-hidden="true"><use href="#i-ear"/></svg><span id="offLabel">Off the record</span></button>
+      <button id="photo" type="button" title="Add a photo or a screenshot at this moment. Pasting one works too"><svg class="icon" aria-hidden="true"><use href="#i-photo"/></svg><span id="photoLabel">Photo</span></button>
       <button id="float" type="button" title="Show a small recorder on top of other programs" hidden><svg class="icon" aria-hidden="true"><use href="#i-float"/></svg><span>Float</span></button>
     </div>
     <div id="track">
@@ -459,7 +464,7 @@
                 <label class="field">Names, after days <input id="planNames" type="number" min="0" max="3650" step="1" placeholder="Never"></label>
                 <label class="field">Everything, after days <input id="planAll" type="number" min="1" max="3650" step="1" placeholder="Never"></label>
               </div>
-              <p class="muted">Counted from the date of the meeting. Empty is never, and 0 is as soon as you close the meeting. With the names, the audio and the documents go too, because a voice also tells who someone is. A recording that has no transcript yet keeps its audio. Meetings marked “Keep” are left alone.</p>
+              <p class="muted">Counted from the date of the meeting. Empty is never, and 0 is as soon as you close the meeting. With the names, the audio, the documents and the photos go too, because a voice also tells who someone is. A recording that has no transcript yet keeps its audio. Meetings marked “Keep” are left alone.</p>
               <label class="field">Names that are always taken out <input id="planOthers" maxlength="5000" placeholder="For example: Anna de Vries, Bram Jansen"></label>
               <label class="check"><input id="planGuess" class="switch" type="checkbox"> Also take out other words that look like a name</label>
               <p class="muted">Taken out are the names you gave the speakers, the names above, e-mail addresses, phone numbers and account numbers. Finding other names is a guess: some can stay, and a place or product can go. So the result is pseudonymous, not certainly anonymous: what someone says can still show who they are.</p>
@@ -645,7 +650,7 @@ On a computer, all meetings stay in this browser until you remove them, or until
       <h2 id="exportTitle"></h2>
       <p id="exportText"></p>
       <label class="check"><input id="exportSound" class="switch" type="checkbox" checked> <span id="exportSoundText"></span></label>
-      <label class="check"><input id="exportDocuments" class="switch" type="checkbox" checked> With the documents</label>
+      <label class="check"><input id="exportDocuments" class="switch" type="checkbox" checked> With the documents and photos</label>
       <div class="pair">
         <label class="field">Password (optional) <input id="exportPassword" type="password" autocomplete="new-password"></label>
         <label class="field">The same password again <input id="exportAgain" type="password" autocomplete="new-password"></label>
@@ -695,7 +700,7 @@ On a computer, all meetings stay in this browser until you remove them, or until
   <dialog id="namesDialog" aria-labelledby="namesTitle">
     <form method="dialog">
       <h2 id="namesTitle">Remove the names?</h2>
-      <p>Speakers become Speaker 1, 2 and so on, and other people Person A, B and so on. E-mail addresses, phone numbers and account numbers go too, and so do the audio and the documents. This can't be undone.</p>
+      <p>Speakers become Speaker 1, 2 and so on, and other people Person A, B and so on. E-mail addresses, phone numbers and account numbers go too, and so do the audio, the documents and the photos. This can't be undone.</p>
       <p class="muted">Thoth guessed which words are names. Untick what isn't a person, and add who is missing.</p>
       <div id="namesList"></div>
       <label class="field">Other names, with commas <input id="namesMore" maxlength="2000" autocomplete="off"></label>
@@ -705,6 +710,33 @@ On a computer, all meetings stay in this browser until you remove them, or until
       </div>
     </form>
   </dialog>
+
+  <dialog id="minutesDialog" class="wide" aria-labelledby="minutesHeading">
+    <form method="dialog">
+      <h2 id="minutesHeading">Minutes</h2>
+      <label class="field">Title <input id="minutesTitle" maxlength="200" autocomplete="off"></label>
+      <div class="pair">
+        <p id="minutesDate" class="field">Date <span class="fixed"></span></p>
+        <label class="field">Date and time (optional) <input id="minutesWhen" type="datetime-local"></label>
+        <label class="field">Headings in <select id="minutesLanguage"><option value="nl">Dutch</option><option value="en">English</option></select></label>
+      </div>
+      <label class="field">Attendees <textarea id="minutesPeople" rows="2" maxlength="5000"></textarea></label>
+      <label class="field">There is no summary yet. Write one on the Summary tab first, or type or paste it here. Thoth doesn't keep what you paste here.
+        <textarea id="minutesText" rows="6" maxlength="100000"></textarea>
+      </label>
+      <p id="minutesCheck" class="muted">The summary goes in as it is on the Summary tab. A language model wrote it, so read it before anyone signs.</p>
+      <label class="check"><input id="minutesPhotos" class="switch" type="checkbox"> With the photos</label>
+      <label class="check"><input id="minutesTranscript" class="switch" type="checkbox"> With the whole transcript as an appendix</label>
+      <p class="muted">For a PDF, choose “Save as PDF” as the printer. If the address of this page is on the paper, switch off headers and footers there.</p>
+      <p id="minutesStatus" role="status"></p>
+      <div class="row">
+        <button id="minutesWord" type="button" class="primary">Save as Word</button>
+        <button id="minutesPrint" type="button">Print or save as PDF</button>
+        <button>Close</button>
+      </div>
+    </form>
+  </dialog>
+  <div id="paper"></div>
   <script type="module" src="app.js"></script>
 </body>
 </html>

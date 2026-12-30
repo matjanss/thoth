@@ -26,6 +26,8 @@ import { momentsOf, momentText, turnsBefore } from './moments.js';
 import { askElsewhere, askRequest, findTimes } from './ask.js';
 import { PHRASES, playBingo, priceOf, readPhrases, UNITS } from './extras.js';
 import { canFloat, openFloating } from './floating.js';
+import { openMinutes } from './minutes.js';
+import { isPicture, photosOf, photoType, readTime } from './photos.js';
 import { DETAILS, STYLES, summaryRequest, WRITERS } from './summary.js';
 
 startWatching();
@@ -128,6 +130,9 @@ function refreshControls() {
   document.querySelectorAll('.listen').forEach((button) => (button.disabled = busy || Boolean(live) || !audio));
   $('saveRecording').hidden = !audio?.mp3 || audio.recording !== current?.recording;
   $('saveFirst').hidden = !current?.original;
+  $('photoAdd').hidden = !current || !meetings.get(current.id);
+  $('photoAdd').disabled = busy || Boolean(live);
+  $('minutesOpen').disabled = !hasText;
   $('markHere').hidden = !hasText || !audio;
   $('speakers').hidden = !hasText;
   $('undo').hidden = !hasText || earlier.length === 0;
@@ -578,16 +583,18 @@ async function openMeeting(id, tab = 'text') {
 // The documents are read apart, because a summary needs them at the moment of the click.
 async function readDocuments() {
   const id = current?.id;
-  const found = id && meetings.get(id)?.documents?.length ? await meetings.documentsOf(id).catch(() => []) : [];
+  const found = id && meetings.hasFiles(meetings.get(id)) ? await meetings.documentsOf(id).catch(() => []) : [];
   if (id !== current?.id) return;
   files = found;
   showFiles();
+  if (photoState() !== shownPhotos) showPhotos();
 }
 
 function startTranscript(id, source, duration, names = {}) {
   $('savedNote').hidden = true;
   $('summaryStatus').hidden = true;
   libraryOpen = false;
+  files = [];
   current = { id, source, date: new Date().toLocaleString(), duration, segments: [], names, model: $('speech').value };
   earlier = [];
   atEnd = true;
@@ -644,7 +651,7 @@ function finish(note) {
     note = [note, 'The transcript that was there before is kept.'].filter(Boolean).join(' ');
   } else if (current && !current.segments.length) {
     const { id } = current;
-    if (audio && !audio.at && meetings.get(id)?.recording === audio.recording && !meetings.get(id).documents?.length) {
+    if (audio && !audio.at && meetings.get(id)?.recording === audio.recording && !meetings.hasFiles(meetings.get(id))) {
       audio.dropped = true; // An opened file still exists outside Thoth. A recording doesn't, so that one stays.
       meetings.remove([id]);
     } else if (audio?.at) note = [note, 'The recording is kept, so you can try again.'].filter(Boolean).join(' ');
@@ -986,6 +993,7 @@ function showMoments() {
     }
     $('transcript').insertBefore(node, places[turnsBefore(current.segments, at)] ?? $('transcript').querySelector('.partial'));
   }
+  showPhotos();
 }
 
 function markMoment() {
@@ -1059,6 +1067,110 @@ window.addEventListener('blur', () => (pressed = undefined));
 
 const priceAt = (seconds) => priceOf(seconds, { people: Number($('people').value), rate: Number($('rate').value), unit: $('unit').value });
 
+// Photos
+
+let shownPhotos = ''; // What showPhotos() showed last
+const photoUrls = new Map(); // From the id of a photo to its address in this page
+const photoState = () => photosOf(files).map(({ id, at, caption }) => [id, at, caption].join(' ')).join('\n');
+
+// Between the paragraphs, or at the end if they have no time.
+function showPhotos() {
+  const photos = photosOf(files);
+  shownPhotos = photoState();
+  for (const [id, url] of photoUrls) {
+    if (photos.some((photo) => photo.id === id)) continue;
+    URL.revokeObjectURL(url);
+    photoUrls.delete(id);
+  }
+  $('transcript').querySelectorAll('figure').forEach((node) => node.remove());
+  const places = paragraphs();
+  const locked = busy || Boolean(live);
+  for (const photo of photos) {
+    if (!photoUrls.has(photo.id)) photoUrls.set(photo.id, URL.createObjectURL(new Blob([photo.blob], { type: photoType(photo.name) })));
+    const url = photoUrls.get(photo.id);
+    const change = (changes) => {
+      Object.assign(photo, changes);
+      files = files.map((file) => (file.id === photo.id ? photo : file)); // They can have been read again since.
+      meetings.putDocument(photo).catch(() => showError('This browser could not save the change to this photo.'));
+    };
+    const figure = element('figure', '');
+    const open = element('a', '', { href: url, target: '_blank', rel: 'noopener', title: 'Open the photo in a new tab' });
+    open.append(element('img', '', { src: url, alt: photo.caption ?? '' }));
+    const row = element('figcaption', '');
+    const caption = element('input', '', { value: photo.caption ?? '', placeholder: 'Add a caption', maxLength: 200, ariaLabel: 'Caption', autocomplete: 'off', disabled: locked });
+    caption.onchange = () => {
+      change({ caption: caption.value.trim() || undefined });
+      shownPhotos = photoState(); // Nothing has to move, so the user can go on typing in the next field.
+    };
+    const time = element('input', '', { value: photo.at === undefined ? '' : shortTime(photo.at), placeholder: 'Time', size: 7, ariaLabel: 'Time in the recording', title: 'The time in the recording, such as 12:34. Empty puts the photo at the end', autocomplete: 'off', disabled: locked, className: 'time' });
+    time.onchange = () => {
+      const at = readTime(time.value);
+      if (at === undefined && time.value.trim()) {
+        time.value = photo.at === undefined ? '' : shortTime(photo.at);
+        return;
+      }
+      change({ at });
+      showPhotos();
+    };
+    const remove = element('button', '', { type: 'button', className: 'remove quiet', title: 'Remove this photo', ariaLabel: 'Remove this photo', disabled: locked });
+    remove.append(icon('bin'));
+    remove.onclick = async () => {
+      if (!(await askFirst({ title: 'Remove this photo?', text: 'It is removed from this meeting. This can’t be undone.', small: '', yes: 'Remove' }))) return;
+      await meetings.removeDocument(photo.id);
+      await meetings.countDocuments(photo.meeting);
+    };
+    row.append(time, caption, remove);
+    figure.append(open, row);
+    $('transcript').insertBefore(figure, (photo.at === undefined ? undefined : places[turnsBefore(current.segments, photo.at)]) ?? $('transcript').querySelector('.partial'));
+  }
+}
+
+// Adds photos to the running recording at this moment, or to the meeting on screen.
+async function addPhotos(list, at) {
+  if (session) {
+    if (session.off !== undefined) {
+      showError('Off the record, Thoth takes no photos either. Go back on the record first.');
+      return;
+    }
+    const own = session;
+    const now = recorded;
+    own.photos += list.length;
+    showRecorder();
+    // The meeting can still be without an entry in the archive. That counts the photos once it is there.
+    own.adding = own.adding.then(() => attach(own.meeting, list, now)).catch((error) => showError(`The photo could not be kept: ${error.message}`));
+    return;
+  }
+  const id = libraryOpen ? chosenMeeting() : current?.id;
+  if (!meetings.get(id) || busy || live) showError('Open a meeting first, and add its photos there.');
+  else await attach(id, list, at).catch((error) => showError(`The photo could not be kept: ${error.message}`));
+}
+for (const id of ['photo', 'photoAdd']) $(id).addEventListener('click', () => $('photoFile').click());
+$('photoFile').addEventListener('change', () => {
+  addPhotos([...$('photoFile').files]);
+  $('photoFile').value = '';
+});
+document.addEventListener('paste', (event) => {
+  const list = [...(event.clipboardData?.files ?? [])].filter(isPicture);
+  if (!list.length || event.target.closest?.('input, textarea') || document.querySelector('dialog[open]')) return;
+  event.preventDefault();
+  addPhotos(list.map((file) => new File([file], 'Screenshot.png', { type: file.type })));
+});
+
+$('minutesOpen').addEventListener('click', () => {
+  $('downloads').open = false;
+  const meeting = meetings.get(current.id) ?? {};
+  const { id } = current;
+  openMinutes(current, {
+    title: meetings.titleOf(meeting.id ? meeting : current),
+    start: meeting.at ?? meeting.when,
+    fixed: Boolean(meeting.at),
+    files,
+    language: $('notes').value,
+    taken: (what) => noteTaken(id, what),
+    showError,
+  });
+});
+
 // The state of the recorder, here and in the small window.
 function showRecorder() {
   if (!session) return;
@@ -1069,7 +1181,8 @@ function showRecorder() {
   $('recordPrice').hidden = !$('price').checked;
   $('recordPrice').textContent = $('price').checked ? priceAt(recorded) : '';
   $('markLabel').textContent = length ? `Mark (${length})` : 'Mark';
-  $('mark').disabled = isOff;
+  $('mark').disabled = $('photo').disabled = isOff;
+  $('photoLabel').textContent = session.photos ? `Photo (${session.photos})` : 'Photo';
   $('offLabel').textContent = isOff ? 'Back on the record' : 'Off the record';
   $('off').setAttribute('aria-pressed', String(isOff));
   $('dock').classList.toggle('off', isOff);
@@ -1254,6 +1367,7 @@ async function keepRecording(item) {
     if (!meetings.get(meeting)) await meetings.save({ id: meeting, source: name, date: new Date().toLocaleString(), at, marks, offRecord, segments: [] });
     const { words } = meetings.get(meeting);
     await meetings.update(meeting, words ? facts : { ...facts, source: name, duration, ...(at && { at }), ...(marks && { marks, offRecord }) });
+    await meetings.countWaiting(meeting);
     $('stored').textContent = megabytes(await store.storageUsed());
   } catch (error) {
     const reason = error?.name === 'QuotaExceededError' ? 'There is no room in this browser to keep this recording' : 'This browser could not keep this recording';
@@ -1408,8 +1522,13 @@ window.addEventListener('drop', (event) => {
   const target = libraryOpen ? chosenMeeting() : current?.id;
   const isSound = /^(audio|video)\//.test(file.type) || /\.(mp3|m4a|wav|ogg|opus|flac|aac|webm|mp4|mov|mkv)$/i.test(file.name);
   if (/\.(zip|thoth)$/i.test(file.name)) importFiles(list);
-  else if (!isSound && !MOBILE && meetings.get(target)) attach(target, list);
-  else if (!isSound && (opensAs(file.name) || /\.(docx?|pptx?|xlsx?|odt)$/i.test(file.name))) showError('Open a meeting first, or choose one under Recordings, and drop its documents there.');
+  else if (session && list.every(isPicture)) addPhotos(list);
+  else if (!isSound && !MOBILE && meetings.get(target)) {
+    // A photo goes to the paragraph it is dropped on.
+    const place = [...paragraphs()].indexOf(event.target.closest?.('#transcript > p'));
+    attach(target, list, libraryOpen ? undefined : current.segments[place]?.start);
+  }
+  else if (!isSound && (opensAs(file.name) || isPicture(file) || /\.(docx?|pptx?|xlsx?|odt)$/i.test(file.name))) showError('Open a meeting first, or choose one under Recordings, and drop its documents there.');
   else if (!$('choose').disabled) openAudio(file, file.name);
 });
 
@@ -1494,7 +1613,7 @@ $('record').addEventListener('click', async () => {
       feedLive(blocks, rate);
     };
     recording = await startRecording(source, { onLevel, onMicLost, onSound });
-    session = { marks: [], offRecord: [], off: undefined, meeting };
+    session = { marks: [], offRecord: [], off: undefined, meeting, photos: 0, adding: Promise.resolve() };
     if (recording.tapped && $('live').checked) startLive(`${source === 'mic' ? 'Recording' : 'Call'} ${new Date().toLocaleString()}`, meeting);
     else if ($('live').checked) showError('This browser could not show the text while recording. The recording is transcribed when it ends.');
   } catch (error) {
@@ -1632,7 +1751,7 @@ $('copy').addEventListener('click', async () => {
 });
 
 const exporters = {
-  md: () => toMarkdown({ ...current, title: meetings.get(current.id)?.title }),
+  md: () => toMarkdown({ ...current, title: meetings.get(current.id)?.title, photos: photosOf(files).map(({ at, caption }) => ({ at, caption })) }),
   txt: () => toText(current.segments, current.names),
   srt: () => toSrt(cues, current.names),
   vtt: () => toVtt(cues, current.names),
@@ -1680,6 +1799,7 @@ async function complete(item, sound) {
   unwritten++;
   try {
     await sound.making;
+    await meetings.countWaiting(item.id);
     await closeReceipt(item.id, sound.begun);
     sound.begun = undefined;
     if (archive.options.labels && !MOBILE) await archive.label(item.id);

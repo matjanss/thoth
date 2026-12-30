@@ -1,10 +1,11 @@
 // A meeting as one ZIP file, that opens without Thoth and can be added to another Thoth, such as from a phone to a
 // computer. With several meetings in one ZIP, each has its own folder. In it are:
-// - transcript.md, transcript-first-version.md if words were corrected, summary.md, recording.mp3 and documents/, for people
+// - transcript.md, transcript-first-version.md if words were corrected, summary.md, recording.mp3, documents/ and photos/, for people
 // - meeting.json: everything Thoth knows about the meeting
 // - signature/: the seals; see seal.js
 import { toMarkdown } from './format.js';
 import { checksums } from './hash.js';
+import { isPhotoName } from './photos.js';
 import { codeOf, isGenuine, makeSeal, readSeal, signatureFile, signatureText } from './seal.js';
 import { makeZip, readZip } from './zip.js';
 
@@ -35,24 +36,21 @@ export async function meetingFiles(meeting, { sound, documents = [], signer }) {
   const { id, title, source, date, segments, names, summary, seal } = meeting;
   const files = [];
   const used = new Set();
-  const free = (name) => {
+  const free = (name, folder) => {
     const safe = name.replace(/[\p{Cc}<>:"/\\|?*]+/gu, '-').replace(/^\.+/, '') || 'document';
     let result = safe;
     for (let i = 2; used.has(result.toLowerCase()); i++) result = safe.replace(/(\.[^.]*)?$/, ` (${i})$1`);
     used.add(result.toLowerCase());
-    return `documents/${result}`;
+    return `${folder}/${result}`;
   };
-  if (segments.length) files.push({ name: 'transcript.md', blob: new Blob([toMarkdown({ title, source, date, segments, names, marks: meeting.marks, offRecord: meeting.offRecord })]) });
+  const about = documents.map(({ id: _, meeting: __, blob: ___, text: ____, ...facts }) => ({ ...facts, file: free(facts.name, facts.kind === 'photo' ? 'photos' : 'documents') }));
+  const photos = about.filter(({ kind }) => kind === 'photo');
+  if (segments.length) files.push({ name: 'transcript.md', blob: new Blob([toMarkdown({ title, source, date, segments, names, marks: meeting.marks, offRecord: meeting.offRecord, photos })]) });
   if (meeting.original) files.push({ name: 'transcript-first-version.md', blob: new Blob([toMarkdown({ title, source, date, segments: meeting.original, names })]) });
   if (summary) files.push({ name: 'summary.md', blob: new Blob([`${summary.text}\n`]) });
   if (sound) files.push({ name: 'recording.mp3', blob: sound.blob });
-  const about = [];
-  for (const { id: _, meeting: __, blob, text: ___, ...facts } of documents) {
-    const name = free(facts.name);
-    files.push({ name, blob });
-    about.push({ ...facts, file: name });
-  }
-  const { recording, terms, unsaved, saved, copied, origin, bytes, soundRemoved, receipt, words, people, language, ...facts } = meeting;
+  files.push(...about.map(({ file }, i) => ({ name: file, blob: documents[i].blob })));
+  const { recording, terms, unsaved, saved, copied, origin, bytes, soundRemoved, receipt, words, people, language, photos: captions, ...facts } = meeting;
   files.push({ name: 'meeting.json', blob: json({ format: FORMAT, version: 1, ...facts, documents: about, ...(sound && { sound: { peaks: [...sound.peaks], seconds: sound.seconds } }) }) });
   for (const file of files) Object.assign(file, await checksums(file.blob));
   if (seal && sound) files.push(...sealFiles('recording', seal));
@@ -181,7 +179,10 @@ export function cleanMeeting(raw) {
     tags: Array.isArray(raw.tags) ? raw.tags.slice(0, 30).map(({ name, auto } = {}) => tidy({ name: text(name, 40), auto: flag(auto) })).filter(({ name }) => name) : undefined,
     notes: text(raw.notes, 20000), keep: flag(raw.keep), anonymised: moment(raw.anonymised),
     documents: (Array.isArray(raw.documents) ? raw.documents : []).slice(0, 500).filter((file) => typeof file?.name === 'string' && typeof file.file === 'string')
-      .map(({ name, kind, use, file, added }) => ({ name: name.slice(0, 200), kind: ['agenda', 'template'].includes(kind) ? kind : 'document', use: use === true, file, added: moment(added) ?? Date.now() })),
+      .map(({ name, kind, use, file, added, at, caption }) => tidy({
+        name: name.slice(0, 200), kind: ['agenda', 'template'].includes(kind) || (kind === 'photo' && isPhotoName(name)) ? kind : 'document', use: use === true, file, added: moment(added) ?? Date.now(),
+        at: number(at), caption: text(caption),
+      })),
     sound: { peaks: Array.isArray(raw.sound?.peaks) ? raw.sound.peaks.slice(0, 5000).map((peak) => number(peak) ?? 0) : [], seconds: number(raw.sound?.seconds) },
   });
 }

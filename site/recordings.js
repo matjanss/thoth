@@ -1,7 +1,7 @@
 // The browser's database. It holds what is too large or too much for the small storage of the settings:
 // - recordings: the sound as MP3, { id, tab, blob, peaks, seconds }. A meeting holds the id of its recording.
 // - meetings and texts: see meetings.js. The texts are apart, so that a list of meetings doesn't need all of them.
-// - documents: files that belong to a meeting, { id, meeting, name, kind, use, text, blob }
+// - documents: files that belong to a meeting, { id, meeting, name, kind, use, text, blob }. A photo also has { at, caption }.
 // - choices: the folder for saving, the key for signing and the log, because only the database can keep these.
 import { RECORDINGS, TAB } from './edition.js';
 
