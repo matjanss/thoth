@@ -54,3 +54,7 @@ It depends on how the name ends. In the folder for everything, Thoth only uses e
 ### What was tested
 
 In Chromium on Linux: the real window for choosing a folder and the real permission question, opening again with permission for every visit, moving 400 made-up meetings there and back, a cleared browser, a folder that is gone, files that can't be written, a second tab, recording, a recording that was cut off, and the real speech model, downloaded into the folder and transcribing from it. Not tested: Edge itself, Windows, a Mac, a network drive, OneDrive, folders of many gigabytes, summary models in the folder, and choosing a whole folder in Firefox and Safari themselves.
+
+## Settings > About
+
+Starts with a banner, like the one on the front page on GitHub, in the language of Thoth itself.
