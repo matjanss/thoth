@@ -74,7 +74,7 @@ Everything now has one place. The other pages of this manual still describe the 
 
 A phone or tablet now records, and the computer is where you work.
 
-- **Record** works at once, without downloading a model. While it runs you have **Mark this moment**, **Pause**, **Photo** and **Stop recording**.
+- **Record** works at once, without downloading a model. While it runs you have **Mark**, **Take a photo**, **Pause**, **Add a photo** and **Stop recording**.
 - **After stopping**, nothing happens by itself. **Send to computer** puts the recording, marks and photos in one file, which you share with AirDrop or a cable. On Android, it goes to the Downloads folder, and you bring it over with Quick Share or a cable. On the computer, drop it on Thoth, which then writes the transcript.
 - **Transcribe here** is still possible, but slow, and it can fail on an iPhone. The recording is kept first, so it stays if that happens.
 - **On a recording** you can play it, rename it, add photos and notes at the marks, and read the transcript if there is one.
