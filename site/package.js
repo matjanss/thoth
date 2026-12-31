@@ -4,7 +4,7 @@
 // - meeting.json: everything Thoth knows about the meeting
 // - signature/: the seals; see seal.js
 import { t } from './i18n.js';
-import { toMarkdown } from './format.js';
+import { noSpaces, toMarkdown } from './format.js';
 import { checksums } from './hash.js';
 import { isPhotoName } from './photos.js';
 import { QUIET } from './home.js';
@@ -68,9 +68,9 @@ export async function meetingFiles(meeting, { sound, documents = [], signer, loo
   const files = [];
   const used = new Set();
   const free = (name, folder) => {
-    const safe = name.replace(/[\p{Cc}<>:"/\\|?*]+/gu, '-').replace(/^\.+/, '') || 'document';
+    const safe = noSpaces(name.trim()).replace(/[\p{Cc}<>:"/\\|?*]+/gu, '-').replace(/^\.+/, '') || 'document';
     let result = safe;
-    for (let i = 2; used.has(result.toLowerCase()); i++) result = safe.replace(/(\.[^.]*)?$/, ` (${i})$1`);
+    for (let i = 2; used.has(result.toLowerCase()); i++) result = safe.replace(/(\.[^.]*)?$/, `-${i}$1`);
     used.add(result.toLowerCase());
     return `${folder}/${result}`;
   };

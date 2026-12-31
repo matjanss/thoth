@@ -10,7 +10,7 @@ The settings under *Saving* and *Storage* are now one page, **Settings > Storage
 
 <img src="images/new-where.webp" width="480" alt="Where should Thoth keep your meetings? Choose a folder, or not now">
 
-- **Choose a folder…** keeps everything in a folder on your computer: the meetings, their audio and documents, the models and the settings. It stays when the browser's data is cleared.
+- **Choose a folder…** lets you select a folder on your computer. Thoth creates a sub-folder there, called *Thoth-data* (in the dev version: *Thoth-data-dev*), and stores everything in it: the meetings, their audio and documents, the models and the settings. It stays when the browser's data is cleared.
 - **Not now** keeps everything in the browser. The side panel then says *Kept in this browser only*, and a click on that lets you choose a folder after all.
 - **Firefox and Safari** can't use a folder. Thoth tells you so once, and keeps everything in the browser.
 
@@ -24,6 +24,7 @@ The settings under *Saving* and *Storage* are now one page, **Settings > Storage
 - **A copy follows your changes.** If you delete the meeting in Thoth, its copy goes too. Files that you put there yourself stay.
 - **In Downloads** it is still one ZIP file, because a web page can't make folders there. It doesn't follow your changes.
 - **Move meetings there** takes a meeting out of Thoth once its copy is complete. It is then only in that folder. **Read this folder back in** brings the meetings back.
+- **File and folder names** have no spaces, such as `Thoth-2026-12-15-10.00`. A folder *Thoth data* from before stays in use under that name.
 - **File names** never have the title of the meeting in them, because [browsers can send those to their maker](storage.md#what-your-browser-tells-its-maker-about-files). The setting for that is gone.
 
 To pass a meeting on, **Download > Everything** still makes one ZIP file.
@@ -57,10 +58,10 @@ Under **Settings > Storage**, **Encrypt my meetings with a password** encrypts w
 The files are in the open format [age](https://age-encryption.org), and end in `.age.txt`. With the program `age`, version 1.3 or later, a file with the recovery key opens each of them:
 
 ```
-age -d -i "Thoth recovery key.txt" -o recording.mp3 recording.mp3.age.txt
+age -d -i Thoth-recovery-key.txt -o recording.mp3 recording.mp3.age.txt
 ```
 
-With the password it takes two steps. The first makes a file that opens everything, so delete that afterwards. In a folder with copies, `key.age.txt` is called `Thoth key ….age.txt`.
+With the password it takes two steps. The first makes a file that opens everything, so delete that afterwards. In a folder with copies, `key.age.txt` is called `Thoth-key-….age.txt`.
 
 ```
 age -d -o key.txt key.age.txt

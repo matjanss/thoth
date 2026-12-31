@@ -104,6 +104,7 @@ export async function showStorage() {
       : t('Everything is in this browser only. It is gone when the browser’s data is cleared, and it can grow to gigabytes.')
         + (canPick() ? '' : t(' Only Edge and Chrome can keep it in a folder you choose.'));
   showVault(app.isRunning());
+  $('homeHow').textContent = t`You choose a folder. Thoth creates a sub-folder there, called “${HOME}”, and moves its data into it: the meetings, their audio and documents, the models and the settings. They stay when the browser’s data is cleared. The browser can ask your permission again when you open Thoth.`;
   $('homeUse').hidden = $('homeHow').hidden = isHome || door.away || !canPick() || HANDHELD;
   $('homeLeave').hidden = !isHome;
   $('restoreSetting').hidden = canPick();

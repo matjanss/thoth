@@ -66,8 +66,8 @@ test('waveform and WAV', () => {
 
 test('names files after the date and the title, with nothing Windows refuses', () => {
   const at = new Date(2026, 0, 5, 9, 7).getTime();
-  assert.equal(fileBase('Overleg: team A/B', at), '2026-01-05 09.07 Overleg- team A-B');
-  assert.equal(fileBase('...', at), '2026-01-05 09.07 Meeting');
+  assert.equal(fileBase('Overleg: team A/B', at), '2026-01-05-09.07-Overleg-team-A-B');
+  assert.equal(fileBase('...', at), '2026-01-05-09.07-Meeting');
 });
 
 test('reads back a date in the form of the browser, or nothing', () => {

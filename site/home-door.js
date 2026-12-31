@@ -181,7 +181,7 @@ export async function offerHome(canChoose) {
   const answer = await showWindow(canChoose
     ? {
       title: t('Where should Thoth keep your meetings?'),
-      text: t('Choose a folder on this computer. Thoth makes its own folder in it for the meetings, their audio and documents, the models and the settings. Everything is still there when the browser’s data is cleared, or when you use another browser.'),
+      text: t`Choose a folder on this computer. Thoth creates a sub-folder there, called “${HOME}”, and stores its data in it: the meetings, their audio and documents, the models and the settings. Everything is still there when the browser’s data is cleared, or when you use another browser.`,
       hint: t('Choose one that isn’t synchronised, for example with OneDrive or iCloud, if nothing may leave this computer. Without a folder, everything stays in this browser only, and is gone when its data is cleared. You can change this in Settings, under Storage.'),
       buttons: { yes: t('Choose a folder…'), no: t('Not now') },
     }

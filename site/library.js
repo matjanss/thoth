@@ -398,7 +398,7 @@ export async function attach(id, list, at, now, fresh) {
     if (photo) {
       const { name, blob, taken } = photo;
       await meetings.putDocument({ id: crypto.randomUUID(), meeting: id, name, kind: 'photo', use: false, added: Date.now(), blob, ...(fresh && IPHONE && wantsOriginals() && { original: file }), at: at ?? (meetings.get(id).batch ? placeInBatch(taken, meetings.get(id), now) : placeInMeeting(taken, meetings.get(id))) });
-      if (fresh && !IPHONE && wantsOriginals()) download(file, `Thoth ${new Date().toLocaleString('sv').replaceAll(':', '.')}.jpg`);
+      if (fresh && !IPHONE && wantsOriginals()) download(file, `${quietBase(Date.now(), true)}.jpg`);
       added.push([file, 'photo', { name, blob }]);
       continue;
     }

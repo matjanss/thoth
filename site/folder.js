@@ -31,7 +31,7 @@ export async function fileExists(folder, name) {
 // `base` itself, or with a number behind it, so that nothing that is already there gets overwritten.
 export async function freeName(folder, base, endings) {
   for (let i = 1; ; i++) {
-    const name = i === 1 ? base : `${base} (${i})`;
+    const name = i === 1 ? base : `${base}-${i}`;
     const taken = await Promise.all(endings.map((ending) => fileExists(folder, name + ending)));
     if (!taken.includes(true)) return name;
   }

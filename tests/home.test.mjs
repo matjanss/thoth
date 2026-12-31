@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { folderOf, modelPath, modelUrl, openShelves } from '../site/home.js';
+import { enter, folderOf, modelPath, modelUrl, openShelves } from '../site/home.js';
 import * as vault from '../site/vault.js';
 import { makeFolder, missing, names } from './memory-folder.mjs';
 
@@ -103,4 +103,15 @@ test('with encryption, a folder holds nothing readable, and what was there is ma
   } finally {
     vault.stopSealing();
   }
+});
+
+test('a folder from before 2027 stays in use, and a new one has no space in its name', async () => {
+  const before = makeFolder();
+  await before.getDirectoryHandle('Thoth data', { create: true });
+  await (await enter(before, true)).put('meetings', { id: 'm' });
+  assert.deepEqual(names(before), ['Thoth data/meetings/m.json']);
+  const fresh = makeFolder();
+  await assert.rejects(enter(fresh), { name: 'NotFoundError' });
+  await (await enter(fresh, true)).put('meetings', { id: 'm' });
+  assert.deepEqual(names(fresh), ['Thoth-data/meetings/m.json']);
 });

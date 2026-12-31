@@ -47,6 +47,8 @@ To promote dev, put the full hash of the tested commit in `STABLE` and push that
 The browser lets both versions reach the same storage. `site/edition.js` gives dev its own names, so it can't change the
 stable version's transcripts, settings, models or offline copy. Anything new that is stored must use it too.
 
+No file or folder that Thoth makes has a space in its name: use `quietBase()` or `noSpaces()` in `site/format.js`.
+
 What is stored of a meeting must be encrypted when the user chose that. `site/recordings.js`, `site/home.js` and `site/copies.js` do that by themselves, with the keys in `site/vault.js`. So store anything new about a meeting through them, and not in the settings, which are never encrypted.
 
 This manual describes stable. Describe what is only in dev on a new page `docs/new-in-dev.md`, and move it to the other pages at the promotion. `docs/screenshots.mjs` makes the pictures of the dev version.

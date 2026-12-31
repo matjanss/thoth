@@ -613,7 +613,7 @@ if (wants('settings-storage', 'storage-folder')) {
         const { modelPath } = await import('./home.js');
         const models = await openModels();
         let top = await (await navigator.storage.getDirectory()).getDirectoryHandle('Thoth meetings');
-        for await (const [name, handle] of top.entries()) if (name.startsWith('Thoth data')) top = handle;
+        for await (const [name, handle] of top.entries()) if (name.startsWith('Thoth-data')) top = handle;
         for (const [url, bytes] of sizes) {
           await models.put(url, new Response('x', { headers: { 'content-length': '1' } }));
           const path = modelPath(url);

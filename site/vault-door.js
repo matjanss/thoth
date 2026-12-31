@@ -75,7 +75,7 @@ function step({ title, text, small = '', fields, key, yes, more, no, act }) {
     dialog.onclose = () => done || dialog.showModal(); // A browser can close it at the second Escape.
     $('vaultCopy').onclick = () => navigator.clipboard.writeText(key.recovery).then(() => ($('vaultCopied').textContent = t('Copied.')), () => ($('vaultCopied').textContent = t('Copying did not work. Save it as a file.')));
     $('vaultSave').onclick = () => {
-      download(vault.recoveryFile(key), 'Thoth recovery key.txt');
+      download(vault.recoveryFile(key), 'Thoth-recovery-key.txt');
       $('vaultCopied').textContent = t('Saved in Downloads. Move it to a safe place.');
     };
     $('vaultCopied').textContent = '';

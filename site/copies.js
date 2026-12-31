@@ -9,8 +9,8 @@ import { isKeyFile, isOn, opens, seal, SEALED, unseal } from './vault.js';
 
 const FACTS = 'meeting.json';
 const CONTENTS = 'signature/contents.txt';
-const KEYS = { key: 'Thoth key', recovery: 'Thoth recovery' };
-const KEY = /^Thoth (key|recovery) ([0-9a-f]+)\.age\.txt$/;
+const KEYS = { key: 'Thoth-key', recovery: 'Thoth-recovery' };
+const KEY = /^Thoth[- ](key|recovery)[- ]([0-9a-f]+)\.age\.txt$/; // The first ones had spaces.
 const isMissing = (error) => ['NotFoundError', 'TypeMismatchError'].includes(error?.name);
 const orNothing = (promise) => promise.catch((error) => {
   if (isMissing(error)) return undefined;
@@ -183,10 +183,14 @@ export async function matchCopies(folder, onDone = async () => {}) {
 }
 
 // `locked` as from lockKeys()
-const keyName = (part, { mark }) => `${KEYS[part]} ${mark}${SEALED}`;
+const keyName = (part, { mark }) => `${KEYS[part]}-${mark}${SEALED}`;
+const oldKeyName = (...of) => keyName(...of).replaceAll('-', ' ');
 export async function writeCopyKey(folder, locked) {
-  for (const part of Object.keys(KEYS)) await writeFile(folder, keyName(part, locked), locked[part]);
+  for (const part of Object.keys(KEYS)) {
+    await writeFile(folder, keyName(part, locked), locked[part]);
+    await deleteFile(folder, oldKeyName(part, locked));
+  }
 }
 export async function removeCopyKey(folder, locked) {
-  for (const part of Object.keys(KEYS)) await deleteFile(folder, keyName(part, locked));
+  for (const part of Object.keys(KEYS)) for (const name of [keyName, oldKeyName]) await deleteFile(folder, name(part, locked));
 }

@@ -200,7 +200,7 @@ export async function pack(ids, { sound = true, documents = true, share = false,
     const own = await meetingFiles(share ? toShare(meeting) : meeting, { sound: recording, documents: documents ? await meetings.documentsOf(id) : [], signer: options.signer });
     name = packageName(meeting);
     let folder = name;
-    for (let i = 2; folders.has(folder.toLowerCase()); i++) folder = `${name} (${i})`;
+    for (let i = 2; folders.has(folder.toLowerCase()); i++) folder = `${name}-${i}`;
     folders.add(folder.toLowerCase());
     files.push(...own.map((file) => (ids.length > 1 ? { ...file, name: `${folder}/${file.name}` } : file)));
   }

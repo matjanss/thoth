@@ -15,8 +15,8 @@ import { makeZip } from '../site/zip.js';
 const at = new Date(2026, 11, 30, 14, 5).getTime();
 
 test('a quiet file name says only when it was', () => {
-  assert.equal(quietBase(at), 'Thoth 2026-12-30 14.05');
-  assert.equal(fileBase('Budget: Anna', at), '2026-12-30 14.05 Budget- Anna');
+  assert.equal(quietBase(at), 'Thoth-2026-12-30-14.05');
+  assert.equal(fileBase('Budget: Anna', at), '2026-12-30-14.05-Budget-Anna');
 });
 
 test('what someone else gets has nothing of the user’s own', () => {
@@ -30,13 +30,13 @@ test('documents in a ZIP get a plain name, and keep their own in the facts', asy
   const documents = ['Dismissal Jan.docx', 'Offer Anna.DOCX', 'Plan.pdf', 'Merger'].map((name) => ({ name, kind: 'other', blob: new Blob([name]) }));
   const namesOf = (files) => files.map(({ name }) => name).filter((name) => name.startsWith('documents/'));
   const files = await meetingFiles(meeting, { documents, signer: '' });
-  assert.deepEqual(namesOf(files), ['documents/document.docx', 'documents/document (2).docx', 'documents/Plan.pdf', 'documents/document']);
+  assert.deepEqual(namesOf(files), ['documents/document.docx', 'documents/document-2.docx', 'documents/Plan.pdf', 'documents/document']);
   const facts = JSON.parse(await files.find(({ name }) => name === 'meeting.json').blob.text());
   assert.deepEqual(facts.documents.map(({ name }) => name), documents.map(({ name }) => name));
   // Outside a ZIP, every name has an ending that the browser says nothing about.
   const loose = await meetingFiles(meeting, { documents, signer: '', loose: true });
   for (const { name } of loose) assert.match(name, /\.(mp3|txt|md|json|pdf)$/);
-  assert.deepEqual(namesOf(loose), ['documents/document.docx.txt', 'documents/document.docx (2).txt', 'documents/Plan.pdf', 'documents/document.txt']);
+  assert.deepEqual(namesOf(loose), ['documents/document.docx.txt', 'documents/document.docx-2.txt', 'documents/Plan.pdf', 'documents/document.txt']);
   // An encrypted copy has no names of documents at all.
   assert.doesNotMatch(namesOf(await meetingFiles(meeting, { documents, signer: '', loose: true, hidden: true })).join(), /Plan|Offer|Jan/);
 });

@@ -3,7 +3,7 @@ import { decode, peaks, recordingSources, SAMPLE_RATE, startRecording, toWav } f
 import { joinTurns, mix, placeOf } from './calls.js';
 import {
   buildCues, countWords, cueIndexAt, listSpeakers, shortTime, speakerName, timestamp, toMarkdown, toSrt, toText, toVtt,
-  mainLanguage,
+  mainLanguage, noSpaces, quietBase,
 } from './format.js';
 import { assignSpeaker, cleanName, speakerFor, speakersIn } from './speakers.js';
 import { liveFeed } from './live.js';
@@ -14,7 +14,7 @@ import { openCopies, storedKeys } from './vault-door.js';
 import * as vault from './vault.js';
 import { cutOff, deletePieces, getRecording, loadChoice, loadFolder, saveChoice, putPiece, putRecording, saveFolder } from './recordings.js';
 import * as archive from './archive.js';
-import { home } from './home.js';
+import { home, isHomeName } from './home.js';
 import { door } from './home-door.js';
 import { HANDHELD, IPHONE, MOBILE, SAFARI, TABLET } from './device.js';
 import { KINDS, opensAs } from './documents.js';
@@ -28,7 +28,7 @@ import { markdownElements } from './markdown.js';
 import { SPEAKERS, SPEECH, SUMMARIES, summaryFits } from './models.js';
 import { offerPlace, setUpStorage, showPlace, showStorage, tellDamaged } from './storage.js';
 import * as store from './store.js';
-import { DEV, HOME } from './edition.js';
+import { DEV } from './edition.js';
 import { decimals, english, INTERFACES, LOCALE, t } from './i18n.js';
 import { addToList, correctSegments, lessonFrom, readList, reword } from './words.js';
 import { lengthText, momentsOf, momentText, turnsBefore } from './moments.js';
@@ -1415,7 +1415,7 @@ $('savePhotos').addEventListener('click', async () => {
   const id = current.id;
   try {
     // Without a title or text, because then “Save Image” can be missing.
-    await navigator.share({ files: list.map(({ original, added }) => new File([original], `Thoth ${new Date(added).toLocaleString('sv').replaceAll(':', '.')}.${original.type === 'image/png' ? 'png' : 'jpg'}`, { type: original.type || 'image/jpeg' })) });
+    await navigator.share({ files: list.map(({ original, added }) => new File([original], `${quietBase(added, true)}.${original.type === 'image/png' ? 'png' : 'jpg'}`, { type: original.type || 'image/jpeg' })) });
   } catch (error) {
     if (error.name !== 'AbortError') showError(t`The photos could not be saved: ${error.message}`);
     return;
@@ -1873,7 +1873,7 @@ async function keepOnPhone(blob, { sound, heard, levels, seconds, adding, ...ite
     text: t('Thoth could not keep it in this browser. Save it as a file, or it may be lost when you close this window.'),
     small: '',
     yes: t('Save the file'),
-  })) download(item.mp3 ?? blob, item.mp3 ? `${item.name}.mp3` : item.name);
+  })) download(item.mp3 ?? blob, noSpaces(item.mp3 ? `${item.name}.mp3` : item.name));
 }
 
 // Recordings in pieces
@@ -2605,7 +2605,7 @@ async function showCopies() {
 // Thoth can't keep its copies among its own files.
 async function isOwnFolder(picked) {
   const path = await door.picked?.resolve?.(picked).catch(() => null);
-  return picked.name === HOME || (Boolean(path) && (door.picked.name === HOME || path[0] === HOME));
+  return isHomeName(picked.name) || (Boolean(path) && (isHomeName(door.picked.name) || isHomeName(path[0])));
 }
 
 async function changeFolder() {

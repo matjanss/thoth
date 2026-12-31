@@ -5,7 +5,7 @@
 // - models/: the files from Hugging Face, by name and version
 // - settings.json: a copy of the settings; see home-settings.js
 // With encryption, all files in the first four end in SEALED, and key.age.txt and recovery.age.txt hold the key; see vault.js.
-import { HOME } from './edition.js';
+import { HOME, OLD_HOME } from './edition.js';
 import { writeFile } from './folder.js';
 import { cleanItem } from './shelf-items.js';
 import { isKeyFile, isOn, seal, SEALED, SealError, sealText, unseal, unsealText } from './vault.js';
@@ -225,7 +225,7 @@ export function openShelves(root) {
     },
     writeSettings: (settings) => inTurn('settings', () => writeFile(root, 'settings.json', JSON.stringify(settings, null, 1))),
 
-    writeNote: (text) => writeFile(root, 'Read me.txt', text),
+    writeNote: (text) => writeFile(root, 'Read-me.txt', text),
 
     // The same functions as the browser's cache has, as far as Thoth uses them
     models: {
@@ -292,7 +292,18 @@ export function folderOf(list) {
 }
 
 // Opens Thoth's own folder in the one the user picked. That can also be Thoth's own folder itself.
-export const enter = async (picked, create = false) => openShelves(picked.name === HOME ? picked : await picked.getDirectoryHandle(HOME, { create }));
+export const isHomeName = (name) => name === HOME || name === OLD_HOME;
+export async function enter(picked, create = false) {
+  if (isHomeName(picked.name)) return openShelves(picked);
+  for (const name of [HOME, OLD_HOME]) {
+    try {
+      return openShelves(await picked.getDirectoryHandle(name));
+    } catch (error) {
+      if (error.name !== 'NotFoundError') throw error;
+    }
+  }
+  return openShelves(await picked.getDirectoryHandle(HOME, { create }));
+}
 
 // The shelves that are in use instead of the browser's own storage, if any
 let own;

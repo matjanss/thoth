@@ -8,7 +8,7 @@ import { makeFolder, names } from './memory-folder.mjs';
 const meeting = { id: 'a', title: 'Budget', segments: [{ start: 0, end: 1, text: 'Hello', speaker: 0 }], names: { 0: 'Anna' }, summary: { text: 'All fine' } };
 const documents = [{ name: 'Plan.pdf', kind: 'document', blob: new Blob(['plan']) }];
 const files = (changes = {}) => meetingFiles({ ...meeting, ...changes }, { documents: changes.documents ?? documents, signer: '', loose: true });
-const NAME = 'Thoth 2027-01-02 10.00';
+const NAME = 'Thoth-2027-01-02-10.00';
 const at = (folder) => folder.children.get(NAME);
 
 test('a copy is a folder of plain files that can be read back', async () => {
