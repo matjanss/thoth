@@ -4,9 +4,17 @@
 
 This is in the [dev version](https://matjanss.github.io/thoth/dev/) and not yet in the stable one. The other pages describe stable.
 
+## The first time you open Thoth
+
+Thoth starts with a **security and privacy notice**. It says what Thoth does with your data, what it doesn't promise, and what you shouldn't use it for. You go on after you tick that you agree. At the top you can choose the language of Thoth, if that of your browser isn't the one you want.
+
+<img src="images/new-notice.webp" width="560" alt="The security and privacy notice, with a choice of language and a box to tick">
+
+If you already used Thoth, you see the notice once too. You can read it again under **Settings > About**.
+
 ## Where your meetings are
 
-The settings under *Saving* and *Storage* are now one page, **Settings > Storage**. The first time you open Thoth in Edge or Chrome on a computer, it asks where to keep your meetings.
+The settings under *Saving* and *Storage* are now one page, **Settings > Storage**. After the notice, Thoth asks once in Edge or Chrome on a computer where to keep your meetings.
 
 <img src="images/new-where.webp" width="480" alt="Where should Thoth keep your meetings? Choose a folder, or not now">
 

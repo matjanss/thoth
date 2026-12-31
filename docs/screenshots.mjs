@@ -305,7 +305,7 @@ const stored = [
 ];
 
 const contexts = [];
-async function open({ asked = true, models = true, filled = true, ready = true, settings = {}, dark = false, width = 1360, height = 850, gpu = true, phone = false, bypassCSP = false } = {}) {
+async function open({ agreed = true, asked = true, models = true, filled = true, ready = true, settings = {}, dark = false, width = 1360, height = 850, gpu = true, phone = false, bypassCSP = false } = {}) {
   const context = await browser.newContext({
     viewport: { width, height }, deviceScaleFactor: 2, locale: 'en-GB', timezoneId: 'Europe/Amsterdam', colorScheme: dark ? 'dark' : 'light',
     permissions: ['microphone', 'clipboard-read', 'clipboard-write'], acceptDownloads: true, bypassCSP,
@@ -317,11 +317,16 @@ async function open({ asked = true, models = true, filled = true, ready = true, 
   page.on('pageerror', (error) => console.error('In the page:', error.message));
   await page.goto(home);
   await page.evaluate((all) => localStorage.setItem('thoth-settings', JSON.stringify(all)), settings);
-  if (asked) await page.evaluate(async () => (await import('./recordings.js')).saveChoice('placeAsked', true)); // Or Thoth asks where to keep the meetings.
+  // Or Thoth starts with its notice, and asks where to keep the meetings.
+  await page.evaluate(async (names) => {
+    const { saveChoice } = await import('./recordings.js');
+    for (const name of names) await saveChoice(name, name === 'agreed' ? { version: 1, at: Date.now() } : true);
+  }, [agreed && 'agreed', asked && 'placeAsked'].filter(Boolean));
   if (models) await page.evaluate(storeModels, stored);
   let ids = [];
   if (filled) ids = await page.evaluate(`(${fillArchive})(${JSON.stringify(meetings)}, ${JSON.stringify(texts)})`);
   await page.reload();
+  if (!agreed) return { page, ids };
   await page.waitForFunction(() => !['unknown', undefined].includes(document.getElementById('modelStatus').dataset.state));
   if (models && ready && gpu) {
     await page.evaluate(() => document.getElementById('loadModel').click()); // It is in the settings window.
@@ -561,6 +566,12 @@ with zipfile.ZipFile(sys.argv[1]) as old, zipfile.ZipFile(sys.argv[2], 'w', zipf
 }
 
 // The first question, copies and encryption
+if (wants('new-notice')) {
+  const { page } = await open({ agreed: false, models: false, filled: false, height: 1000 });
+  await page.waitForSelector('#termsDialog[open]');
+  await settle(page);
+  await picture(page, 'new-notice', { part: '#termsDialog', pad: 24 });
+}
 if (wants('new-where')) {
   const { page } = await open({ asked: false, models: false, filled: false });
   await page.waitForSelector('#homeDialog[open]');

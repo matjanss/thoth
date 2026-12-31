@@ -828,6 +828,7 @@
             </div>
             <svg class="art" viewBox="0 0 500 150" aria-hidden="true"><use href="#artwork"/></svg>
           </div>
+          <div class="row"><button id="termsOpen" type="button">Security and privacy notice</button></div>
           <p>
             Thoth transcribes with
             <a href="https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano">Cohere Transcribe 2 Nano</a> or the full
@@ -915,6 +916,26 @@ On a computer, all meetings stay in this browser, or in the folder you chose, un
       <div class="row">
         <button id="askYes" value="yes" class="primary"></button>
         <button value="no" autofocus>Not now</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="termsDialog" class="wide" aria-labelledby="termsTitle">
+    <form id="termsForm" method="dialog">
+      <label id="termsLanguageRow" class="field">Language <select id="termsLanguage"></select></label>
+      <h2 id="termsTitle">Security and privacy notice</h2>
+      <h3>How Thoth works</h3>
+      <p>Thoth processes your meetings on this device. It does not upload your recordings, transcripts or documents. They only leave this device if you send or save them elsewhere yourself.</p>
+      <h3>Limits of its security</h3>
+      <p>Thoth was made with care for security, privacy and encryption. Even so, it may contain serious vulnerabilities that have not been found, and it has not been audited by an independent party. Do not rely on it as your only protection.</p>
+      <h3>What not to use it for</h3>
+      <p><strong>Do not use Thoth for any information, meeting or document that you would not be comfortable having processed by an external AI service, such as Claude or ChatGPT.</strong></p>
+      <h3>No warranty and no liability</h3>
+      <p>Thoth is provided “as is”, without any warranty. You use it at your own risk. To the fullest extent permitted by law, its author is not liable for any damage that results from using it, or from not being able to use it, including the loss, disclosure or inaccuracy of information.</p>
+      <label id="termsCheck" class="check"><input id="termsAgree" type="checkbox"> I have read this notice and I agree to it</label>
+      <p id="termsWhen" class="muted"></p>
+      <div class="row">
+        <button id="termsYes" class="primary">Agree and continue</button>
+        <button id="termsClose">Close</button>
       </div>
     </form>
   </dialog>
