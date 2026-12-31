@@ -2,16 +2,19 @@
 import * as archive from './archive.js';
 import { $, element, megabytes } from './dom.js';
 import { canPick } from './folder.js';
-import { chooseHome, door, leaveHome } from './home-door.js';
+import { chooseHome, door, leaveHome, offerHome } from './home-door.js';
+import { HOME } from './edition.js';
 import { folderOf, home, openShelves } from './home.js';
 import { takeSettings } from './home-settings.js';
 import { t } from './i18n.js';
 import * as meetings from './meetings.js';
 import { MODELS } from './models.js';
 import { copyOut } from './moving.js';
+import { listCopies, keysIn } from './copies.js';
 import { holdsMeetings } from './package.js';
-import { databaseBytes, isOpenElsewhere } from './recordings.js';
+import { databaseBytes, isOpenElsewhere, loadChoice, saveChoice, unreadable } from './recordings.js';
 import * as store from './store.js';
+import { openWith, setUpVault, showVault } from './vault-door.js';
 import { HANDHELD, MOBILE } from './device.js';
 
 let app; // What this needs from the rest: ask, showError, isRunning, isOpen, removeModel, removeAudio, readFiles
@@ -32,7 +35,7 @@ const total = ({ recordings, documents, texts, models }) => recordings + documen
 // Meetings of which the audio can go: with a transcript, not marked Keep, and not on screen
 const withAudio = () => meetings.all().filter((meeting) => meeting.recording && meeting.words && !meeting.keep && !app.isOpen(meeting.id));
 const withFiles = () => meetings.all().filter((meeting) => meetings.hasFiles(meeting) && !meeting.keep && !app.isOpen(meeting.id));
-const inArchive = (list) => (list.some(({ saved }) => saved) ? t(' Files in your archive folder follow, so it is removed there as well.') : '');
+const inArchive = (list) => (list.some(({ saved }) => saved) ? t(' Copies in your folder follow, so it is removed there as well.') : '');
 const lost = (list) => {
   const alone = list.filter((meeting) => !meetings.hasCopy(meeting)).length;
   return alone ? t` No copy outside Thoth was saved of ${count(alone)}.` : '';
@@ -98,8 +101,9 @@ export async function showStorage() {
     ? t`Everything is in the folder “${door.picked.name}”: meetings, audio, documents, models and settings. This browser keeps only the page itself, a copy of the settings, the key for signing, and which folder you chose.`
     : door.away
       ? t`Your folder “${door.picked.name}” is not open now. Load this page again to open it.`
-      : t('Everything is in this browser. It is gone when the browser’s data is cleared, and it can grow to gigabytes.')
+      : t('Everything is in this browser only. It is gone when the browser’s data is cleared, and it can grow to gigabytes.')
         + (canPick() ? '' : t(' Only Edge and Chrome can keep it in a folder you choose.'));
+  showVault(app.isRunning());
   $('homeUse').hidden = $('homeHow').hidden = isHome || door.away || !canPick() || HANDHELD;
   $('homeLeave').hidden = !isHome;
   $('restoreSetting').hidden = canPick();
@@ -127,12 +131,41 @@ export async function showStorage() {
   for (const id of ['homeUse', 'homeLeave', 'wipe', 'restoreOpen']) $(id).disabled = app.isRunning();
 }
 
+// While everything is only in the browser, the side panel says so.
+export function showPlace() {
+  const isAlone = !home() && !door.away && !HANDHELD;
+  $('browserOnly').hidden = !isAlone;
+  $('browserOnly').textContent = canPick() ? t('Kept in this browser only. Choose a folder…') : t('Kept in this browser only');
+}
+
+// Offers a folder, once. Not again after an answer, because the side panel and the settings also have it.
+export async function offerPlace() {
+  if (home() || door.away || HANDHELD || (await loadChoice('placeAsked').catch(() => true))) return;
+  const wants = await offerHome(canPick());
+  if (wants) {
+    const facts = await measure();
+    await act(() => useFolder(facts, !meetings.all().length))();
+    if (!$('storageNote').hidden) app.openStorage(); // Something went wrong, and it says what.
+  }
+  await saveChoice('placeAsked', true);
+}
+const useFolder = (facts, isFirst) =>
+  chooseHome(app.ask, total(facts) ? t`Thoth moves ${count(meetings.all().length)}, the documents, the models and the settings there, ${megabytes(total(facts))} together, and removes them from this browser.` : t('From now on, Thoth keeps your meetings, their audio and documents, the models and the settings there.'), isFirst);
+
 // Whole folders
 
 // Folders below this one that Thoth made to keep everything in.
 async function* dataIn(folder) {
   if (folder.children.has('settings.json') && folder.children.has('meetings')) yield openShelves(folder);
   else for (const child of folder.children.values()) if (child.kind === 'directory') yield* dataIn(child);
+}
+// Files with meetings, and folders of a meeting that Thoth made as a copy: [{ folder, list }]
+async function copiesIn(folder) {
+  const list = await listCopies(folder);
+  const names = new Set(list.map(({ name }) => name));
+  const found = list.length ? [{ folder, list }] : [];
+  for (const [name, child] of folder.children) if (child.kind === 'directory' && !names.has(name)) found.push(...(await copiesIn(child)));
+  return found;
 }
 
 async function restore(files) {
@@ -141,7 +174,11 @@ async function restore(files) {
   const found = [];
   for await (const shelves of dataIn(top)) found.push(shelves);
   const loose = [];
-  for (const file of files) if (/\.thoth$/i.test(file.name) || (/\.zip$/i.test(file.name) && (await holdsMeetings(file)))) loose.push(file);
+  const keys = [];
+  for (const { folder, list } of await copiesIn(top)) {
+    keys.push(...(await keysIn(folder)));
+    for (const file of list) if (file.open || !/\.zip$/i.test(file.name) || (await holdsMeetings(file))) loose.push(file);
+  }
   if (!found.length && !loose.length) throw new Error(t('there are no meetings from Thoth in that folder'));
   let settings;
   for (const shelves of found) {
@@ -152,10 +189,12 @@ async function restore(files) {
       small: t('The files in the folder don’t change.'),
       yes: t('Add'),
     }))) continue;
+    if (!(await openWith(await shelves.sample(), [await shelves.readKeys()].filter(Boolean), HOME))) continue;
     await copyOut(shelves);
     if (isEmpty) settings ??= await shelves.readSettings();
   }
   await meetings.readAgain();
+  for (const file of loose) if (!(await openWith(file.facts ?? file, keys, file.name))) return;
   if (loose.length) {
     $('settingsDialog').close();
     await app.readFiles(loose, async (id, { meeting: { changed: at } }) => {
@@ -171,10 +210,9 @@ async function restore(files) {
 
 export function setUpStorage(needs) {
   app = needs;
-  $('homeUse').addEventListener('click', act(async () => {
-    const facts = await measure();
-    await chooseHome(app.ask, total(facts) ? t`Thoth moves ${count(meetings.all().length)}, the documents, the models and the settings there, ${megabytes(total(facts))} together, and removes them from this browser.` : t('From now on, Thoth keeps your meetings, their audio and documents, the models and the settings there.'));
-  }));
+  setUpVault(needs, act);
+  $('browserOnly').addEventListener('click', needs.openStorage);
+  $('homeUse').addEventListener('click', act(async () => useFolder(await measure())));
   $('homeLeave').addEventListener('click', act(async () => leaveHome(app.ask, total(await measure()))));
   $('wipe').addEventListener('click', act(removeAll));
   $('restoreOpen').addEventListener('click', () => $('restoreFolder').click());
@@ -188,5 +226,6 @@ export function setUpStorage(needs) {
 // Files in the folder for everything that Thoth can't read. They stay there.
 export function tellDamaged() {
   const { damaged = [] } = home() ?? {};
+  if (unreadable.size) app.showError(t`Thoth can’t open ${unreadable.size} encrypted items in this browser, and leaves them as they are. They are damaged, or belong to another password.`);
   if (damaged.length) app.showError(t`Thoth can’t read these files in “${door.picked.name}”, and leaves them as they are: ${damaged.slice(0, 5).join(', ')}${damaged.length > 5 ? '…' : ''}. A program that synchronises the folder may have made a second copy, or not finished yet.`);
 }

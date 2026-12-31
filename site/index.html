@@ -110,6 +110,8 @@
       <button id="homeRetry" type="button">Open the folder</button>
     </div>
 
+    <button id="browserOnly" type="button" class="quiet" hidden></button>
+
     <section id="historyPanel" aria-labelledby="historyTitle">
       <div class="row">
         <h2 id="historyTitle" class="grow">Recent</h2>
@@ -194,7 +196,7 @@
           <button id="askAllOpen" type="button" aria-expanded="false" aria-controls="askAll"><svg class="icon" aria-hidden="true"><use href="#i-ask"/></svg>Ask all meetings</button>
           <button id="importOpen" type="button" title="A file with meetings from Thoth, such as the one you made on your phone">Add from file</button>
           <button id="prepare" type="button">Prepare a meeting</button>
-          <input id="importFile" type="file" accept=".zip,.thoth" multiple hidden>
+          <input id="importFile" type="file" accept=".zip,.thoth,.age,.txt" multiple hidden>
         </div>
       </div>
       <div id="copyNote" class="notice" hidden>
@@ -422,7 +424,7 @@
 
       <div id="detailsView" class="view" hidden>
         <div id="details"></div>
-        <input id="checkFile" type="file" accept=".zip,.thoth,.mp3" hidden>
+        <input id="checkFile" type="file" accept=".zip,.thoth,.age,.txt,.mp3" hidden>
         <input id="cameraFile" type="file" accept="image/*" capture="environment" hidden>
         <input id="photoFile" type="file" accept="image/*" multiple hidden>
       </div>
@@ -581,7 +583,6 @@
           <button type="button" data-pane="summary" data-computer>Summary</button>
           <button type="button" data-pane="words" data-computer>Word list</button>
           <button type="button" data-pane="categories" data-computer>Categories</button>
-          <button type="button" data-pane="saving" data-computer>Saving</button>
           <button type="button" data-pane="storage">Storage</button>
           <button type="button" data-pane="privacy" data-computer>Privacy</button>
           <button type="button" data-pane="extras" data-computer>Extras</button>
@@ -704,37 +705,13 @@
           </div>
         </section>
 
-        <section id="savingPane" hidden>
-          <h3>As files</h3>
-          <div id="autoSaveSetting" class="setting">
-            <label class="field">Save automatically
-              <select id="autoSave">
-                <option value="">Off</option>
-                <option value="downloads">To Downloads</option>
-                <option value="folder">To an archive folder you choose</option>
-              </select>
-            </label>
-            <p id="autoSaveHint" class="muted"></p>
-            <label id="keepSavedRow" class="check" hidden><input id="keepSaved" class="switch" type="checkbox" checked> Also keep saved meetings in Thoth, under Recordings</label>
-            <div id="folderRow" class="row" hidden>
-              <button id="folderChange" type="button">Change folder</button>
-              <button id="folderMove" type="button"></button>
-              <button id="folderRead" type="button">Rebuild from this folder</button>
-            </div>
-          </div>
-          <div class="setting">
-            <label class="check"><input id="fileTitles" class="switch" type="checkbox"> Put the title of the meeting in file names</label>
-            <p class="muted">When this is off, the name is “Thoth” with the date and time, and documents in a ZIP file, such as Word files, get a plain name. Chrome sends the names of many saved files, and of some files inside a ZIP, to Google, to check whether they are safe. Edge can do that with Microsoft. The text and sound are not sent.</p>
-          </div>
-        </section>
-
         <section id="storagePane" hidden>
           <p id="storageNote" class="alert" role="alert" hidden></p>
-          <h3 data-computer>Where Thoth keeps your data</h3>
+          <h3 data-computer>Where Thoth keeps your meetings</h3>
           <div class="setting" data-computer>
             <p id="homeState"></p>
             <div class="row">
-              <button id="homeUse" type="button">Keep everything in a folder…</button>
+              <button id="homeUse" type="button" class="primary">Keep everything in a folder…</button>
               <button id="homeLeave" type="button">Keep everything in this browser again…</button>
             </div>
             <p id="homeHow" class="muted">You choose the folder, and Thoth makes its own folder in it. The meetings, their audio and documents, the models and the settings then move out of the browser, and stay when its data is cleared. The browser can ask your permission again when you open Thoth.</p>
@@ -742,6 +719,27 @@
           <div id="browserSetting" class="setting" data-computer>
             <p id="storageState" class="muted"></p>
             <div class="row"><button id="askKeep" type="button">Ask the browser to keep them</button></div>
+          </div>
+          <h3 data-computer>A copy of every meeting</h3>
+          <div id="copySetting" class="setting" data-computer>
+            <input id="autoSave" type="hidden">
+            <label class="check"><input id="copyOn" class="switch" type="checkbox"> <span id="copyName"></span></label>
+            <p id="copyHint" class="muted"></p>
+            <div class="row">
+              <button id="folderChange" type="button">Change folder…</button>
+              <button id="folderMove" type="button"></button>
+              <button id="folderRead" type="button">Read this folder back in</button>
+            </div>
+            <div id="moveRow" class="setting" hidden>
+              <label class="check"><input id="moveCopies" class="switch" type="checkbox"> Move meetings there</label>
+              <p class="muted">They then leave Thoth, and are only in that folder.</p>
+            </div>
+          </div>
+          <h3 data-computer>Encryption</h3>
+          <div class="setting" data-computer>
+            <label class="check"><input id="encrypt" class="switch" type="checkbox"> Encrypt my meetings with a password</label>
+            <p class="muted">This goes for the meetings, their audio, documents and photos, here and in your folders. The models and your settings, such as the word list, are not encrypted. You get a recovery key for when you forget the password. The files are in the open format age, so its own program can open them too.</p>
+            <div class="row"><button id="encryptPassword" type="button" hidden>Change the password…</button></div>
           </div>
           <div id="restoreSetting" class="setting" data-computer>
             <h3>Bring back a whole folder</h3>
@@ -769,7 +767,7 @@
               <p class="muted">Counted from the date of the meeting. Empty is never, and 0 is as soon as you close the meeting. With the names, the audio, the documents and the photos go too, because a voice also tells who someone is. A recording that has no transcript yet keeps its audio. Meetings marked “Keep” are left alone.</p>
               <label class="check"><input id="planGuess" class="switch" type="checkbox"> Also take out other words that look like a name</label>
               <p class="muted">Taken out are the names you gave the speakers, the names above, e-mail addresses, phone numbers and account numbers. Finding other names is a guess: some can stay, and a place or product can go. So the result is pseudonymous, not certainly anonymous: what someone says can still show who they are.</p>
-              <label class="check"><input id="planFiles" class="switch" type="checkbox"> When everything goes, also remove the file that Thoth saved in your folder</label>
+              <label class="check"><input id="planFiles" class="switch" type="checkbox"> When everything goes, also remove its copy in your folder</label>
             </div>
           </div>
           <h3>Signing</h3>
@@ -918,6 +916,28 @@ On a computer, all meetings stay in this browser, or in the folder you chose, un
         <button id="askYes" value="yes" class="primary"></button>
         <button value="no" autofocus>Not now</button>
       </div>
+    </form>
+  </dialog>
+  <dialog id="vaultDialog" aria-labelledby="vaultTitle" aria-describedby="vaultText">
+    <form id="vaultForm" method="dialog">
+      <h2 id="vaultTitle"></h2>
+      <p id="vaultText"></p>
+      <div id="vaultKeyRow" class="setting">
+        <output id="vaultKey" translate="no"></output>
+        <div class="row">
+          <button id="vaultSave" type="button">Save as a file</button>
+          <button id="vaultCopy" type="button">Copy</button>
+          <span id="vaultCopied" class="muted" role="status"></span>
+        </div>
+      </div>
+      <label class="field">Recovery key <input id="vaultRecovery" autocomplete="off" autocapitalize="off"></label>
+      <label class="field">The password you have now <input id="vaultNow" type="password" autocomplete="off"></label>
+      <label class="field"><span id="vaultPasswordName"></span> <input id="vaultPassword" type="password" autocomplete="off"></label>
+      <label class="field">The same password again <input id="vaultAgain" type="password" autocomplete="off"></label>
+      <label class="field">Type the last 6 characters of the recovery key, to show that you have it <input id="vaultEnd" autocomplete="off"></label>
+      <p id="vaultError" class="alert" role="alert"></p>
+      <p id="vaultSmall" class="muted"></p>
+      <div id="vaultButtons" class="row"></div>
     </form>
   </dialog>
   <dialog id="homeDialog" aria-labelledby="homeTitle" aria-describedby="homeText">

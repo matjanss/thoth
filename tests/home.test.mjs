@@ -1,38 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { folderOf, modelPath, modelUrl, openShelves } from '../site/home.js';
-
-// A folder in memory, as far as Thoth uses one.
-const missing = (name) => { throw new DOMException(name, 'NotFoundError'); };
-function makeFolder() {
-  const children = new Map();
-  const at = (kind, make) => async (name, { create = false } = {}) => {
-    if (!children.has(name) && create) children.set(name, make());
-    return children.get(name)?.kind === kind ? children.get(name) : missing(name);
-  };
-  return {
-    kind: 'directory',
-    children,
-    getDirectoryHandle: at('directory', makeFolder),
-    getFileHandle: at('file', makeFile),
-    async removeEntry(name) { if (!children.delete(name)) missing(name); },
-    async* keys() { yield* [...children.keys()]; },
-    async* entries() { yield* [...children.entries()]; },
-  };
-}
-function makeFile() {
-  let content = new Blob();
-  return {
-    kind: 'file',
-    getFile: async () => content,
-    set: (value) => (content = new Blob([value])),
-    async createWritable() {
-      const parts = [];
-      return { write: async (part) => parts.push(part), close: async () => (content = new Blob(parts)) };
-    },
-  };
-}
-const names = (folder) => [...folder.children].flatMap(([name, item]) => (item.children ? names(item).map((inside) => `${name}/${inside}`) : [name])).sort();
+import * as vault from '../site/vault.js';
+import { makeFolder, missing, names } from './memory-folder.mjs';
 
 test('an item comes back as it was stored', async () => {
   const root = makeFolder();
@@ -114,4 +84,23 @@ test('a chosen folder reads like one of the browser', async () => {
   assert.deepEqual(await shelves.all('meetings'), [{ id: 'm1', source: 'Meeting', created: 0, changed: 0 }]);
   assert.deepEqual(await shelves.all('documents'), []);
   assert.deepEqual(await shelves.readSettings(), { at: 1 });
+});
+
+test('with encryption, a folder holds nothing readable, and what was there is matched', async () => {
+  const root = makeFolder();
+  const shelves = openShelves(root);
+  const document = { id: 'a', meeting: 'm', name: 'Dismissal Jan.docx', kind: 'document', blob: new Blob(['secret text']) };
+  await shelves.put('documents', document);
+  vault.useKeys(await vault.makeKeys());
+  try {
+    assert.equal((await shelves.unmatched('documents')).length, 1);
+    await shelves.put('documents', document);
+    assert.deepEqual(await shelves.unmatched('documents'), []);
+    for (const name of names(root)) assert.match(name, /\.age\.txt$/);
+    for (const file of root.children.get('documents').children.values()) assert.doesNotMatch(await (await file.getFile()).text(), /secret|Dismissal/);
+    const [back] = await shelves.all('documents', 'm');
+    assert.deepEqual([back.name, await back.blob.text()], ['Dismissal Jan.docx', 'secret text']);
+  } finally {
+    vault.stopSealing();
+  }
 });

@@ -53,17 +53,6 @@ export async function writeFile(folder, name, content) {
   }
 }
 
-// The meetings' files that are directly in the folder: [{ name, file }]
-export async function listFiles(folder) {
-  const found = [];
-  for await (const [name, handle] of folder.entries()) {
-    if (handle.kind === 'file' && /\.(zip|thoth)$/i.test(name)) found.push({ name, file: await handle.getFile() });
-  }
-  return found;
-}
-
-export const fileIn = async (folder, name) => (await folder.getFileHandle(name)).getFile();
-
 export const deleteFile = async (folder, name) => {
   if (await fileExists(folder, name)) await folder.removeEntry(name);
 };

@@ -465,6 +465,8 @@ blockquote { margin: 0; padding: 0.4rem 0 0.4rem 1.1rem; border-left: 4px solid 
 #recordPrice { font-size: 0.8125rem; white-space: nowrap; }
 #off { touch-action: none; user-select: none; }
 #off[aria-pressed='true'] { background: var(--text); color: var(--page); border-color: var(--text); }
+#vaultKey { padding: 0.65rem 0.8rem; border-radius: 8px; background: var(--tint); font: 0.875rem/1.5 ui-monospace, Consolas, monospace; overflow-wrap: anywhere; user-select: all; }
+#browserOnly { justify-content: flex-start; text-align: left; }
 #receipt { margin: 0; padding: 1rem; max-height: 60dvh; overflow: auto; border: 2px dashed var(--line); background: var(--tint); font: 0.8125rem/1.5 ui-monospace, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
 #recordTime { font-size: 1.25rem; font-weight: 700; }
 #play { min-width: 5.5rem; min-height: 2.75rem; }

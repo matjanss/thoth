@@ -4,9 +4,11 @@
 // - recordings/ and documents/: a .json for each, and the file itself next to it
 // - models/: the files from Hugging Face, by name and version
 // - settings.json: a copy of the settings; see home-settings.js
+// With encryption, all files in the first four end in SEALED, and key.age.txt and recovery.age.txt hold the key; see vault.js.
 import { HOME } from './edition.js';
 import { writeFile } from './folder.js';
 import { cleanItem } from './shelf-items.js';
+import { isKeyFile, isOn, seal, SEALED, SealError, sealText, unseal, unsealText } from './vault.js';
 
 export const SHELVES = ['recordings', 'documents', 'texts', 'meetings']; // In the order in which they are copied: a meeting comes after what it refers to.
 const AT_ONCE = 32; // Files that are read at the same time
@@ -25,6 +27,14 @@ const orNothing = (promise) => promise.catch((error) => {
 const safe = (id) => String(id).replace(/[^\w-]/g, (sign) => `%${sign.codePointAt(0).toString(16)}`);
 const baseOf = (shelf, { id, meeting }) => (shelf === 'documents' ? `${safe(meeting)}.${safe(id)}` : safe(id));
 const endingOf = (shelf, name = '') => (shelf === 'recordings' ? '.mp3' : QUIET.exec(name)?.[0].toLowerCase() ?? `${KNOWN.exec(name)?.[0].toLowerCase() ?? ''}.txt`);
+
+const KEYS = { key: `key${SEALED}`, recovery: `recovery${SEALED}` };
+const isFacts = (name) => name.endsWith('.json') || name.endsWith(`.json${SEALED}`);
+const plainName = (name) => (name.endsWith(SEALED) ? name.slice(0, -SEALED.length) : name);
+// Of a file with these names, the one that Thoth doesn't write now
+const otherName = (name) => (name.endsWith(SEALED) ? plainName(name) : `${name}${SEALED}`);
+// The part of a file's name that all files of an item have, and that no other item has
+const stemOf = (shelf, name) => name.split('.', shelf === 'documents' ? 2 : 1).join('.').replace(/-original$/, '');
 
 const REPO = /^https:\/\/huggingface\.co\/([\w.-]+\/[\w.-]+)\/resolve\/([\w.-]+)\/([\w./-]+)(?:\?([\w.=-]+))?$/;
 // The path of a model's file below models/. A name can't hold a question mark, so that becomes an @. See also QUIET.
@@ -63,11 +73,12 @@ export function openShelves(root) {
     if (!file) return undefined;
     let item;
     try {
-      item = JSON.parse(await (await file.getFile()).text());
+      const facts = await file.getFile();
+      item = JSON.parse(await (name.endsWith(SEALED) ? unsealText(facts) : facts.text()));
     } catch (error) {
-      if (!(error instanceof SyntaxError)) throw error;
+      if (!(error instanceof SyntaxError || error instanceof SealError)) throw error;
     }
-    if (typeof item?.id !== 'string' || `${baseOf(shelf, item)}.json` !== name) {
+    if (typeof item?.id !== 'string' || `${baseOf(shelf, item)}.json` !== plainName(name)) {
       damaged.push(`${shelf}/${name}`); // Also a second copy that a synchronising program made
       return undefined;
     }
@@ -78,19 +89,31 @@ export function openShelves(root) {
         damaged.push(`${shelf}/${value.$file}`);
         return undefined;
       }
-      item[key] = content.slice(0, content.size, value.type);
+      try {
+        item[key] = value.$file.endsWith(SEALED) ? await unseal(content, value.type) : content.slice(0, content.size, value.type);
+      } catch (error) {
+        if (!(error instanceof SealError)) throw error;
+        damaged.push(`${shelf}/${value.$file}`);
+        return undefined;
+      }
       read.set(item[key], value.$file);
     }
     return cleanItem(shelf, item);
   }
 
-  // The names of the .json files, without reading them
+  // The names of the .json files, without reading them. Of one that is there twice, because encrypting it was cut off, only
+  // the encrypted one, which is the newest.
   async function list(shelf) {
     const at = await find(shelf);
-    const names = [];
-    if (at) for await (const name of at.keys()) if (name.endsWith('.json')) names.push(name);
-    return names;
+    const names = new Set();
+    if (at) for await (const name of at.keys()) if (isFacts(name)) names.add(name);
+    return [...names].filter((name) => name.endsWith(SEALED) || !names.has(`${name}${SEALED}`));
   }
+  const readKey = async (name) => {
+    const file = await orNothing(root.getFileHandle(name));
+    const text = file && (await (await file.getFile()).text());
+    return isKeyFile(text) ? text : undefined;
+  };
 
   async function* files(at, path = []) {
     for await (const [name, handle] of at.entries()) {
@@ -112,7 +135,7 @@ export function openShelves(root) {
     read: async (shelf, name) => readItem(shelf, await folder(shelf), name),
     async get(shelf, id) {
       const at = await find(shelf);
-      return at && inTurn(`${shelf}/${safe(id)}`, () => readItem(shelf, at, `${safe(id)}.json`));
+      return at && inTurn(`${shelf}/${safe(id)}`, async () => (await readItem(shelf, at, `${safe(id)}.json${SEALED}`)) ?? readItem(shelf, at, `${safe(id)}.json`));
     },
     // With `meeting`, only the documents of that one
     async all(shelf, meeting) {
@@ -120,7 +143,7 @@ export function openShelves(root) {
       const names = (await list(shelf)).filter((name) => meeting === undefined || name.startsWith(`${safe(meeting)}.`));
       const items = [];
       for (let i = 0; i < names.length; i += AT_ONCE) {
-        items.push(...(await Promise.all(names.slice(i, i + AT_ONCE).map((name) => inTurn(`${shelf}/${name.slice(0, -5)}`, () => readItem(shelf, at, name))))));
+        items.push(...(await Promise.all(names.slice(i, i + AT_ONCE).map((name) => inTurn(`${shelf}/${stemOf(shelf, name)}`, () => readItem(shelf, at, name))))));
       }
       return items.filter(Boolean);
     },
@@ -130,14 +153,21 @@ export function openShelves(root) {
       return inTurn(`${shelf}/${base}`, async () => {
         const at = await folder(shelf, true);
         const facts = { ...item };
+        const sealed = isOn();
+        const end = sealed ? SEALED : '';
+        const written = [`${base}.json${end}`];
         for (const [key, value] of Object.entries(item)) {
           if (value instanceof Blob) {
-            const name = `${base}${key === 'blob' ? '' : `-${key}`}${endingOf(shelf, item.name)}`;
-            if (read.get(value) !== name) await writeFile(at, name, value); // Otherwise it is there already.
+            const name = `${base}${key === 'blob' ? '' : `-${key}`}${endingOf(shelf, item.name)}${end}`;
+            if (read.get(value) !== name) await writeFile(at, name, sealed ? await seal(value) : value); // Otherwise it is there already.
+            written.push(name);
             facts[key] = { $file: name, type: value.type };
           } else if (ArrayBuffer.isView(value)) facts[key] = [...value];
         }
-        await writeFile(at, `${base}.json`, JSON.stringify(facts));
+        const text = JSON.stringify(facts);
+        await writeFile(at, written[0], sealed ? await sealText(text) : text);
+        // From before encryption was switched on or off. First what makes it an item.
+        for (const name of written) await orNothing(at.removeEntry(otherName(name)));
       });
     },
     async remove(shelf, ids) {
@@ -147,11 +177,32 @@ export function openShelves(root) {
       for await (const name of at.keys()) names.push(name);
       for (const id of ids) {
         // Of a document, the name starts with its meeting.
-        const own = names.filter((name) => (shelf === 'documents' ? name.slice(name.indexOf('.') + 1) : name).match(/^[^.]+/)?.[0].replace(/-original$/, '') === safe(id));
+        const own = names.filter((name) => stemOf(shelf, name).split('.').at(-1) === safe(id));
         // First what makes it an item
-        for (const name of own.sort((a, b) => b.endsWith('.json') - a.endsWith('.json'))) await inTurn(`${shelf}/${name.replace(/\.[^.]*$/, '')}`, () => orNothing(at.removeEntry(name)));
+        for (const name of own.sort((a, b) => isFacts(b) - isFacts(a))) await inTurn(`${shelf}/${stemOf(shelf, name)}`, () => orNothing(at.removeEntry(name)));
       }
     },
+    // One of the encrypted files, to try a key on
+    async sample() {
+      const name = (await list('meetings')).find((file) => file.endsWith(SEALED));
+      return name && (await (await folder('meetings')).getFileHandle(name)).getFile();
+    },
+
+    // The names of the items that are encrypted and shouldn't be, or the other way round
+    unmatched: async (shelf) => (await list(shelf)).filter((name) => name.endsWith(SEALED) !== isOn()),
+
+    // The key as stored by lockKeys(), or undefined if the folder is not encrypted
+    async readKeys() {
+      const key = await readKey(KEYS.key);
+      return key && { key, recovery: await readKey(KEYS.recovery) };
+    },
+    async writeKeys(locked) {
+      for (const [part, name] of Object.entries(KEYS)) if (locked[part]) await writeFile(root, name, locked[part]);
+    },
+    async removeKeys() {
+      for (const name of Object.values(KEYS)) await orNothing(root.removeEntry(name));
+    },
+
     // The number of bytes on every shelf: { recordings, documents, texts, meetings }
     async sizes() {
       const result = {};

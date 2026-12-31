@@ -15,7 +15,17 @@ const FORMAT = 'thoth-meeting';
 const SIGNATURE = 'signature/';
 const GUIDE = 'how-to-check.txt';
 // What can be there besides the files that were signed. Files from before 2027 have a guide that wasn't.
-const UNSIGNED = new Set([GUIDE, ...['recording', 'contents'].flatMap((name) => [`${name}.txt`, `${name}.sig`, `${name}-key.pem`])].map((name) => SIGNATURE + name));
+const sealNames = (name) => [`${name}.txt`, `${name}.sig`, `${name}-key.pem`];
+const UNSIGNED = new Set([GUIDE, ...['recording', 'contents'].flatMap(sealNames).flatMap((name) => [name, `${name}.txt`])].map((name) => SIGNATURE + name));
+// What is not a document or photo
+const FIXED = new Set(['transcript.md', 'transcript-first-version.md', 'summary.md', 'recording.mp3', 'meeting.json', ...UNSIGNED]);
+// Whether Thoth itself made a file of a meeting, by what is in its meeting.json
+export function ownFiles({ documents } = {}) {
+  const named = new Set((Array.isArray(documents) ? documents : []).map((file) => file?.file));
+  return (name) => FIXED.has(name) || named.has(name);
+}
+// Whether a file with this name can hold meetings: a ZIP, one with a password, or one that Thoth encrypted; see vault.js
+export const isPackageName = (name) => /\.(zip|thoth|zip\.age(\.txt)?)$/i.test(name);
 const HOW = `How to check these signatures
 
 In Thoth: open Recordings, choose "Check a file" and pick the ZIP file.
@@ -39,22 +49,21 @@ const json = (value) => new Blob([JSON.stringify(value)], { type: 'application/j
 // What someone else gets of a meeting: what was said and what came out of it. The user's notes, marks, questions and tags
 // stay out, and so do earlier versions of the text. A list of what goes along, so that anything new stays out by itself.
 const SHARED = ['id', 'title', 'titleBy', 'source', 'date', 'duration', 'elapsed', 'model', 'live', 'batch', 'joined', 'at', 'when', 'created', 'changed', 'names', 'segments', 'summary', 'offRecord', 'anonymised', 'seal'];
-// The name of a file that was opened can say more than its title, and is also in the seal of its sound. So these stay out too, unless
-// the user wants names of files to tell what they hold.
+// The name of a file that was opened can say more than its title, and is also in the seal of its sound. So these stay out too.
 const OWN_SOURCE = /^(?:Meeting|Planned meeting|Sample|(?:Recording|Call|Photos) \d.*)$/;
-export function toShare(meeting, { titles = false } = {}) {
+export function toShare(meeting) {
   const shared = Object.fromEntries(SHARED.filter((key) => meeting[key] !== undefined).map((key) => [key, meeting[key]]));
-  if (titles) return shared;
   if (shared.source !== undefined && !OWN_SOURCE.test(shared.source)) shared.source = 'Meeting';
   if (shared.seal && readSeal(shared.seal).facts.File) delete shared.seal;
   return shared;
 }
 
 // The files of one meeting. `sound` is its recording as { blob, peaks, seconds, sha256 }, if it goes along. A browser can
-// also send the names of files inside a ZIP to its maker (measured in Chromium 159). With `plain`, those files get a name
-// that says nothing; their own names are in meeting.json.
-const plainName = (name, kind) => (QUIET.test(name) ? name : `${kind === 'photo' ? 'photo' : 'document'}${/\.[a-z\d]{1,5}$/i.exec(name)?.[0].toLowerCase() ?? ''}`);
-export async function meetingFiles(meeting, { sound, documents = [], signer, plain = false }) {
+// also send the names of files inside a ZIP to its maker (measured in Chromium 159). So those files get a name that says
+// nothing; their own names are in meeting.json. With `loose`, the files don't go in a ZIP, and then every name has an ending that
+// the browser says nothing about. With `hidden`, no document keeps its name.
+const plainName = (name, kind) => `${kind === 'photo' ? 'photo' : 'document'}${/\.[a-z\d]{1,5}$/i.exec(name)?.[0].toLowerCase() ?? ''}`;
+export async function meetingFiles(meeting, { sound, documents = [], signer, loose = false, hidden = false }) {
   const { id, title, source, date, segments, names, summary, seal } = meeting;
   const files = [];
   const used = new Set();
@@ -65,7 +74,13 @@ export async function meetingFiles(meeting, { sound, documents = [], signer, pla
     used.add(result.toLowerCase());
     return `${folder}/${result}`;
   };
-  const about = documents.map(({ id: _, meeting: __, blob: ___, text: ____, original: _____, ...facts }) => ({ ...facts, file: free(plain ? plainName(facts.name, facts.kind) : facts.name, facts.kind === 'photo' ? 'photos' : 'documents') }));
+  const quiet = (name) => (loose && !QUIET.test(name) ? `${name}.txt` : name);
+  const quietName = ({ name, kind }) => quiet(QUIET.test(name) && !hidden ? name : plainName(name, kind));
+  const sealFiles = (name, { list, key, ...signed }) => {
+    const [text, signature, pem] = sealNames(name).map((file) => SIGNATURE + quiet(file));
+    return [{ name: text, blob: new Blob([list]) }, { name: signature, blob: signatureFile(signed) }, { name: pem, blob: new Blob([key]) }];
+  };
+  const about = documents.map(({ id: _, meeting: __, blob: ___, text: ____, original: _____, ...facts }) => ({ ...facts, file: free(quietName(facts), facts.kind === 'photo' ? 'photos' : 'documents') }));
   const photos = about.filter(({ kind }) => kind === 'photo');
   if (segments.length) files.push({ name: 'transcript.md', blob: new Blob([toMarkdown({ title, source, date, segments, names, marks: meeting.marks, offRecord: meeting.offRecord, photos })]) });
   if (meeting.original) files.push({ name: 'transcript-first-version.md', blob: new Blob([toMarkdown({ title, source, date, segments: meeting.original, names })]) });
@@ -74,7 +89,7 @@ export async function meetingFiles(meeting, { sound, documents = [], signer, pla
   files.push(...about.map(({ file }, i) => ({ name: file, blob: documents[i].blob })));
   const { recording, terms, unsaved, saved, copied, origin, bytes, soundRemoved, receipt, words, people, language, photos: captions, ...facts } = meeting;
   files.push({ name: 'meeting.json', blob: json({ format: FORMAT, version: 1, ...facts, documents: about, ...(sound && { sound: { peaks: [...sound.peaks], seconds: sound.seconds } }) }) });
-  files.push({ name: `${SIGNATURE}${GUIDE}`, blob: new Blob([HOW]) });
+  files.push({ name: `${SIGNATURE}${GUIDE}`, blob: new Blob([loose ? HOW.replace(/\.(sig|pem)\b/g, '.$1.txt') : HOW]) });
   for (const file of files) Object.assign(file, await checksums(file.blob));
   if (seal && sound) files.push(...sealFiles('recording', seal));
   try {
@@ -85,12 +100,6 @@ export async function meetingFiles(meeting, { sound, documents = [], signer, pla
   }
   return files;
 }
-
-const sealFiles = (name, seal) => [
-  { name: `${SIGNATURE}${name}.txt`, blob: new Blob([seal.list]) },
-  { name: `${SIGNATURE}${name}.sig`, blob: signatureFile(seal) },
-  { name: `${SIGNATURE}${name}-key.pem`, blob: new Blob([seal.key]) },
-];
 
 export { makeZip };
 
@@ -105,9 +114,9 @@ export const holdsMeetings = async (blob) => {
   }
 };
 
-// Reads all meetings in a ZIP. Each is { meeting, sound, documents, check, recordingCheck, seal }.
-export async function readPackage(blob) {
-  const files = await readZip(blob);
+// Reads all meetings in a ZIP, or in a Map from the name of each file to what reads it. Each is { meeting, sound, documents, check, recordingCheck, seal }.
+export async function readPackage(source) {
+  const files = source instanceof Map ? source : await readZip(source);
   const found = [];
   const bases = [];
   for (const name of files.keys()) {
@@ -152,7 +161,7 @@ async function readMeeting(get, own) {
 }
 
 async function readSealFiles(get, name) {
-  const [list, signature, key] = await Promise.all([`${name}.txt`, `${name}.sig`, `${name}-key.pem`].map((file) => get(SIGNATURE + file)));
+  const [list, signature, key] = await Promise.all(sealNames(name).map(async (file) => (await get(SIGNATURE + file)) ?? get(`${SIGNATURE}${file}.txt`)));
   return list && signature && key ? { list: await list.text(), signature: await signatureText(signature), key: await key.text() } : undefined;
 }
 

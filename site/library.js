@@ -19,7 +19,9 @@ import { isPicture, placeInBatch, placeInMeeting, readPhoto } from './photos.js'
 import { PLANS } from './privacy.js';
 import { noteTaken } from './receipt.js';
 import { loadChoice, saveChoice } from './recordings.js';
+import { isPackageName } from './package.js';
 import { ownPem, codeOf, readSeal } from './seal.js';
+import { askRecovery } from './vault-door.js';
 
 let app; // What this needs of the rest of Thoth; see the call in app.js
 let chosen; // The id of the meeting that is chosen in the list
@@ -116,7 +118,7 @@ export function showLibrary() {
     return [...(isNew ? [element('li', heading, { className: 'month' })] : []), rowOf(meeting)];
   }));
   $('noMeetings').hidden = shown.length > 0;
-  $('noMeetings').textContent = all.length ? t('No meeting fits these filters.') : t('No meetings yet. Record one, prepare one with its agenda, or add the file you saved on your phone. Did you have an archive folder? Choose it again in Settings, under Saving. A folder with everything is under Storage.');
+  $('noMeetings').textContent = all.length ? t('No meeting fits these filters.') : t('No meetings yet. Record one, prepare one with its agenda, or add the file you saved on your phone. Did you have a folder with meetings? Choose it again in Settings, under Storage.');
   showMarked();
   app.listChanged();
 }
@@ -421,7 +423,7 @@ function documentList(meeting, files) {
     const open = element('button', file.name, { type: 'button', className: 'quiet', title: type ? t('Open in a new tab') : t('Save a copy to open it in another program') });
     open.onclick = () => {
       if (!type) {
-        download(file.blob, options.titles ? file.name : `${quietBase(file.added)}${/\.[^. ]{1,5}$/.exec(file.name)?.[0] ?? ''}`);
+        download(file.blob, `${quietBase(file.added)}${/\.[^. ]{1,5}$/.exec(file.name)?.[0] ?? ''}`);
         return;
       }
       const url = URL.createObjectURL(new Blob([file.blob], { type }));
@@ -679,7 +681,7 @@ export async function importFiles(list, onRead) {
   for (const [i, file] of list.entries()) {
     if (list.length > 1) app.note(t`Reading file ${i + 1} of ${list.length}, and checking whether it was changed…`);
     try {
-      const found = (await archive.readFile(file, askPassword(file.name))) ?? [];
+      const found = (await archive.readFile(file, askPassword(file.name), () => askRecovery(file, file.name))) ?? [];
       read.set(file, found.map((item) => ({ ...item, file: file.name, alone: found.length === 1 && !/\.thoth$/i.test(file.name) })));
       items.push(...read.get(file));
     } catch (error) {
@@ -795,8 +797,8 @@ async function importMeetings(items, onRead) {
 async function checkFile(file) {
   const results = [];
   try {
-    const items = /\.(zip|thoth)$/i.test(file.name) ? await archive.readFile(file, askPassword(file.name)) : undefined;
-    if (/\.(zip|thoth)$/i.test(file.name) && !items) return;
+    const items = isPackageName(file.name) ? await archive.readFile(file, askPassword(file.name), () => askRecovery(file, file.name)) : undefined;
+    if (isPackageName(file.name) && !items) return;
     if (items) results.push(...items.map(({ meeting, check }) => [meetings.titleOf(meeting), check]));
     else {
       const match = await archive.findSound(file);
@@ -823,7 +825,6 @@ export async function showOptions() {
   $('planCustom').hidden = options.plan === 'off';
   for (const [id, key] of [['planSound', 'sound'], ['planNames', 'names'], ['planAll', 'all']]) $(id).value = days(options[key]);
   $('planOthers').value = options.others;
-  $('fileTitles').checked = options.titles;
   $('planGuess').checked = options.guess;
   $('planFiles').checked = options.files;
   $('planFiles').parentElement.hidden = !app.canPick;
@@ -884,8 +885,8 @@ export async function offerFolderPlan() {
   const days = (label, value) => `${label}: ${value === '' ? t('Never') : value}`;
   const what = [
     ...(now.plan === 'off' ? [PLANS.off.name] : [days(t('Audio, after days'), now.sound), days(t('Names, after days'), now.names), days(t('Everything, after days'), now.all)]),
-    now.files && t('When everything goes, also remove the file that Thoth saved in your folder'),
-    !now.keepSaved && t('Meetings leave Thoth once they are saved in your archive folder'),
+    now.files && t('When everything goes, also remove its copy in your folder'),
+    !now.keepSaved && t('Meetings leave Thoth once they are in your folder for copies'),
   ].filter(Boolean).join('. ');
   const before = { ...options };
   Object.assign(options, there);

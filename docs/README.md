@@ -42,6 +42,8 @@ Thoth turns a meeting into a transcript that says who said what, and into a summ
 12. [All settings](settings.md)
 13. [Problems and limits](problems.md)
 
+- [New in dev](new-in-dev.md): what the dev version can do that the stable one can't yet
+
 **How it works**
 
 14. [Architecture](architecture.md): how the parts work together, what is stored where, and **exactly what does and doesn't go over the internet**

@@ -29,7 +29,7 @@ const listOf = (fits) => (value) => Array.isArray(value) && value.every(fits);
 const days = (value) => typeof value === 'string' && /^\d{0,4}$/.test(value);
 const OPTIONS = {
   plan: (value) => value === 'custom' || Object.hasOwn(PLANS, value), sound: days, names: days, all: days, others: text, signer: text,
-  guess: flag, files: flag, labels: flag, keepSaved: flag, titles: flag,
+  guess: flag, files: flag, labels: flag, keepSaved: flag,
   categories: listOf((value) => isObject(value) && text(value.name) && text(value.words)),
   kinds: listOf(isItem), levels: listOf(isItem),
   builtIn: (value) => isObject(value) && Object.values(value).every((part) => isObject(part) && Object.values(part).every(isChange)),

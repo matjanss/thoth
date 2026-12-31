@@ -2,7 +2,8 @@
 // removed from where it was once the copy is complete. So it can stop at any moment, and go on later.
 import { home, modelPath, SHELVES } from './home.js';
 import { openCache, sizeOf } from './model-files.js';
-import { dropWaiting, getWaiting, ownCopy, putWaiting, waitingIds } from './recordings.js';
+import { dropWaiting, getWaiting, ownCopy, putWaiting, unmatchedIds, waitingIds } from './recordings.js';
+import { SEALED, SealError } from './vault.js';
 
 const bytesOf = (item) => (item?.blob?.size ?? 0) + (item?.original?.size ?? 0);
 
@@ -90,4 +91,34 @@ export async function copyOut(shelves, { models = false, onProgress = () => {} }
     }
   }
   return count;
+}
+
+export async function countUnmatchedFiles() {
+  let count = 0;
+  for (const shelf of SHELVES) count += (await home()?.unmatched(shelf))?.length ?? 0;
+  return count;
+}
+
+// Encrypts everything that isn't yet, or the other way round, here and in the folder for everything. Each item is complete in its
+// new form before the old one goes. Resolves to what went wrong: [error]. Thoth can still read those items.
+
+export async function matchVault(onProgress = () => {}) {
+  const errors = [];
+  let bytes = 0;
+  const attempt = async (read, write, name) => {
+    try {
+      const item = await read();
+      if (!item && name?.endsWith(SEALED)) throw new SealError(name);
+      if (!item) return; // Deleted, or damaged before it was ever encrypted
+      await write(item);
+      onProgress((bytes += bytesOf(item)));
+    } catch (error) {
+      errors.push(error);
+    }
+  };
+  for (const shelf of SHELVES) {
+    for (const id of await unmatchedIds(shelf)) await attempt(() => getWaiting(shelf, id), (item) => putWaiting(shelf, item));
+    for (const name of (await home()?.unmatched(shelf)) ?? []) await attempt(() => home().read(shelf, name), (item) => home().put(shelf, item), name);
+  }
+  return errors;
 }

@@ -29,11 +29,16 @@ test('documents in a ZIP get a plain name, and keep their own in the facts', asy
   const meeting = { id: 'a', title: 'T', segments: [], names: {} };
   const documents = ['Dismissal Jan.docx', 'Offer Anna.DOCX', 'Plan.pdf', 'Merger'].map((name) => ({ name, kind: 'other', blob: new Blob([name]) }));
   const namesOf = (files) => files.map(({ name }) => name).filter((name) => name.startsWith('documents/'));
-  const files = await meetingFiles(meeting, { documents, signer: '', plain: true });
+  const files = await meetingFiles(meeting, { documents, signer: '' });
   assert.deepEqual(namesOf(files), ['documents/document.docx', 'documents/document (2).docx', 'documents/Plan.pdf', 'documents/document']);
   const facts = JSON.parse(await files.find(({ name }) => name === 'meeting.json').blob.text());
   assert.deepEqual(facts.documents.map(({ name }) => name), documents.map(({ name }) => name));
-  assert.deepEqual(namesOf(await meetingFiles(meeting, { documents, signer: '' })), documents.map(({ name }) => `documents/${name}`));
+  // Outside a ZIP, every name has an ending that the browser says nothing about.
+  const loose = await meetingFiles(meeting, { documents, signer: '', loose: true });
+  for (const { name } of loose) assert.match(name, /\.(mp3|txt|md|json|pdf)$/);
+  assert.deepEqual(namesOf(loose), ['documents/document.docx.txt', 'documents/document.docx (2).txt', 'documents/Plan.pdf', 'documents/document.txt']);
+  // An encrypted copy has no names of documents at all.
+  assert.doesNotMatch(namesOf(await meetingFiles(meeting, { documents, signer: '', loose: true, hidden: true })).join(), /Plan|Offer|Jan/);
 });
 
 test('passages of several meetings can go without names, and a person stays the same one', () => {
@@ -73,7 +78,6 @@ test('timed words lose the same names as the text', () => {
 test('the name of an opened file stays out of what someone else gets', () => {
   const meeting = { id: 'a', source: 'Dismissal Jan.m4a', seal: { list: '# File: Dismissal Jan.m4a\n', signature: 's', key: 'k' } };
   assert.deepEqual(toShare(meeting), { id: 'a', source: 'Meeting' });
-  assert.deepEqual(toShare(meeting, { titles: true }), meeting);
   assert.equal(toShare({ source: 'Recording 30-12-2026 14.05' }).source, 'Recording 30-12-2026 14.05');
 });
 
@@ -113,7 +117,7 @@ test('settings from a folder: only what has the right form, and no signers', () 
   assert.deepEqual(cleanOptions({ trusted: { AAAA: 'Boss' }, plan: 3, categories: ['x'], kinds: [{ id: 'a' }], builtIn: { kinds: { notes: { text: {} } } }, other: 1, files: false }), { files: false });
   assert.deepEqual(cleanSettings({ speech: 'nano', live: true, own: { a: 1 }, words: null }), { speech: 'nano', live: true });
   const item = { id: 'mine', name: 'Mine', task: 'Do it', text: 'All', headings: false, times: false, levels: { short: 'Less' } };
-  let good = { plan: 'off', categories: CATEGORIES, titles: true, ...withItem('kinds', { kinds: [] }, item) };
+  let good = { plan: 'off', categories: CATEGORIES, ...withItem('kinds', { kinds: [] }, item) };
   good = { ...good, ...withItem('kinds', good, { id: 'notes', name: 'Other name' }) };
   good = { ...good, ...withoutItem('kinds', good, 'actions') };
   assert.deepEqual(cleanOptions(good), { ...good, sound: '', names: '', all: '' });

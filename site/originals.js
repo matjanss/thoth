@@ -1,5 +1,5 @@
 // Offers to delete a file from this computer once Thoth has taken it in. Only Edge and Chrome let a page do that, for a
-// file that was dropped or chosen here, and they ask the user first. Files in the archive folder are never offered.
+// file that was dropped or chosen here, and they ask the user first. Files in the folder for copies are never offered.
 import { $ } from './dom.js';
 import { t } from './i18n.js';
 
@@ -8,7 +8,7 @@ const LOSSES = {
   sound: () => t('Thoth keeps only the sound, as an MP3 of lower quality.'),
   meetings: () => t('Keep it if it is your backup.'),
 };
-const TYPES = { 'audio/*,video/*': { 'audio/*': [], 'video/*': [] }, 'image/*': { 'image/*': [] }, '.zip,.thoth': { 'application/zip': ['.zip'], 'application/octet-stream': ['.thoth'] } };
+const TYPES = { 'audio/*,video/*': { 'audio/*': [], 'video/*': [] }, 'image/*': { 'image/*': [] }, '.zip,.thoth,.age,.txt': { 'application/zip': ['.zip'], 'application/octet-stream': ['.thoth', '.age'], 'text/plain': ['.txt'] } };
 
 const handles = new WeakMap(); // Of each file that the user gave: a promise of its handle, or of nothing if the browser gives none
 const picked = new WeakMap(); // Of an input: what was chosen for it with the browser's other window
@@ -48,7 +48,7 @@ export async function chooseFor(input) {
   }
 }
 
-// Whether a file is in the archive folder, or in the folder for everything. If the browser can't tell, it counts as in there.
+// Whether a file is in the folder for copies, or in the folder for everything. If the browser can't tell, it counts as in there.
 async function isArchived(handle) {
   const inside = await Promise.all(foldersNow().map((folder) => folder.resolve(handle).then((path) => path !== null, () => true)));
   return inside.includes(true);

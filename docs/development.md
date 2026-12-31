@@ -47,6 +47,8 @@ To promote dev, put the full hash of the tested commit in `STABLE` and push that
 The browser lets both versions reach the same storage. `site/edition.js` gives dev its own names, so it can't change the
 stable version's transcripts, settings, models or offline copy. Anything new that is stored must use it too.
 
+What is stored of a meeting must be encrypted when the user chose that. `site/recordings.js`, `site/home.js` and `site/copies.js` do that by themselves, with the keys in `site/vault.js`. So store anything new about a meeting through them, and not in the settings, which are never encrypted.
+
 This manual describes stable. Describe what is only in dev on a new page `docs/new-in-dev.md`, and move it to the other pages at the promotion. `docs/screenshots.mjs` makes the pictures of the dev version.
 
 In the repository,
@@ -69,6 +71,8 @@ below, which others made: each keeps the licence named with it. The [notices](..
   `site/diarize.js` follows the Apache 2.0 reference code in Hugging Face Transformers.
 - [LAME](https://lame.sourceforge.io) (LGPL), for the MP3 files, as built by
   [wasm-media-encoders](https://github.com/arseneyr/wasm-media-encoders) (MIT)
+- [age-encryption](https://github.com/FiloSottile/typage) (BSD 3-Clause), for encrypting in the format [age](https://age-encryption.org). It is built on the
+  [noble](https://paulmillr.com/noble/) libraries and [scure-base](https://github.com/paulmillr/scure-base) (MIT). `scripts/get-libraries.sh` checks them and puts them in one file with [esbuild](https://esbuild.github.io) (MIT)
 - [Schibsted Grotesk](https://github.com/schibsted/schibsted-grotesk), the typeface, in `site/fonts` (SIL Open Font License 1.1)
 - The [price of bitterballen in Den Haag](https://www.horecapi.nl/en/prices/bitterballen/den-haag) by Horecapi, in `site/price.json` ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)).
   Changed: only the last median is used. The GitHub workflow fetches it every Monday and at every push, with `scripts/get-price.mjs`. If that fails, the price in the repository stays. GitHub stops such weekly runs after 60 days without activity in the repository.

@@ -305,7 +305,7 @@ const stored = [
 ];
 
 const contexts = [];
-async function open({ models = true, filled = true, ready = true, settings = {}, dark = false, width = 1360, height = 850, gpu = true, phone = false, bypassCSP = false } = {}) {
+async function open({ asked = true, models = true, filled = true, ready = true, settings = {}, dark = false, width = 1360, height = 850, gpu = true, phone = false, bypassCSP = false } = {}) {
   const context = await browser.newContext({
     viewport: { width, height }, deviceScaleFactor: 2, locale: 'en-GB', timezoneId: 'Europe/Amsterdam', colorScheme: dark ? 'dark' : 'light',
     permissions: ['microphone', 'clipboard-read', 'clipboard-write'], acceptDownloads: true, bypassCSP,
@@ -317,6 +317,7 @@ async function open({ models = true, filled = true, ready = true, settings = {},
   page.on('pageerror', (error) => console.error('In the page:', error.message));
   await page.goto(home);
   await page.evaluate((all) => localStorage.setItem('thoth-settings', JSON.stringify(all)), settings);
+  if (asked) await page.evaluate(async () => (await import('./recordings.js')).saveChoice('placeAsked', true)); // Or Thoth asks where to keep the meetings.
   if (models) await page.evaluate(storeModels, stored);
   let ids = [];
   if (filled) ids = await page.evaluate(`(${fillArchive})(${JSON.stringify(meetings)}, ${JSON.stringify(texts)})`);
@@ -417,7 +418,7 @@ if (wants('live-text')) {
 }
 
 // The transcript, its summary, the recordings and the settings
-if (wants('window', 'transcript', 'download-menu', 'who-said-this', 'select-words', 'player', 'subtitles', 'summary-options', 'summary', 'external-service', 'recordings', 'details', 'searching', 'planned', 'several', 'save-as-file', 'check-same', 'check-changed', 'remove-names', 'settings-recording', 'settings-saving', 'clean-up-now', 'settings-clean-up', 'settings-categories', 'settings-models', 'add-from-file')) {
+if (wants('window', 'transcript', 'download-menu', 'who-said-this', 'select-words', 'player', 'subtitles', 'summary-options', 'summary', 'external-service', 'recordings', 'details', 'searching', 'planned', 'several', 'save-as-file', 'check-same', 'check-changed', 'remove-names', 'settings-recording', 'clean-up-now', 'settings-clean-up', 'settings-categories', 'settings-models', 'add-from-file')) {
   const { page } = await open();
   await page.click('#history .open >> nth=0');
   await settle(page, 700);
@@ -533,10 +534,6 @@ with zipfile.ZipFile(sys.argv[1]) as old, zipfile.ZipFile(sys.argv[2], 'w', zipf
   await page.click('#settingsOpen');
   await settle(page);
   await picture(page, 'settings-recording', { part: '#settingsDialog', pad: 16 });
-  await page.click('[data-pane=saving]');
-  await page.selectOption('#autoSave', 'folder');
-  await settle(page, 700);
-  await picture(page, 'settings-saving', { part: '#settingsDialog', pad: 16 });
   await page.click('[data-pane=privacy]');
   await page.selectOption('#plan', 'short');
   await page.waitForSelector('#ask[open]');
@@ -561,6 +558,40 @@ with zipfile.ZipFile(sys.argv[1]) as old, zipfile.ZipFile(sys.argv[2], 'w', zipf
     await settle(other);
     await picture(other, 'add-from-file', { part: '#importDialog', pad: 24 });
   }
+}
+
+// The first question, copies and encryption
+if (wants('new-where')) {
+  const { page } = await open({ asked: false, models: false, filled: false });
+  await page.waitForSelector('#homeDialog[open]');
+  await settle(page);
+  await picture(page, 'new-where', { part: '#homeDialog', pad: 24 });
+}
+if (wants('new-storage', 'new-encrypt', 'new-recovery-key', 'new-password')) {
+  const { page } = await open({ height: 1240, models: false });
+  await page.click('#settingsOpen');
+  await page.click('[data-pane=storage]');
+  await page.click('#copyOn');
+  await page.evaluate(() => (document.getElementById('panes').style.height = '62rem')); // All of it in one picture
+  await settle(page, 700);
+  await picture(page, 'new-storage', { part: '#settingsDialog', pad: 16 });
+  await page.click('#encrypt');
+  await settle(page);
+  await picture(page, 'new-encrypt', { part: '#vaultDialog', pad: 24 });
+  await page.fill('#vaultPassword', 'a few random words');
+  await page.fill('#vaultAgain', 'a few random words');
+  await page.press('#vaultAgain', 'Enter');
+  await page.waitForSelector('#vaultKeyRow:not([hidden])');
+  await settle(page);
+  await picture(page, 'new-recovery-key', { part: '#vaultDialog', pad: 24 });
+  await page.fill('#vaultEnd', (await page.textContent('#vaultKey')).slice(-6));
+  await page.press('#vaultEnd', 'Enter');
+  await page.waitForFunction(() => !document.getElementById('vaultDialog').open && !document.getElementById('homeDialog').open);
+  await settle(page, 1500);
+  await page.reload();
+  await page.waitForSelector('#vaultDialog[open]');
+  await settle(page);
+  await picture(page, 'new-password', { part: '#vaultDialog', pad: 24 });
 }
 
 // Where the data is

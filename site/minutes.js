@@ -2,7 +2,7 @@
 // through the browser's print window.
 import { t } from './i18n.js';
 import { $, download, element } from './dom.js';
-import { listSpeakers, mainLanguage, shortTime, speakerName } from './format.js';
+import { listSpeakers, mainLanguage, quietBase, shortTime, speakerName } from './format.js';
 import { markdownElements, parseMarkdown } from './markdown.js';
 import { photosOf, photoType } from './photos.js';
 import { toOdt } from './opendocument.js';
@@ -87,8 +87,8 @@ function clearPaper() {
 }
 
 // Opens the window for the minutes of `item`, a meeting with its text. `start` is when it was, if Thoth knows, and `fixed`
-// tells that it recorded this itself. `nameFor` makes the name of a file from a title and a time. `taken` hears what the user took out.
-export function openMinutes(item, { title, start, fixed, files, language: chosen, nameFor, taken, showError }) {
+// tells that it recorded this itself. `taken` hears what the user took out.
+export function openMinutes(item, { title, start, fixed, files, language: chosen, taken, showError }) {
   const photos = photosOf(files);
   const written = item.summary?.text;
   $('minutesTitle').value = title;
@@ -118,7 +118,7 @@ export function openMinutes(item, { title, start, fixed, files, language: chosen
     return {
       heading,
       language,
-      name: nameFor(heading, when() ?? Date.now()),
+      name: quietBase(when() ?? Date.now()),
       missing: $('minutesPhotos').checked ? photos.length - pictures.length : 0,
       blocks: minutesBlocks({
         title: heading, language, date: date(), people: $('minutesPeople').value.trim(), photos: pictures,
