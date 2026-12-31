@@ -809,7 +809,6 @@ export default {
   'Password': 'Password',
   'The same password again': 'Di nuovo la stessa password',
   'With a password, the file is encrypted and only Thoth can open it. Nobody can recover it if you forget the password.': 'Con una password il file è cifrato e solo Thoth può aprirlo. Nessuno può recuperarlo se dimentichi la password.',
-  'To a Mac, use AirDrop. To Windows, use a cable. If the file has to go through e-mail or a cloud service, set a password first, because it then leaves your own devices.': 'Verso un Mac usa AirDrop. Verso Windows usa un cavo. Se il file deve passare per e-mail o per un servizio cloud, imposta prima una password, perché allora lascia i tuoi dispositivi.',
   'What has to be in it': 'Che cosa deve contenere',
   'Save': 'Salva',
   'Open': 'Apri',
@@ -1235,4 +1234,5 @@ export default {
   'Thoth is an early beta version': 'Thoth è una versione beta iniziale',
   'Parts of it may change or stop working. Meetings you have recorded will probably not be affected by future changes, but there is no guarantee.': 'Alcune parti possono cambiare o smettere di funzionare. Le riunioni che hai registrato probabilmente non risentiranno delle modifiche future, ma non c’è garanzia.',
   '<0>For the time being, keep what you really need outside Thoth, such as your reports and meeting minutes.</0> Thoth is a tool that makes it easier to write them. It was never designed as a system to store them.': '<0>Per ora, conserva fuori da Thoth ciò che ti serve davvero, come le relazioni e i verbali.</0> Thoth è uno strumento che aiuta a scriverli più facilmente. Non è mai stato pensato come sistema per conservarli.',
+  'To a Mac, use AirDrop. To Windows, use the app Link to Windows, or a USB stick through the app Files. With only a cable, Windows can’t see this file. If the file has to go through e-mail or a cloud service, set a password first, because it then leaves your own devices.': 'Verso un Mac usa AirDrop. Verso Windows usa l’app Collegamento a Windows, oppure una chiavetta USB con l’app File. Con il solo cavo, Windows non vede questo file. Se il file deve passare per e-mail o per un servizio cloud, imposta prima una password, perché allora lascia i tuoi dispositivi.',
 };

@@ -305,14 +305,14 @@ const stored = [
 ];
 
 const contexts = [];
-async function open({ agreed = true, asked = true, models = true, filled = true, ready = true, settings = {}, dark = false, width = 1360, height = 850, gpu = true, phone = false, bypassCSP = false } = {}) {
+async function open({ agreed = true, asked = true, models = true, filled = true, ready = true, settings = {}, dark = false, width = 1360, height = 850, gpu = true, phone = false, bypassCSP = false, now = '2026-12-15T11:48:00+01:00' } = {}) {
   const context = await browser.newContext({
     viewport: { width, height }, deviceScaleFactor: 2, locale: 'en-GB', timezoneId: 'Europe/Amsterdam', colorScheme: dark ? 'dark' : 'light',
     permissions: ['microphone', 'clipboard-read', 'clipboard-write'], acceptDownloads: true, bypassCSP,
     ...(phone && { userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.0 Mobile/15E148 Safari/604.1', isMobile: true, hasTouch: true }),
   });
   contexts.push(context);
-  await context.addInitScript(pretend, { now: Date.parse('2026-12-15T11:48:00+01:00'), gpu });
+  await context.addInitScript(pretend, { now: Date.parse(now), gpu });
   const page = await context.newPage();
   page.on('pageerror', (error) => console.error('In the page:', error.message));
   await page.goto(home);
@@ -771,13 +771,6 @@ if (wants('dark')) {
   await picture(page, 'dark');
 }
 
-if (wants('phone-send')) {
-  const { page } = await open({ phone: true, width: 390, height: 844 });
-  await page.click('#sendAll');
-  await settle(page);
-  await picture(page, 'phone-send');
-}
-
 if (wants('ask-all')) {
   const { page } = await open();
   await page.click('#libraryOpen');
@@ -870,21 +863,23 @@ if (wants('languages')) {
   await picture(page, 'languages');
 }
 
-if (wants('phone', 'phone-recording', 'phone-stopped')) {
-  const { page } = await open({ phone: true, ready: false, width: 390, height: 780 });
-  await page.evaluate(() => Object.defineProperty(navigator, 'wakeLock', { value: { request: async () => Object.assign(new EventTarget(), { release: async () => {} }) } }));
-  await picture(page, 'phone');
-  await page.click('#record');
-  await page.waitForTimeout(5000);
-  await page.click('#mark');
-  await page.waitForTimeout(4000);
-  await picture(page, 'phone-recording');
-  await page.click('#recordStop');
-  await page.waitForSelector('#sendOne', { state: 'visible' });
-  await page.waitForTimeout(500);
-  await picture(page, 'phone-stopped');
-}
-if (wants('batch', 'match')) {
+if (wants('phone', 'phone-recording', 'phone-stopped', 'phone-send', 'phone-import', 'phone-imported', 'batch', 'match', 'matched')) {
+  // The way from a phone to a computer, with the real files in between
+  const share = () => {
+    Object.defineProperty(navigator, 'wakeLock', { value: { request: async () => Object.assign(new EventTarget(), { release: async () => {} }) } });
+    navigator.canShare = () => true;
+    navigator.share = async ({ files }) => (globalThis.shared = { name: files[0].name, bytes: [...new Uint8Array(await files[0].arrayBuffer())] });
+  };
+  const send = async (page, name) => {
+    await page.click('#sendOne');
+    await page.waitForFunction(() => /^(Share|Save) the file$/.test(document.getElementById('exportStart').textContent));
+    await settle(page);
+    if (name) await picture(page, name);
+    await page.click('#exportStart');
+    await page.waitForFunction(() => globalThis.shared);
+    const { name: file, bytes } = await page.evaluate(() => globalThis.shared);
+    return { name: file, mimeType: 'application/zip', buffer: Buffer.from(bytes) };
+  };
   // A whiteboard, as if photographed
   const board = (page, lines) => page.evaluate(async (list) => {
     const canvas = document.createElement('canvas');
@@ -901,30 +896,67 @@ if (wants('batch', 'match')) {
     });
     const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg'));
     return [...new Uint8Array(await blob.arrayBuffer())];
-  }, lines).then((bytes) => Buffer.from(bytes));
-  if (wants('batch')) {
+  }, lines).then((bytes) => ({ name: 'image.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(bytes) }));
+  const LINES = ['Launch: 1 February', 'Search < 1 second', 'Test server Thursday', 'Five pages left'];
+
+  if (wants('phone', 'phone-recording', 'phone-stopped', 'phone-send', 'phone-import', 'phone-imported')) {
     const { page } = await open({ phone: true, ready: false, width: 390, height: 780 });
+    await page.evaluate(share);
+    await page.evaluate(async () => (await import('./archive.js')).setOptions({ signer: 'Sanne’s phone' }));
+    await picture(page, 'phone');
+    await page.click('#record');
+    await page.waitForTimeout(7000);
+    await page.setInputFiles('#cameraFile', await board(page, LINES));
+    await page.waitForTimeout(5000);
+    await page.click('#mark');
+    await page.waitForTimeout(12000);
+    await picture(page, 'phone-recording');
+    await page.click('#recordStop');
+    await page.waitForSelector('#sendOne', { state: 'visible' });
+    await page.waitForTimeout(500);
+    await picture(page, 'phone-stopped');
+    const file = await send(page, 'phone-send');
+    if (wants('phone-import', 'phone-imported')) {
+      const { page: computer } = await open({ filled: false, height: 1150 });
+      await computer.click('#libraryOpen');
+      await computer.setInputFiles('#importFile', file);
+      await computer.waitForSelector('#importDialog[open]');
+      await settle(computer);
+      await picture(computer, 'phone-import', { part: '#importDialog', pad: 24 });
+      await computer.click('#importYes');
+      await computer.waitForTimeout(6000); // The stand-in stops at part 4
+      await computer.evaluate(() => (document.querySelectorAll('dialog[open]').forEach((dialog) => dialog.close()), document.querySelectorAll('#originalNote button:last-child').forEach((button) => button.click())));
+      await computer.evaluate(() => (document.querySelector('#transcript').parentElement.scrollTop = 0, document.querySelector('#transcript > p').scrollIntoView()));
+      await settle(computer, 700);
+      await picture(computer, 'phone-imported', { part: 'main' });
+    }
+  }
+  if (wants('batch', 'match', 'matched')) {
+    const { page } = await open({ phone: true, ready: false, filled: false, width: 390, height: 780, now: '2026-12-15T10:00:20+01:00' });
+    await page.evaluate(share);
     await page.click('#takePhotos');
     await page.click('#markNow');
     await page.fill('.moment input', 'Budget for the test server');
     await page.locator('.moment input').blur();
-    await page.setInputFiles('#cameraFile', { name: 'image.jpg', mimeType: 'image/jpeg', buffer: await board(page, ['Launch: 1 February', 'Search < 1 second', 'Test server Thursday', 'Five pages left']) });
+    await page.setInputFiles('#cameraFile', await board(page, LINES));
     await page.waitForSelector('#transcript figure img');
     await page.evaluate(() => scrollTo(0, 0));
     await settle(page, 500);
     await picture(page, 'batch');
-  }
-  if (wants('match')) {
-    const { page, ids } = await open();
-    await page.evaluate(async (id) => {
-      const { get } = await import('./meetings.js');
-      const { importBatch } = await import('./library.js');
-      const at = get(id).at + 10000;
-      importBatch({ meeting: { id: 'batch', batch: true, at, marks: [{ at: 40 }] }, documents: [5, 30, 55].map((time) => ({ name: `${time}.jpg`, added: at + time * 1000, at: time })) });
-    }, ids[0]);
-    await page.waitForSelector('#matchDialog', { state: 'visible' });
-    await settle(page, 500);
-    await picture(page, 'match', { part: '#matchDialog', pad: 24 });
+    const file = await send(page);
+    const { page: computer } = await open();
+    await computer.click('#libraryOpen');
+    await computer.setInputFiles('#importFile', file);
+    await computer.waitForSelector('#matchDialog[open]');
+    await settle(computer, 500);
+    await picture(computer, 'match', { part: '#matchDialog', pad: 24 });
+    await computer.click('#matchYes');
+    await computer.waitForSelector('#transcript figure img');
+    await computer.waitForTimeout(700);
+    await computer.evaluate(() => document.querySelectorAll('dialog[open]').forEach((dialog) => dialog.close()));
+    await computer.evaluate(() => document.querySelector('#transcript figure').scrollIntoView({ block: 'center' }));
+    await settle(computer, 700);
+    await picture(computer, 'matched', { part: 'main' });
   }
 }
 if (wants('off-record')) {

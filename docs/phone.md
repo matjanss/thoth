@@ -2,6 +2,8 @@
 
 [Contents](README.md) · Previous: [Privacy and proof](privacy.md) · Next: [Extras](extras.md)
 
+On a phone, Thoth is a pocket recorder. **[The walk-through](pocket-recorder.md) shows every step with pictures**, from recording and taking photos to the transcript on your computer. This page has the details.
+
 <img src="images/phone.webp" width="250" alt="The first screen on a phone"> <img src="images/phone-recording.webp" width="250" alt="Recording on a phone"> <img src="images/phone-stopped.webp" width="250" alt="A recording on a phone, after stopping">
 
 A phone or tablet records, and the computer is where you work.
@@ -9,7 +11,7 @@ A phone or tablet records, and the computer is where you work.
 ![The phone puts a recording or photos in one file, and you bring that to your computer](diagrams/phone.svg)
 
 - **Record** works at once, without downloading a model. While it runs you have **Mark**, **Take a photo**, **Pause**, **Add a photo** and **Stop recording**.
-- **After stopping**, nothing happens by itself. **Send to computer** puts the recording, marks and photos in one file, which you share with AirDrop or a cable. On Android, it goes to the Downloads folder, and you bring it over with Quick Share or a cable. On the computer, drop it on Thoth, which then writes the transcript.
+- **After stopping**, nothing happens by itself. **Send to computer** puts the recording, marks and photos in one file, which you [bring to your computer](pocket-recorder.md#bring-the-file-to-your-computer). On an iPhone the share menu opens. On Android, the file goes to the Downloads folder. On the computer, drop it on Thoth, which then writes the transcript.
 - **Transcribe here** is still possible, but slow, and it can fail on an iPhone. The recording is kept first, so it stays if that happens.
 - **On a recording** you can play it, rename it, add photos and notes at the marks, and read the transcript if there is one.
 
@@ -25,25 +27,13 @@ A phone keeps the last 20 recordings. Older ones that you haven't sent yet stay 
 
 ## Sending it to your computer
 
-<img src="images/phone-send.webp" width="250" alt="Sending meetings to a computer">
-
-1. On the phone, press **Send to computer**, and share or save the file.
-2. Bring it over: with AirDrop to a Mac, with Quick Share from Android to Windows, or with a cable. By e-mail or cloud, set a password first, because the file then leaves your own devices.
-3. On the computer, drop the file on Thoth, or press **Recordings > Add from file**.
+This is in the walk-through: [send it](pocket-recorder.md#4-send-it), [bring the file over](pocket-recorder.md#bring-the-file-to-your-computer) with AirDrop, Quick Share, a cable or a USB stick, and [import it](pocket-recorder.md#5-import-it-on-the-computer).
 
 When you add a recording from a phone to Thoth on a computer, it starts writing the transcript by itself. If you add several, they go one by one. The next one waits while you type, play sound or record. **Stop** also stops the ones that wait. The recordings in your folder with copies don't start by themselves.
 
 ## Photos from your phone, for a recording on your computer
 
-<img src="images/batch.webp" width="250" alt="Photos and a mark on a phone">
-
-Your computer records the meeting, and you take photos with your phone. They find their place by the time they were taken:
-
-1. On the phone, press **Take photos**, and then **Take a photo** or **Mark this moment** as often as you like. Nothing is recorded. **Add a photo** adds earlier ones from the phone's own camera.
-2. After the meeting, press **Send to computer**, and bring the one file over with AirDrop, Quick Share or a cable.
-3. Drop the file anywhere on Thoth. It shows which meeting was recorded at that time and how much fits. Press **Add to this meeting**, or choose another one.
-
-![Thoth found the meeting that the photos belong to](images/match.webp)
+Your computer records the meeting, and you take photos with your phone. They find their place by the time they were taken. See [the steps](pocket-recorder.md#b-the-computer-records-and-the-phone-takes-the-photos).
 
 What was made before or after the recording goes at the end. If you send the same batch again, only what is new is added. With **Keep apart**, the photos stay in the list, and you can add them to a meeting later. Do that too if the computer is still recording.
 

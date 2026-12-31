@@ -16,8 +16,8 @@
 <rect x="400" y="110" width="200" height="130" rx="9" fill="#fff4d6" stroke="#c99a2e" stroke-width="1.4"/>
 <text x="500.0" y="154.5" font-size="14" fill="#10211f" font-weight="700" text-anchor="middle">One file</text>
 <text x="500.0" y="172.5" font-size="12.5" fill="#5f4a10" font-weight="400" text-anchor="middle">you bring it over yourself:</text>
-<text x="500.0" y="189.5" font-size="12.5" fill="#5f4a10" font-weight="400" text-anchor="middle">AirDrop, Quick Share</text>
-<text x="500.0" y="206.5" font-size="12.5" fill="#5f4a10" font-weight="400" text-anchor="middle">or a cable</text>
+<text x="500.0" y="189.5" font-size="12.5" fill="#5f4a10" font-weight="400" text-anchor="middle">AirDrop, Quick Share,</text>
+<text x="500.0" y="206.5" font-size="12.5" fill="#5f4a10" font-weight="400" text-anchor="middle">a cable or a USB stick</text>
 <path d="M296 112 L350 112 L350 150 L398 150" fill="none" stroke="#0b665d" stroke-width="2" stroke-linejoin="round" marker-end="url(#go)"/>
 <path d="M296 236 L350 236 L350 200 L398 200" fill="none" stroke="#0b665d" stroke-width="2" stroke-linejoin="round" marker-end="url(#go)"/>
 <text x="500" y="268" font-size="12.5" fill="#516662" font-weight="600" text-anchor="middle">Send to computer</text>

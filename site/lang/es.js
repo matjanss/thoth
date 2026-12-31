@@ -809,7 +809,6 @@ export default {
   'Password': 'Contraseña',
   'The same password again': 'La misma contraseña otra vez',
   'With a password, the file is encrypted and only Thoth can open it. Nobody can recover it if you forget the password.': 'Con una contraseña, el archivo se cifra y solo Thoth puede abrirlo. Nadie puede recuperarlo si olvidas la contraseña.',
-  'To a Mac, use AirDrop. To Windows, use a cable. If the file has to go through e-mail or a cloud service, set a password first, because it then leaves your own devices.': 'Para un Mac, usa AirDrop. Para Windows, usa un cable. Si el archivo tiene que pasar por correo o por un servicio en la nube, pon antes una contraseña, porque entonces sale de tus propios dispositivos.',
   'What has to be in it': 'Qué tiene que contener',
   'Save': 'Guardar',
   'Open': 'Abrir',
@@ -1235,4 +1234,5 @@ export default {
   'Thoth is an early beta version': 'Thoth es una versión beta temprana',
   'Parts of it may change or stop working. Meetings you have recorded will probably not be affected by future changes, but there is no guarantee.': 'Algunas partes pueden cambiar o dejar de funcionar. Es probable que los cambios futuros no afecten a las reuniones que has grabado, pero no hay garantía.',
   '<0>For the time being, keep what you really need outside Thoth, such as your reports and meeting minutes.</0> Thoth is a tool that makes it easier to write them. It was never designed as a system to store them.': '<0>Por ahora, guarda fuera de Thoth lo que de verdad necesites, como tus informes y actas.</0> Thoth es una herramienta para escribirlos con más facilidad. Nunca se diseñó como un sistema para guardarlos.',
+  'To a Mac, use AirDrop. To Windows, use the app Link to Windows, or a USB stick through the app Files. With only a cable, Windows can’t see this file. If the file has to go through e-mail or a cloud service, set a password first, because it then leaves your own devices.': 'Para un Mac, usa AirDrop. Para Windows, usa la app Enlace a Windows, o una memoria USB con la app Archivos. Solo con un cable, Windows no ve este archivo. Si el archivo tiene que pasar por correo o por un servicio en la nube, pon antes una contraseña, porque entonces sale de tus propios dispositivos.',
 };

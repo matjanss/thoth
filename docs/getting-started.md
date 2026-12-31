@@ -8,7 +8,7 @@
 | --- | --- |
 | Windows | Edge or Chrome. Firefox works too, with limits |
 | Mac | Edge or Chrome. Firefox (Apple silicon) and Safari (macOS 26 or later) work too, with limits |
-| Phone or tablet | Safari or Chrome, as a [recorder](phone.md) |
+| Phone or tablet | Safari or Chrome, as a [pocket recorder](pocket-recorder.md) |
 
 Thoth uses the graphics chip of your computer through WebGPU, a feature of current browsers. Without it, transcribing would be far too slow, so Thoth then says that it can't work:
 

@@ -638,9 +638,9 @@ export function exportMeetings(ids) {
       const chosenNow = choice;
       try {
         const before = some.map((id) => meetings.get(id)).filter(Boolean);
-        const share = $('exportFor').value === 'share';
-        const whole = $('exportSound').checked && $('exportDocuments').checked && !share;
-        const made = await archive.pack(some, { sound: $('exportSound').checked, documents: $('exportDocuments').checked, share, password });
+        const forOthers = $('exportFor').value === 'share';
+        const whole = $('exportSound').checked && $('exportDocuments').checked && !forOthers;
+        const made = await archive.pack(some, { sound: $('exportSound').checked, documents: $('exportDocuments').checked, share: forOthers, password });
         if (isPhone && chosenNow !== choice) $('exportStatus').textContent = '';
         else if (isPhone) {
           ready = { ...made, before, whole };

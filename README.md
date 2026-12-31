@@ -29,7 +29,7 @@
 | ✨ **Summaries on your laptop** | Notes, decisions, action items and a mind map, written by a model on your own computer, if it has enough memory |
 | 💬 **Answers questions** | About one meeting or all of them, with the time where it was said |
 | 🤫 **Off the record** | One key, and nothing is recorded until you press it again |
-| 📱 **Phone in your pocket** | Record or take photos with your phone, and work on your computer |
+| 📱 **Pocket recorder on your phone** | iPhone or Android. Record a meeting or photograph the whiteboard, and let your computer do the rest. [See how](#a-pocket-recorder-on-your-phone) |
 | 📄 **Minutes in your format** | Word, PDF or OpenDocument, with the photos of the whiteboard |
 | 🔎 **Finds it again** | Search in everything that was said, with tags, categories and documents |
 | 🔐 **Encrypted if you want** | With a password and a recovery key, in an open format |
@@ -42,6 +42,22 @@
 ![Record, let Thoth write the transcript, check it, get a summary, and keep the report outside Thoth](docs/diagrams/overview.svg)
 
 ![A summary with decisions and action items, and the time of each passage](docs/images/summary.webp)
+
+## A pocket recorder on your phone
+
+No laptop on the table? Open the same page on your phone. It records at once, with nothing to download, and takes photos of the whiteboard along the way.
+
+<p align="center">
+  <img src="docs/images/phone.webp" width="230" alt="The first screen on a phone, with one big button to record"> &nbsp;
+  <img src="docs/images/phone-recording.webp" width="230" alt="Recording on a phone, with a mark and a photo"> &nbsp;
+  <img src="docs/images/phone-stopped.webp" width="230" alt="The recording, ready to send to a computer">
+</p>
+
+Send the file to your computer, for example with AirDrop or Quick Share, and drop it on Thoth. It writes the transcript, with every photo at the moment you took it:
+
+![The phone puts a recording or photos in one file, and you bring that to your computer](docs/diagrams/phone.svg)
+
+**[Walk-through: from phone to computer](docs/pocket-recorder.md)** shows every step.
 
 ## Every meeting in its place
 
@@ -76,7 +92,7 @@ Thoth has mostly been tested in Chromium, the basis of Edge and Chrome. **[What 
 2. Read the security and privacy notice, choose where to keep your meetings, and press **Download**. It is 450 to 630 MB, once.
 3. Press **Record**, and start talking.
 
-The **[manual](docs/README.md)** has the rest: [browsers](docs/browsers.md), [recording a call](docs/recording.md), [correcting speakers](docs/transcript.md), [summaries](docs/summaries.md), [saving and moving meetings](docs/files.md), [using your phone](docs/phone.md), [privacy](docs/privacy.md) and [what to do when something goes wrong](docs/problems.md).
+The **[manual](docs/README.md)** has the rest: [browsers](docs/browsers.md), [recording a call](docs/recording.md), [correcting speakers](docs/transcript.md), [summaries](docs/summaries.md), [saving and moving meetings](docs/files.md), [using your phone as a pocket recorder](docs/pocket-recorder.md), [privacy](docs/privacy.md) and [what to do when something goes wrong](docs/problems.md).
 
 > The models make mistakes, so check names, numbers and decisions against the audio. See [what has and hasn't been tested](docs/problems.md#what-has-and-hasnt-been-tested).
 

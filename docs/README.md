@@ -47,7 +47,7 @@ Press [Record](recording.md), or drop a file. [Check the names and the words](tr
 7. [Files and copies](files.md): a copy of every meeting, passwords, minutes in Word or PDF, open formats
 8. [Where your data is](storage.md): keeping everything in a folder, encryption with a recovery key, and what takes up space
 9. [Privacy and proof](privacy.md): automatic clean-up, taking out names, signatures, the receipt
-10. [On a phone](phone.md): recording, taking photos, and bringing both to your computer
+10. [On a phone](phone.md): the pocket recorder. Start with the **[walk-through](pocket-recorder.md)**: recording, taking photos, and bringing both to your computer, step by step
 11. [Extras](extras.md): bingo, the price of a meeting, and other fun
 12. [All settings](settings.md)
 13. [Problems and limits](problems.md)

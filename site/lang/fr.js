@@ -809,7 +809,6 @@ export default {
   'Password': 'Mot de passe',
   'The same password again': 'Le même mot de passe encore une fois',
   'With a password, the file is encrypted and only Thoth can open it. Nobody can recover it if you forget the password.': 'Avec un mot de passe, le fichier est chiffré et seul Thoth peut l’ouvrir. Personne ne peut le récupérer si vous oubliez le mot de passe.',
-  'To a Mac, use AirDrop. To Windows, use a cable. If the file has to go through e-mail or a cloud service, set a password first, because it then leaves your own devices.': 'Vers un Mac, utilisez AirDrop. Vers Windows, utilisez un câble. Si le fichier doit passer par e-mail ou par un service cloud, définissez d’abord un mot de passe, car il quitte alors vos propres appareils.',
   'What has to be in it': 'Ce qu’il doit contenir',
   'Save': 'Enregistrer',
   'Open': 'Ouvrir',
@@ -1235,4 +1234,5 @@ export default {
   'Thoth is an early beta version': 'Thoth est une version bêta précoce',
   'Parts of it may change or stop working. Meetings you have recorded will probably not be affected by future changes, but there is no guarantee.': 'Certaines parties peuvent changer ou cesser de fonctionner. Les réunions que vous avez enregistrées ne seront probablement pas touchées par les changements à venir, mais ce n’est pas garanti.',
   '<0>For the time being, keep what you really need outside Thoth, such as your reports and meeting minutes.</0> Thoth is a tool that makes it easier to write them. It was never designed as a system to store them.': '<0>Pour le moment, conservez en dehors de Thoth ce dont vous avez vraiment besoin, comme vos rapports et vos comptes rendus.</0> Thoth est un outil qui aide à les rédiger plus facilement. Il n’a jamais été conçu comme un système pour les conserver.',
+  'To a Mac, use AirDrop. To Windows, use the app Link to Windows, or a USB stick through the app Files. With only a cable, Windows can’t see this file. If the file has to go through e-mail or a cloud service, set a password first, because it then leaves your own devices.': 'Vers un Mac, utilisez AirDrop. Vers Windows, utilisez l’app Lien avec Windows, ou une clé USB avec l’app Fichiers. Avec un simple câble, Windows ne voit pas ce fichier. Si le fichier doit passer par e-mail ou par un service cloud, définissez d’abord un mot de passe, car il quitte alors vos propres appareils.',
 };
