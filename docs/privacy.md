@@ -44,6 +44,12 @@ The file in your archive folder is updated too, and gets a name without the titl
 
 This can't be undone. Finding names is a guess: untick what isn't a person, and add who is missing. What someone says can still show who they are, so the result is *pseudonymous*, not certainly anonymous.
 
+### When you copy text for an AI service
+
+**Replace the names I gave** does the same for text that you [take to another AI service](summaries.md), also for questions about several meetings. It includes the names under **Names that are always taken out** in **Settings > Privacy**. Other ways to write a name are found too: *Jan's* and *Jans*, *JAN*, *Zoë* and *Zoe*.
+
+If words in the text still look like names, Thoth lists them before it copies, and you choose **Go on** or **Not now**. This is a guess, and a name that nobody filled in can be missed. Read the text before you pass it on.
+
 ## Signatures
 
 Thoth signs every recording as soon as it ends, and every file it saves. So you can see later whether anything was changed.
@@ -54,12 +60,12 @@ Thoth signs every recording as soon as it ends, and every file it saves. So you 
 
 On the same tab, **Check this recording** does the same for the audio in Thoth.
 
-**What a signature proves:** the files are the same as when they were signed, by the browser that has this key.
+**What a signature proves:** the files are the same as when they were signed, by the browser that has this key. A file that was added to the ZIP later counts as a change. Thoth refuses a ZIP that holds a file twice.
 
 **What it doesn't prove:** the time and the name. They come from the computer itself, and nobody else confirms them.
 
 - **For the time:** press **Copy proof** on the day of the meeting, and send that text to the people who were there. It holds the title, date and length, and a unique code of the recording, and nothing that was said. They can confirm later that this recording existed then.
-- **For the name:** every Thoth has its own key, with a short code under **Settings > Privacy > Signing**. When you add a file from someone else, compare the code with theirs, and switch on *I recognise this key*. From then on Thoth names them.
+- **For the name:** every Thoth has its own key, with a short code under **Settings > Privacy > Signing**. When you add a file from someone else, compare the code with theirs, and switch on *I recognise this key*. From then on Thoth names them. If files come from several people, each key has its own switch.
 
 The ZIP file also holds instructions to check it without Thoth, in `signature/how-to-check.txt`.
 

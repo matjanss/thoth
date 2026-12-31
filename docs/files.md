@@ -31,7 +31,7 @@ With several meetings in one file, each has its own folder. One file can hold 4 
 Thoth asks for whom the file is:
 
 - **For me: everything.** That is also your agenda, notes, marks, questions with their answers, tags, and earlier versions of the text.
-- **For someone else: without my own notes.** This holds the transcript as it is now, the summary, and the audio, documents and photos if you want them. The audio still has everything that was said.
+- **For someone else: without my own notes.** This holds the transcript as it is now, the summary, and the audio, documents and photos if you want them. The audio still has everything that was said. The name of the audio file that you once opened is left out.
 
 ### File names
 
@@ -80,7 +80,12 @@ Press **Add from file** under Recordings, or drop the file on the window. Thoth 
 
 <img src="images/add-from-file.webp" width="560" alt="Adding a meeting from a file">
 
-A meeting that you already have is skipped, unless the one in the file is newer. For the switch *I recognise this key*, see [Signatures](privacy.md#signatures).
+A meeting that you already have is skipped, unless the one in the file is newer. Then you choose:
+
+- **Add as a separate copy:** your own meeting stays as it is. Thoth suggests this, unless this browser signed the file itself.
+- **Replace with the one in the file:** what the file doesn't hold, such as your audio, notes and documents, stays.
+
+For the switch *I recognise this key*, see [Signatures](privacy.md#signatures).
 
 A recording from a phone is transcribed by itself. See [On a phone](phone.md).
 

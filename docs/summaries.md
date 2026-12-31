@@ -88,7 +88,7 @@ This works for summaries that Thoth wrote itself, not for those from an external
 Thoth has no link with any service, and never asks for an account. It prepares the text, and you take it there:
 
 1. Check that you may share this meeting. The other company may store the text, read it or use it.
-2. Switch on **Replace the names I gave** if the service doesn't need to know who is who. Names that people say aloud stay in the text, and so do names in documents that go along.
+2. Switch on **Replace the names I gave** if the service doesn't need to know who is who. This covers everything that goes along: the transcript, your notes, the agenda, documents, your own instructions and questions. See [When you copy text for an AI service](privacy.md#when-you-copy-text-for-an-ai-service).
 3. Press **Copy instructions and transcript** and paste it, or press **Download as a file** and upload that. With a file, also type: “Follow the instructions in this file.”
 
 This also works with an AI service that your own organisation runs. The answer doesn't come back to Thoth by itself. You can keep it with the meeting as a [document](recordings.md#documents).

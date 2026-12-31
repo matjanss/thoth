@@ -47,10 +47,6 @@ Thoth turns a meeting into a transcript that says who said what, and into a summ
 14. [Architecture](architecture.md): how the parts work together, what is stored where, and **exactly what does and doesn't go over the internet**
 15. [Development](development.md): running it yourself, publishing, and the software it uses
 
-**The dev version**
-
-16. [New in dev](new-in-dev.md): what the dev version has on top of this manual
-
 ## In short
 
 - Audio, transcripts, names, summaries and documents are not sent anywhere. Thoth contacts two places: GitHub, which hosts the page, and Hugging Face, for the models, after you agree.

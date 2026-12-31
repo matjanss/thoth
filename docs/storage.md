@@ -17,6 +17,7 @@ Only in Edge and Chrome, on a computer. Press **Keep everything in a folder…**
 <img src="images/storage-folder.webp" width="640" alt="The same settings, with everything in a folder">
 
 - **If the browser's data is cleared**, or on another computer: press the same button and choose the same folder. Everything is there again, with your settings, and without downloading the models.
+- **If the folder has other settings for [automatic clean-up](privacy.md#automatic-clean-up) than you have**, Thoth shows them, says what they would remove right away, and asks. Until you agree, your own stay.
 - **The browser can ask permission** when you open Thoth. Choose to allow it on every visit, if it offers that. With **Go on without it** you can record straight away. That recording goes to the folder the next time you open it.
 - **If the folder can't be reached**, for example because its disk was taken out, what you do is kept in the browser and goes to the folder later. Thoth says so in the side panel.
 - **Moving the folder:** close Thoth, move the folder that has *Thoth data* in it, open Thoth, and press **Choose the folder again**.

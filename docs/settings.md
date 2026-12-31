@@ -79,7 +79,7 @@ Names and terms that Thoth should write your way. See [Your own word list](trans
 | Setting | At first | |
 | --- | --- | --- |
 | **Remove personal data** | Off | See [Automatic clean-up](privacy.md#automatic-clean-up) |
-| **Names that are always taken out** | Empty | Used by the clean-up and by *Remove names* |
+| **Names that are always taken out** | Empty | Used by the clean-up, by *Remove names* and by *Replace the names I gave* |
 | **Also take out other words that look like a name** | On | Only for the automatic clean-up |
 | **When everything goes, also remove the file in your folder** | Off | Only in Edge and Chrome |
 | **Your name or that of this computer** | Empty | Is part of every signature you make from then on |

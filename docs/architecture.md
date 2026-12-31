@@ -90,20 +90,20 @@ It isn't only a promise in the code. There are four layers:
 ![A download needs your yes, and then the guard opens for that download only. All other addresses are refused.](diagrams/guards.svg)
 
 1. **The question.** Every download from another site goes through one function, `askFirst()` in [`app.js`](../site/app.js). The answer is not remembered.
-2. **The guard in the workers.** [`net.js`](../site/net.js) replaces the browser's own `fetch` before anything else in the workers with models is loaded, so also before the libraries. It throws an error for every other site, and the other ways to open a connection are removed there. Only while an allowed download lasts does it let requests to `huggingface.co` through. If a stored model turns out to be incomplete, Thoth therefore asks again instead of quietly downloading it.
-3. **The rule in the page.** A Content Security Policy at the top of [`index.html`](../site/index.html) makes the browser itself refuse connections, scripts, forms and embedded pages from anywhere else than Thoth's own site. The page itself can't contact Hugging Face either.
-4. **The rule in the workers.** A worker doesn't follow the rule of the page, so [`sw.js`](../site/sw.js) gives it one of its own: only Thoth's own site, and for the workers with models also `huggingface.co` and `*.hf.co`. It also forbids other sites to show Thoth inside a page of theirs. This works once the copy for offline use is there, a few seconds after the first visit.
+2. **The guard in the workers.** [`net.js`](../site/net.js) replaces the browser's own `fetch` before anything else in the workers with models is loaded, so also before the libraries. It throws an error for every other site, and the other ways to open a connection are removed there. Only while an allowed download lasts does it let requests to `huggingface.co` through, and only for files of the models in [`models.js`](../site/models.js), in one fixed version and with nothing sent along. If a stored model turns out to be incomplete, Thoth therefore asks again instead of quietly downloading it.
+3. **The rule in the page.** A Content Security Policy at the top of [`index.html`](../site/index.html) makes the browser itself refuse connections, scripts, forms and embedded pages from anywhere else than Thoth's own site. The page itself can't contact Hugging Face either. It also refuses to turn text into code (Trusted Types), in browsers that know that rule.
+4. **The rule in the workers.** A worker doesn't follow the rule of the page, so [`sw.js`](../site/sw.js) gives it one of its own: only Thoth's own site, and for the workers with models also the folder of the models on `huggingface.co`, and `*.hf.co`. No worker starts before this rule is there, except in a browser that doesn't allow it, for example in a private window. It also forbids other sites to show Thoth inside a page of theirs, and [`start.js`](../site/start.js) refuses that too.
 
-One way out remains for hostile code *in the page itself*: WebRTC, the technique for video calls. Thoth removes it, but such code can get it back, and browsers have no rule to forbid it. We found no way to get such code into the page.
+Two ways out remain for hostile code *in the page itself*. It could open another address, with text in it. And it could use WebRTC, the technique for video calls: Thoth removes that, but such code can get it back. Browsers have no rule to forbid either. We found no way to get such code into the page.
 
 Links are ordinary links: they open when you click them.
 
 ## What you have to trust
 
 - **The code that is served.** The page comes from GitHub at every visit with a connection. Whoever can change this repository can change what Thoth does. The code is public and is served as it is here. Publishing only fills in a version name.
-- **The addresses that are allowed.** The policy lets the workers with models reach Thoth's own site and Hugging Face. That Thoth sends nothing about you there is a matter of the code, not of the policy.
+- **The addresses that are allowed.** The policy lets the workers with models reach Thoth's own site and the models on Hugging Face. That Thoth sends nothing about you there is a matter of the code, not of the policy.
 - **The libraries.** Transformers.js, ONNX Runtime and LAME are served by Thoth's own site, in fixed versions with a fixed checksum. See [`get-libraries.sh`](../scripts/get-libraries.sh).
-- **The models.** They are data, and can't use the network by themselves. The summary models have a fixed version. The speech and speaker models are the latest version at the moment of the download.
+- **The models.** They are data, and can't use the network by themselves. Each has a fixed version. Thoth doesn't check their content after the download.
 - **The computer.** Thoth doesn't encrypt its storage. Anyone who can use your account on this computer can open Thoth and read your meetings. Disk encryption and locking your screen protect them.
 
 An organisation that wants more certainty can put the files on a web server of its own. Then only the models still come from Hugging Face.
@@ -116,7 +116,7 @@ An organisation that wants more certainty can put the files on a web server of i
 | --- | --- | --- |
 | The page | `index.html`, `style.css`, `app.js`, `library.js` | Everything you see. Starts the rest |
 | Archive | `meetings.js`, `archive.js`, `recordings.js`, `labels.js`, `documents.js`, `privacy.js`, `merge.js`, `merge-meetings.js` | Storing, searching, tagging, cleaning up and merging |
-| Storage | `storage.js`, `home.js`, `home-door.js`, `home-settings.js`, `model-files.js`, `moving.js` | What takes up space, and keeping everything in a folder |
+| Storage | `storage.js`, `home.js`, `home-door.js`, `home-settings.js`, `shelf-items.js`, `model-files.js`, `moving.js` | What takes up space, and keeping everything in a folder |
 | Recording | `audio.js`, `tap.js`, `live.js`, `quiet.js`, `desk.js`, `agenda.js`, `notes.js`, `floating.js` | Microphone and call, the text while recording, silence, and the agenda and notes next to it |
 | Text and summary | `words.js`, `moments.js`, `photos.js`, `kinds.js`, `summary-kinds.js`, `mindmap.js`, `parked.js`, `brief.js`, `ask.js`, `ask-all.js` | Corrections, marks, photos, kinds of summary, and questions |
 | Languages | `i18n.js`, `lang/` | The interface in six languages |
@@ -125,7 +125,7 @@ An organisation that wants more certainty can put the files on a web server of i
 | MP3 worker | `mp3.js`, `mp3-worker.js` | Makes the MP3 |
 | Files | `package.js`, `zip.js`, `lock.js`, `seal.js`, `hash.js`, `folder.js`, `minutes.js`, `word.js`, `opendocument.js`, `map-files.js` | ZIP files, passwords, signatures, the archive folder, minutes and open formats |
 | Receipt | `witness.js`, `receipt.js` | Counts what Thoth contacts |
-| Network | `net.js`, `engine.js`, `sw.js` | The guard, the stored models and the offline copy |
+| Network | `net.js`, `shut.js`, `trusted.js`, `engine.js`, `sw.js` | The guard, the start of the workers, the stored models and the offline copy |
 
 A worker runs next to the page, so the page stays usable during heavy work. There are two workers for models, because ending one is the only sure way to get its memory back. The speech models leave memory before a summary model loads, and the other way round.
 
