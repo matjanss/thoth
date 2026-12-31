@@ -22,6 +22,7 @@
     <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></symbol>
     <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6.5" y="6.5" width="11" height="11" rx="1.5" fill="currentColor"/></symbol>
     <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 6.5A1.5 1.5 0 0 1 4.5 5H9l2 2.5h8.5A1.5 1.5 0 0 1 21 9v8.5a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"/></symbol>
     <symbol id="i-file" viewBox="0 0 24 24"><path d="M4 18.5v-12a1 1 0 0 1 1-1h4.5l2 2.5H19a1 1 0 0 1 1 1v9.5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1z"/></symbol>
     <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M15 9V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h3"/></symbol>
     <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 4v11M7.5 11l4.5 4.5 4.5-4.5M5 20h14"/></symbol>
@@ -175,7 +176,7 @@
       <p id="emptyNote" role="status"></p>
       <div id="setup" class="notice" hidden>
         <span id="setupText" class="grow"></span>
-        <button id="setupOpen" type="button">Set up</button>
+        <button id="setupOpen" type="button">Download</button>
       </div>
       <p class="promise"><svg class="icon" aria-hidden="true"><use href="#i-lock"/></svg><span>Everything happens on this computer. Your audio is not uploaded, and Thoth asks before it contacts another site.</span></p>
     </section>
@@ -640,11 +641,6 @@
           <div id="phoneLanguage" class="pair only-phone"></div>
           <label class="field">Speech model <select id="speech"></select></label>
           <p id="speechHint" class="muted"></p>
-          <div id="modelStatus" class="row">
-            <p id="modelText" class="grow" role="status">Checking for the speech models…</p>
-            <button id="loadModel" type="button" hidden>Download</button>
-            <progress id="modelProgress" max="1" value="0" aria-label="Loading the speech models" hidden></progress>
-          </div>
           <h3 data-computer>Summaries</h3>
           <div class="setting" data-computer>
             <label class="field">Summaries on this computer
@@ -659,9 +655,8 @@
           </div>
           <label class="field" data-computer>Summary model <select id="summariser"></select></label>
           <p id="summariserHint" data-computer class="muted"></p>
-          <p id="summaryModel" data-computer class="muted"></p>
           <dl>
-            <dt>Graphics chip</dt><dd id="gpu">Shown once the models are loaded</dd>
+            <dt>Graphics chip</dt><dd id="gpu"></dd>
           </dl>
         </section>
 
@@ -709,6 +704,7 @@
           <p id="storageNote" class="alert" role="alert" hidden></p>
           <h3 data-computer>Where Thoth keeps your meetings</h3>
           <div class="setting" data-computer>
+            <div class="place"><svg class="icon" aria-hidden="true"><use href="#i-folder"/></svg><strong id="homePlace" translate="no"></strong><button id="homeWhere" type="button" class="quiet">Show where this is…</button></div>
             <p id="homeState"></p>
             <div class="row">
               <button id="homeUse" type="button" class="primary">Keep everything in a folder…</button>
@@ -724,6 +720,7 @@
           <div id="copySetting" class="setting" data-computer>
             <input id="autoSave" type="hidden">
             <label class="check"><input id="copyOn" class="switch" type="checkbox"> <span id="copyName"></span></label>
+            <div id="copyWhereRow" class="place"><svg class="icon" aria-hidden="true"><use href="#i-folder"/></svg><strong id="copyPlace" translate="no"></strong><button id="copyWhere" type="button" class="quiet">Show where this is…</button></div>
             <p id="copyHint" class="muted"></p>
             <div class="row">
               <button id="folderChange" type="button">Change folder…</button>
@@ -735,6 +732,7 @@
               <p class="muted">They then leave Thoth, and are only in that folder.</p>
             </div>
           </div>
+          <p id="whereHint" class="muted" data-computer>Browsers only tell Thoth the name of a folder, not its full path. “Show where this is…” opens the browser’s own window at that folder, where you can see the path. Then cancel that window.</p>
           <h3 data-computer>Encryption</h3>
           <div class="setting" data-computer>
             <label class="check"><input id="encrypt" class="switch" type="checkbox"> Encrypt my meetings with a password</label>

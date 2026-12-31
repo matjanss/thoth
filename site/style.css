@@ -490,7 +490,8 @@ dialog form { display: grid; gap: 0.9rem; }
 #paneTabs [aria-pressed='true'] { background: var(--tint); color: var(--text); font-weight: 700; }
 #panes { height: min(32rem, calc(100dvh - 13rem)); overflow-y: auto; padding: 0.25rem 0.5rem 0.25rem 0.25rem; }
 #settingsLocked { margin-bottom: 0.9rem; }
-#modelStatus { padding: 0.7rem 0.9rem; border-radius: 8px; background: var(--tint); font-size: 0.925rem; }
+.place { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.6rem; padding: 0.55rem 0.55rem 0.55rem 0.9rem; border-radius: 8px; background: var(--tint); }
+.place strong { flex: 1; min-width: 8rem; overflow-wrap: anywhere; }
 #panes section { display: grid; gap: 1.1rem; }
 /* The banner under About, like the one on GitHub. Dark in both themes */
 #banner {

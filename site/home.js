@@ -129,6 +129,7 @@ export function openShelves(root) {
   };
 
   return {
+    name: root.name,
     damaged,
     list,
     // Reads one of the files that list() names.

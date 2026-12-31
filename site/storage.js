@@ -1,7 +1,7 @@
 // The Storage settings: where Thoth keeps its data, what takes up space, removing it, and bringing back a whole folder.
 import * as archive from './archive.js';
 import { $, element, megabytes } from './dom.js';
-import { canPick } from './folder.js';
+import { canPick, showWhere } from './folder.js';
 import { chooseHome, door, leaveHome, offerHome } from './home-door.js';
 import { HOME } from './edition.js';
 import { folderOf, home, openShelves } from './home.js';
@@ -97,10 +97,13 @@ let turn = 0;
 export async function showStorage() {
   const mine = ++turn;
   const isHome = Boolean(home());
+  const picked = door.picked?.name;
+  $('homePlace').textContent = isHome ? [...new Set([picked, home().name])].join(' › ') : door.away ? picked : t('The storage of this browser, on this computer');
+  $('homeWhere').hidden = !isHome && !door.away;
   $('homeState').textContent = isHome
-    ? t`Everything is in the folder “${door.picked.name}”: meetings, audio, documents, models and settings. This browser keeps only the page itself, a copy of the settings, the key for signing, and which folder you chose.`
+    ? t('Everything is in that folder: meetings, audio, documents, models and settings. This browser keeps only the page itself, a copy of the settings, the key for signing, and which folder you chose.')
     : door.away
-      ? t`Your folder “${door.picked.name}” is not open now. Load this page again to open it.`
+      ? t('This folder is not open now. Load this page again to open it.')
       : t('Everything is in this browser only. It is gone when the browser’s data is cleared, and it can grow to gigabytes.')
         + (canPick() ? '' : t(' Only Edge and Chrome can keep it in a folder you choose.'));
   showVault(app.isRunning());
@@ -214,6 +217,7 @@ export function setUpStorage(needs) {
   setUpVault(needs, act);
   $('browserOnly').addEventListener('click', needs.openStorage);
   $('homeUse').addEventListener('click', act(async () => useFolder(await measure())));
+  $('homeWhere').addEventListener('click', act(() => showWhere(door.picked)));
   $('homeLeave').addEventListener('click', act(async () => leaveHome(app.ask, total(await measure()))));
   $('wipe').addEventListener('click', act(removeAll));
   $('restoreOpen').addEventListener('click', () => $('restoreFolder').click());

@@ -8,7 +8,7 @@ import {
 import { assignSpeaker, cleanName, speakerFor, speakersIn } from './speakers.js';
 import { liveFeed } from './live.js';
 import { mp3Writer, toMp3 } from './mp3.js';
-import { askAccess, canPick, isAllowed, pickFolder } from './folder.js';
+import { askAccess, canPick, isAllowed, pickFolder, showWhere } from './folder.js';
 import { copyExists, freeCopyName, isWhole, listCopies, matchCopies, readCopy, removeCopy, removeCopyKey, writeCopy, writeCopyKey } from './copies.js';
 import { openCopies, storedKeys } from './vault-door.js';
 import * as vault from './vault.js';
@@ -94,7 +94,6 @@ const player = $('audio');
 
 let worker;
 let modelState = 'unknown'; // unknown, absent, stored, loading, ready
-let loaded; // What the worker has loaded: { dtype, speakers }
 let stored = {}; // Per model { bytes, complete }
 let current; // The transcript on screen: { id, source, date, duration, segments, names, elapsed, model }. With `again`, it
 // is a second try, which is not saved until it is complete.
@@ -155,7 +154,7 @@ function refreshControls() {
   $('changeGo').disabled = !hasText || Boolean(writing) || Boolean(recording) || starting;
   $('askAllGo').disabled = Boolean(writing) || isRunning() || !askable().length;
   $('desk').hidden = MOBILE || !recording;
-  $('loadModel').disabled = $('summariser').disabled = Boolean(writing);
+  $('setupOpen').disabled = $('summariser').disabled = Boolean(writing);
   document.querySelectorAll('#history button, #clearHistory, #sendAll').forEach((button) => (button.disabled = busy || Boolean(live)));
   document.querySelectorAll('#transcript :is(.edit, .remove, input)').forEach((node) => (node.disabled = busy || Boolean(live)));
   document.querySelectorAll('#transcript .who').forEach((button) => (button.disabled = busy || Boolean(live)));
@@ -268,36 +267,14 @@ const chosenSpeech = () => SPEECH[$('speech').value];
 
 function setModel(state) {
   modelState = state;
-  if (state !== 'ready') loaded = undefined;
-  $('modelText').textContent = {
-    unknown: t('Checking for the speech models…'),
-    unsupported: t('Transcription is not available in this browser.'),
-    absent: t`Not downloaded yet. The one-time download is about ${chosenSpeech().size}.`,
-    stored: t('Stored. It loads when you need it.'),
-    loading: t('Starting the speech models…'),
-    ready: t`Loaded (4-bit, ${loaded?.dtype === 'q4f16' ? t('half') : t('full')} precision), ${loaded?.speakers ? t`together with ${SPEAKERS.name} for the speakers.` : t('but without the model that tells speakers apart.')}`,
-  }[state];
-  $('modelStatus').dataset.state = state;
-  $('setupText').textContent = t`Thoth first needs its speech models: a one-time download of about ${chosenSpeech().size}.`;
+  $('speech').dataset.state = state; // For tests
+  $('setupText').textContent = t`Thoth first needs its speech models: a one-time download of about ${chosenSpeech().size}. You can choose another one in Settings, under Models.`;
   if (state !== 'loading') $('downloading').hidden = true;
-  $('loadModel').hidden = !['absent', 'stored'].includes(state);
-  $('loadModel').textContent = state === 'absent' ? t('Download') : t('Load now');
-  $('modelProgress').hidden = state !== 'loading';
-  $('modelProgress').removeAttribute('value'); // Only a download tells how far it is.
-  showModels();
   refreshControls();
-}
-
-// Whether the summary model is there, and which models are stored.
-function showModels() {
-  $('summaryModel').textContent = folderReady()
-    ? { true: t('Loaded.'), false: stored[$('summariser').value]?.complete ? t('Stored, and loads when you ask for a summary.') : t`Not downloaded yet. The one-time download is about ${summariser().size}.` }[Boolean(writer) && !writing?.waiting]
-    : '';
 }
 
 async function refreshStorage() {
   stored = await store.modelsInStorage().catch(() => ({}));
-  showModels();
   refreshControls();
   if (!$('storagePane').hidden) await showStorage();
 }
@@ -361,13 +338,11 @@ const handlers = {
   contact: noteContact,
   loading({ loaded: done, total }) {
     const text = done < total ? t`Loading the speech models: ${megabytes(done)} of ${megabytes(total)}` : t('Starting the speech models…');
-    $('modelProgress').value = $('downloadingProgress').value = done / total;
-    $('modelText').textContent = $('downloadingText').textContent = text;
+    $('downloadingProgress').value = done / total;
+    $('downloadingText').textContent = text;
     if (busy && !live && !job.started) $('workText').textContent = text;
   },
-  ready({ gpu, dtype, speakers }) {
-    loaded = { dtype, speakers };
-    $('gpu').textContent = gpu || t('Not reported by the browser');
+  ready() {
     setModel('ready');
     refreshStorage();
   },
@@ -478,6 +453,7 @@ const handlers = {
 async function checkModel() {
   const adapter = await navigator.gpu?.requestAdapter().catch(() => null);
   device = { mobile: MOBILE, adapter, memory: navigator.deviceMemory };
+  $('gpu').textContent = [adapter?.info?.vendor, adapter?.info?.architecture].filter(Boolean).join(' ') || t('Not reported by the browser');
   showSummarisers();
   showWriters();
   if (!adapter) {
@@ -2578,6 +2554,10 @@ async function showCopies() {
   const count = where === 'folder' ? notInFolder().length : 0;
   $('copyOn').checked = Boolean(where);
   $('copyName').textContent = canPick() ? t('Also save a copy in another folder') : t('Also save a copy in Downloads');
+  $('copyWhereRow').hidden = !where;
+  $('copyPlace').textContent = where === 'folder' ? folder?.name : t('The Downloads folder that is set in this browser');
+  $('copyWhere').hidden = where !== 'folder';
+  $('whereHint').hidden = where !== 'folder' && !home() && !door.away;
   $('moveCopies').checked = !archive.options.keepSaved;
   $('moveRow').hidden = $('folderRead').hidden = where !== 'folder';
   $('folderChange').hidden = !where || !canPick();
@@ -2589,7 +2569,7 @@ async function showCopies() {
       ? t('When its transcript is done, every meeting is also saved in a folder you choose, such as on another disk. Thoth keeps its own.')
       : t('When its transcript is done, every meeting is also downloaded as one ZIP file. Thoth keeps its own. Only Edge and Chrome can save to a folder you choose.'),
     downloads: t('When its transcript is done, every meeting is also downloaded as one ZIP file. Changes you make later are not in it.'),
-    folder: t`Every meeting gets a folder in “${folder?.name}”, with the transcript, the summary, the audio and the documents. It follows the changes you make in Thoth.`,
+    folder: t('Every meeting gets a folder there, with the transcript, the summary, the audio and the documents. It follows the changes you make in Thoth.'),
   }[where]
     + (where && vault.isOn() ? t(' The copies are encrypted too.') : '')
     + (where ? t(' If that folder is synchronised, for example with OneDrive or iCloud, the files leave this computer.') : '');
@@ -2650,6 +2630,7 @@ $('copyOn').addEventListener('change', async () => {
   await lookInFolder();
 });
 $('folderChange').addEventListener('click', changeFolder);
+$('copyWhere').addEventListener('click', () => showWhere(folder).catch(({ message }) => showError(message)));
 $('moveCopies').addEventListener('change', async () => {
   const count = meetings.all().filter(({ saved, changed }) => saved && saved.at >= changed).length;
   const agreed = !$('moveCopies').checked || (await askFirst({
@@ -2842,7 +2823,6 @@ function showWriters() {
   showAsk();
   showAskAll();
   showFun();
-  showModels();
 }
 
 function dropWriter() {
@@ -2861,7 +2841,6 @@ function endWriting() {
   showAnswers();
   showAskAll();
   showFun();
-  showModels();
   refreshControls();
   updateWakeLock();
 }
@@ -3756,7 +3735,6 @@ async function showSources() {
   showRecap();
 }
 
-$('loadModel').addEventListener('click', loadModel);
 
 // Every tab in the settings window has a data-pane, and shows the section with that name plus "Pane".
 const settingsTabs = document.querySelectorAll('[data-pane]');
@@ -3780,7 +3758,7 @@ function openSettings(pane) {
   $('settingsDialog').showModal();
 }
 $('settingsOpen').addEventListener('click', () => openSettings('recording'));
-$('setupOpen').addEventListener('click', () => openSettings('models'));
+$('setupOpen').addEventListener('click', loadModel);
 
 window.addEventListener('beforeunload', (event) => {
   if (recording || busy || writing || unwritten) event.preventDefault();

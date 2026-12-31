@@ -327,9 +327,9 @@ async function open({ agreed = true, asked = true, models = true, filled = true,
   if (filled) ids = await page.evaluate(`(${fillArchive})(${JSON.stringify(meetings)}, ${JSON.stringify(texts)})`);
   await page.reload();
   if (!agreed) return { page, ids };
-  await page.waitForFunction(() => !['unknown', undefined].includes(document.getElementById('modelStatus').dataset.state));
+  await page.waitForFunction(() => !['unknown', undefined].includes(document.getElementById('speech').dataset.state));
   if (models && ready && gpu) {
-    await page.evaluate(() => document.getElementById('loadModel').click()); // It is in the settings window.
+    await page.evaluate(() => document.getElementById('setupOpen').click());
     await page.waitForSelector('[data-state=ready]', { state: 'attached' });
   }
   await page.waitForTimeout(300);
@@ -372,12 +372,11 @@ if (wants('start', 'ask-download', 'downloading')) {
   const { page } = await open({ models: false, filled: false });
   await picture(page, 'start');
   await page.click('#setupOpen');
-  await page.click('#loadModel');
   await settle(page);
   await picture(page, 'ask-download', { part: '#ask', pad: 24 });
   await page.click('#askYes');
   await settle(page, 600);
-  await picture(page, 'downloading', { part: '#modelStatus', pad: 12 });
+  await picture(page, 'downloading', { part: '#downloading', pad: 12 });
 }
 
 if (wants('no-webgpu')) {
@@ -577,6 +576,13 @@ if (wants('new-where')) {
   await page.waitForSelector('#homeDialog[open]');
   await settle(page);
   await picture(page, 'new-where', { part: '#homeDialog', pad: 24 });
+}
+if (wants('new-models')) {
+  const { page } = await open();
+  await page.click('#settingsOpen');
+  await page.click('[data-pane=models]');
+  await settle(page);
+  await picture(page, 'new-models', { part: '#settingsDialog', pad: 16 });
 }
 if (wants('new-storage', 'new-encrypt', 'new-recovery-key', 'new-password')) {
   const { page } = await open({ height: 1240, models: false });

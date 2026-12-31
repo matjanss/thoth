@@ -22,6 +22,8 @@ The settings under *Saving* and *Storage* are now one page, **Settings > Storage
 - **Not now** keeps everything in the browser. The side panel then says *Kept in this browser only*, and a click on that lets you choose a folder after all.
 - **Firefox and Safari** can't use a folder. Thoth tells you so once, and keeps everything in the browser.
 
+**Settings > Storage** shows the folders in use, such as *Documents › Thoth-data*. A browser only tells a web page the name of a folder that you choose, not its full path, so Thoth can't show that. **Show where this is…** opens the browser's own window at the folder, and there you can see the path. Cancel that window afterwards.
+
 ## A copy of every meeting
 
 **Also save a copy in another folder** gives every meeting a second place, such as another disk. Thoth keeps its own. In Firefox and Safari, the copy goes to Downloads.
@@ -79,3 +81,7 @@ age -d -i key.txt -o recording.mp3 recording.mp3.age.txt
 ### Going back to an older version
 
 A version of Thoth from before this one can't read encrypted meetings. It says that it can't reach its archive, and leaves everything as it is.
+
+## Settings, Models
+
+This page no longer says whether a model is loaded, because Thoth loads each one by itself when it needs it. **Download**, on the start screen, now starts the first download directly. You don't have to go to the settings for it.

@@ -13,6 +13,14 @@ export async function pickFolder() {
   }
 }
 
+// The browser only gives the name of a folder, never where it is. But its own window opens at `folder` and shows that to the user.
+// What is chosen there changes nothing.
+export async function showWhere(folder) {
+  await showDirectoryPicker({ mode: 'read', startIn: folder }).catch((error) => {
+    if (error.name !== 'AbortError') throw error;
+  });
+}
+
 const ACCESS = { mode: 'readwrite' };
 export const isAllowed = async (folder) => (await folder.queryPermission(ACCESS)) === 'granted';
 export const askAccess = async (folder) => (await folder.requestPermission(ACCESS)) === 'granted'; // Only right after a click
