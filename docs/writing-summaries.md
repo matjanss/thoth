@@ -16,6 +16,8 @@ Behind every summary is a text that tells the language model what to write. You 
 
 ## What the model is told
 
+![The kind, the detail level, your own instructions and the fixed rules go to the model, with the meeting](diagrams/instructions.svg)
+
 Thoth puts the instructions together from these pieces, in this order:
 
 | Piece | Says | Where you change it |

@@ -17,6 +17,8 @@ Privacy rules such as the GDPR want personal data kept no longer than needed. Th
 | **Strict** | At once | At once | 90 days |
 | **My own number of days** | You choose | You choose | You choose |
 
+![Careful: after 30 days the audio goes, after 90 days the names, after a year everything](diagrams/clean-up.svg)
+
 - The days count from the date of the meeting.
 - Thoth cleans up while it is open, so otherwise the next time you open it. A meeting that is on screen waits until you close it.
 - When the names go, the audio, the documents and the photos go too.

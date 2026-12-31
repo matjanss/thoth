@@ -1232,4 +1232,7 @@ export default {
   'This folder is not open now. Load this page again to open it.': 'Deze map is nu niet open. Laad deze pagina opnieuw om die te openen.',
   'Show where this is…': 'Laten zien waar dit is…',
   'Browsers only tell Thoth the name of a folder, not its full path. “Show where this is…” opens the browser’s own window at that folder, where you can see the path. Then cancel that window.': 'Browsers geven Thoth alleen de naam van een map, niet het volledige pad. “Laten zien waar dit is…” opent het venster van de browser zelf bij die map. Daar zie je het pad. Annuleer daarna dat venster.',
+  'Thoth is an early beta version': 'Thoth is een vroege bètaversie',
+  'Parts of it may change or stop working. Meetings you have recorded will probably not be affected by future changes, but there is no guarantee.': 'Onderdelen kunnen veranderen of niet meer werken. Vergaderingen die je hebt opgenomen, hebben waarschijnlijk geen last van latere wijzigingen, maar daar is geen garantie voor.',
+  '<0>For the time being, keep what you really need outside Thoth, such as your reports and meeting minutes.</0> Thoth is a tool that makes it easier to write them. It was never designed as a system to store them.': '<0>Bewaar wat je echt nodig hebt, zoals je verslagen en notulen, voorlopig buiten Thoth.</0> Thoth is een hulpmiddel om ze makkelijker te schrijven. Het is nooit bedoeld als systeem om ze in te bewaren.',
 };

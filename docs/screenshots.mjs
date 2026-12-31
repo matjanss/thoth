@@ -320,7 +320,7 @@ async function open({ agreed = true, asked = true, models = true, filled = true,
   // Or Thoth starts with its notice, and asks where to keep the meetings.
   await page.evaluate(async (names) => {
     const { saveChoice } = await import('./recordings.js');
-    for (const name of names) await saveChoice(name, name === 'agreed' ? { version: 1, at: Date.now() } : true);
+    for (const name of names) await saveChoice(name, name === 'agreed' ? { version: 2, at: Date.now() } : true);
   }, [agreed && 'agreed', asked && 'placeAsked'].filter(Boolean));
   if (models) await page.evaluate(storeModels, stored);
   let ids = [];
@@ -564,9 +564,31 @@ with zipfile.ZipFile(sys.argv[1]) as old, zipfile.ZipFile(sys.argv[2], 'w', zipf
   }
 }
 
+// Two panes of the settings, and the minutes
+if (wants('settings-words', 'settings-extras')) {
+  const { page } = await open({ settings: { words: 'SharePoint\nThomas, Tomas = Tomasz\nNorth wind = Northwind', bingo: true } });
+  await page.click('#settingsOpen');
+  for (const pane of ['words', 'extras']) {
+    await page.click(`[data-pane=${pane}]`);
+    await page.evaluate(() => document.activeElement.blur());
+    await settle(page);
+    await picture(page, `settings-${pane}`, { part: '#settingsDialog', pad: 16 });
+  }
+}
+if (wants('minutes')) {
+  const { page } = await open({ height: 1100 });
+  await page.click('#history .open >> nth=0');
+  await settle(page, 700);
+  await page.click('#downloads summary');
+  await page.click('#minutesOpen');
+  await page.evaluate(() => document.activeElement.blur());
+  await settle(page, 700);
+  await picture(page, 'minutes', { part: '#minutesDialog', pad: 24 });
+}
+
 // The first question, copies and encryption
 if (wants('notice')) {
-  const { page } = await open({ agreed: false, models: false, filled: false, height: 1000 });
+  const { page } = await open({ agreed: false, models: false, filled: false, height: 1120 });
   await page.waitForSelector('#termsDialog[open]');
   await settle(page);
   await picture(page, 'notice', { part: '#termsDialog', pad: 24 });
@@ -578,11 +600,11 @@ if (wants('where')) {
   await picture(page, 'where', { part: '#homeDialog', pad: 24 });
 }
 if (wants('settings-storage', 'encrypt', 'recovery-key', 'password')) {
-  const { page } = await open({ height: 1240, models: false });
+  const { page } = await open({ height: 1420, models: false });
   await page.click('#settingsOpen');
   await page.click('[data-pane=storage]');
   await page.click('#copyOn');
-  await page.evaluate(() => (document.getElementById('panes').style.height = '62rem')); // All of it in one picture
+  await page.evaluate(() => (document.getElementById('panes').style.height = '73rem')); // All of it in one picture
   await settle(page, 700);
   await picture(page, 'settings-storage', { part: '#settingsDialog', pad: 16 });
   await page.click('#encrypt');
@@ -606,7 +628,7 @@ if (wants('settings-storage', 'encrypt', 'recovery-key', 'password')) {
 
 // Where the data is
 if (wants('storage-folder')) {
-  const { page } = await open({ height: 1000, models: false });
+  const { page } = await open({ height: 1240, models: false });
   await page.click('#settingsOpen');
   await page.click('[data-pane=storage]');
   await settle(page);
@@ -636,7 +658,8 @@ if (wants('storage-folder')) {
   await settle(page, 700);
   await page.click('#settingsOpen');
   await page.click('[data-pane=storage]');
-  await page.evaluate(() => (document.getElementById('panes').style.height = '50rem')); // All of it in one picture
+  await page.evaluate(() => (document.getElementById('panes').style.height = '61rem')); // All of it in one picture
+  await page.mouse.move(5, 5);
   await settle(page, 700);
   await picture(page, 'storage-folder', { part: '#settingsDialog', pad: 16 });
 }

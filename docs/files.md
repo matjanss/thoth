@@ -2,6 +2,8 @@
 
 [Contents](README.md) · Previous: [Recordings](recordings.md) · Next: [Where your data is](storage.md)
 
+Thoth is an early beta version. Keep what you really need outside Thoth: the [minutes or report](#minutes-in-word-or-pdf), and a file or a copy of the meeting if you want to go back to it later.
+
 ## Saving a meeting as a file
 
 Open a meeting, and press **Download > Everything**.
@@ -103,6 +105,8 @@ Until 30 December 2026, Thoth had a mistake: sound and photos that came from a Z
 ## Minutes in Word or PDF
 
 **Download > Minutes** shows minutes with the title, date, attendees, summary, a signature line and the photos. The transcript can go along as an appendix. **Save as Word** makes a `.docx` file, and **Save as ODT** an [OpenDocument](#open-formats) one. **Print or save as PDF** opens the print window of your browser, where you can choose PDF. The headings are in Dutch or English.
+
+<img src="images/minutes.webp" width="640" alt="The minutes, before saving them">
 
 ## Open formats
 

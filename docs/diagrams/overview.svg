@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 250" width="1000" height="250" role="img" aria-labelledby="t d" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">
+<title id="t">From meeting to minutes</title>
+<desc id="d">Record a meeting, Thoth writes the transcript, you correct it, Thoth writes a summary, and you keep the finished minutes or report in a place of your own.</desc>
+<defs><marker id="go" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#0b665d"/></marker><marker id="no" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#b33519"/></marker><marker id="by" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#516662"/></marker></defs>
+<rect width="1000" height="250" rx="14" fill="#ffffff" stroke="#cfdcd9"/>
+<rect x="24" y="20" width="752" height="206" rx="12" fill="#eef5f3" stroke="#cfdcd9"/>
+<text x="40" y="45" font-size="14" fill="#0b665d" font-weight="700" text-anchor="start">In Thoth</text>
+<rect x="800" y="20" width="176" height="206" rx="12" fill="#f5f5f3" stroke="#cfdcd9"/>
+<text x="816" y="45" font-size="14" fill="#516662" font-weight="700" text-anchor="start">Outside Thoth</text>
+<rect x="40" y="72" width="152" height="104" rx="9" fill="#0d3835" stroke="#0d3835" stroke-width="1.4"/>
+<text x="116.0" y="112.0" font-size="14" fill="#ffffff" font-weight="700" text-anchor="middle">1. Record</text>
+<text x="116.0" y="130.0" font-size="12.5" fill="#a9c9c3" font-weight="400" text-anchor="middle">a meeting, a call,</text>
+<text x="116.0" y="147.0" font-size="12.5" fill="#a9c9c3" font-weight="400" text-anchor="middle">or open a file</text>
+<path d="M194 124 L222 124" fill="none" stroke="#0b665d" stroke-width="2" stroke-linejoin="round" marker-end="url(#go)"/>
+<rect x="224" y="72" width="152" height="104" rx="9" fill="#dcefea" stroke="#0b665d" stroke-width="1.4"/>
+<text x="300.0" y="112.0" font-size="14" fill="#10211f" font-weight="700" text-anchor="middle">2. Transcript</text>
+<text x="300.0" y="130.0" font-size="12.5" fill="#516662" font-weight="400" text-anchor="middle">Thoth writes down</text>
+<text x="300.0" y="147.0" font-size="12.5" fill="#516662" font-weight="400" text-anchor="middle">who said what</text>
+<path d="M378 124 L406 124" fill="none" stroke="#0b665d" stroke-width="2" stroke-linejoin="round" marker-end="url(#go)"/>
+<rect x="408" y="72" width="152" height="104" rx="9" fill="#fff4d6" stroke="#c99a2e" stroke-width="1.4"/>
+<text x="484.0" y="112.0" font-size="14" fill="#10211f" font-weight="700" text-anchor="middle">3. You check</text>
+<text x="484.0" y="130.0" font-size="12.5" fill="#5f4a10" font-weight="400" text-anchor="middle">names, words</text>
+<text x="484.0" y="147.0" font-size="12.5" fill="#5f4a10" font-weight="400" text-anchor="middle">and who said it</text>
+<path d="M562 124 L590 124" fill="none" stroke="#0b665d" stroke-width="2" stroke-linejoin="round" marker-end="url(#go)"/>
+<rect x="592" y="72" width="152" height="104" rx="9" fill="#dcefea" stroke="#0b665d" stroke-width="1.4"/>
+<text x="668.0" y="112.0" font-size="14" fill="#10211f" font-weight="700" text-anchor="middle">4. Summary</text>
+<text x="668.0" y="130.0" font-size="12.5" fill="#516662" font-weight="400" text-anchor="middle">or minutes, as you</text>
+<text x="668.0" y="147.0" font-size="12.5" fill="#516662" font-weight="400" text-anchor="middle">like them</text>
+<path d="M746 124 L814 124" fill="none" stroke="#0b665d" stroke-width="2" stroke-linejoin="round" marker-end="url(#go)"/>
+<rect x="816" y="72" width="144" height="104" rx="9" fill="#f3f0e6" stroke="#b9ab7f" stroke-width="1.4"/>
+<text x="888.0" y="112.0" font-size="14" fill="#10211f" font-weight="700" text-anchor="middle">5. Your report</text>
+<text x="888.0" y="130.0" font-size="12.5" fill="#645a3a" font-weight="400" text-anchor="middle">keep it where you</text>
+<text x="888.0" y="147.0" font-size="12.5" fill="#645a3a" font-weight="400" text-anchor="middle">keep documents</text>
+<text x="400" y="206" font-size="12.5" fill="#516662" font-weight="400" text-anchor="middle">Listen back at any point, and ask the meeting a question</text>
+</svg>

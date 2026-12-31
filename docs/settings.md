@@ -68,6 +68,7 @@ Where Thoth keeps your meetings, copies and encryption. On a phone, only what ta
 | **Read this folder back in** | | Reads all meetings in that folder |
 | **Move meetings there** | Off | Keeps a meeting only in that folder |
 | **Encrypt my meetings with a password** | Off | See [Encryption](storage.md#encryption) |
+| **Change the password…** | | Only with encryption on |
 | **Choose a folder…** | | In Firefox and Safari. Brings back all meetings in a folder |
 | **What takes up space** | | The audio, the documents and photos, and each model, with a button to remove them |
 | **Remove everything from this browser** | | Clears all of Thoth at once |
@@ -78,6 +79,7 @@ Where Thoth keeps your meetings, copies and encryption. On a phone, only what ta
 | --- | --- | --- |
 | **Remove personal data** | Off | See [Automatic clean-up](privacy.md#automatic-clean-up) |
 | **Names that are always taken out** | Empty | Used by the clean-up, by *Remove names* and by *Replace the names I gave* |
+| **Audio**, **Names** and **Everything, after days** | Empty | Shows the days of your choice above, unless that is *Off*. Change them for your own |
 | **Also take out other words that look like a name** | On | Only for the automatic clean-up |
 | **When everything goes, also remove its copy in your folder** | Off | Only in Edge and Chrome |
 | **Your name or that of this computer** | Empty | Is part of every signature you make from then on |
@@ -86,6 +88,8 @@ Where Thoth keeps your meetings, copies and encryption. On a phone, only what ta
 ## Extras
 
 Bingo, the price and other fun, all off at first. See [Extras](extras.md).
+
+<img src="images/settings-extras.webp" width="560" alt="The settings for the extras">
 
 ## Language
 

@@ -44,6 +44,8 @@ SharePoint
 Thomas, Tomas = Tomasz
 ```
 
+<img src="images/settings-words.webp" width="560" alt="The word list in the settings">
+
 The first line corrects capitals and words that were cut in two, such as “share point”. The second also replaces mistakes: what Thoth writes, then `=`, then how it should be.
 
 - New transcripts are corrected by themselves. For an older one, press **Correct … with my word list** in the Speakers panel.

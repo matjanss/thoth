@@ -91,4 +91,6 @@ All your meetings together are far too long for a small model. So the model firs
 
 ## Keeping them safe
 
+Thoth is an early beta version, and it isn't meant as the place where your minutes and reports are stored. Keep what you really need outside Thoth.
+
 Unless you [keep everything in a folder](storage.md#keep-everything-in-a-folder), the meetings are in this browser only. Clearing the browser's data deletes them. The bar at the top of the list says how many meetings have no copy, and **Save a copy** makes one. Better still, let Thoth [save a copy of every meeting](files.md#a-copy-of-every-meeting).

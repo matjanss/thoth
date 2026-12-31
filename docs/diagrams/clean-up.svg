@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 270" width="1000" height="270" role="img" aria-labelledby="t d" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">
+<title id="t">What the choice Careful removes, and when</title>
+<desc id="d">After 30 days the audio goes. After 90 days the names, documents and photos go. After a year the whole meeting goes.</desc>
+<defs><marker id="go" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#0b665d"/></marker><marker id="no" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#b33519"/></marker><marker id="by" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#516662"/></marker></defs>
+<rect width="1000" height="270" rx="14" fill="#ffffff" stroke="#cfdcd9"/>
+<path d="M60 70 L940 70" stroke="#0b665d" stroke-width="3"/>
+<circle cx="145" cy="70" r="7" fill="#0b665d"/>
+<text x="145" y="48" font-size="12.5" fill="#0b665d" font-weight="600" text-anchor="middle">The meeting</text>
+<rect x="40" y="100" width="210" height="100" rx="9" fill="#dcefea" stroke="#0b665d" stroke-width="1.4"/>
+<text x="145.0" y="138.0" font-size="14" fill="#10211f" font-weight="700" text-anchor="middle">Everything</text>
+<text x="145.0" y="156.0" font-size="12.5" fill="#516662" font-weight="400" text-anchor="middle">audio, transcript, names,</text>
+<text x="145.0" y="173.0" font-size="12.5" fill="#516662" font-weight="400" text-anchor="middle">documents and photos</text>
+<circle cx="382" cy="70" r="7" fill="#0b665d"/>
+<text x="382" y="48" font-size="12.5" fill="#0b665d" font-weight="600" text-anchor="middle">After 30 days</text>
+<rect x="277" y="100" width="210" height="100" rx="9" fill="#f3f0e6" stroke="#b9ab7f" stroke-width="1.4"/>
+<text x="382.0" y="138.0" font-size="14" fill="#10211f" font-weight="700" text-anchor="middle">No audio</text>
+<text x="382.0" y="156.0" font-size="12.5" fill="#645a3a" font-weight="400" text-anchor="middle">the transcript, summary,</text>
+<text x="382.0" y="173.0" font-size="12.5" fill="#645a3a" font-weight="400" text-anchor="middle">names and documents stay</text>
+<circle cx="618" cy="70" r="7" fill="#0b665d"/>
+<text x="618" y="48" font-size="12.5" fill="#0b665d" font-weight="600" text-anchor="middle">After 90 days</text>
+<rect x="513" y="100" width="210" height="100" rx="9" fill="#f3f0e6" stroke="#b9ab7f" stroke-width="1.4"/>
+<text x="618.0" y="138.0" font-size="14" fill="#10211f" font-weight="700" text-anchor="middle">No names</text>
+<text x="618.0" y="156.0" font-size="12.5" fill="#645a3a" font-weight="400" text-anchor="middle">the text stays, without</text>
+<text x="618.0" y="173.0" font-size="12.5" fill="#645a3a" font-weight="400" text-anchor="middle">names, documents or photos</text>
+<circle cx="855" cy="70" r="7" fill="#0b665d"/>
+<text x="855" y="48" font-size="12.5" fill="#0b665d" font-weight="600" text-anchor="middle">After a year</text>
+<rect x="750" y="100" width="210" height="100" rx="9" fill="#fde7e0" stroke="#b33519" stroke-width="1.4"/>
+<text x="855.0" y="146.5" font-size="14" fill="#7a2413" font-weight="700" text-anchor="middle">Nothing</text>
+<text x="855.0" y="164.5" font-size="12.5" fill="#7a2413" font-weight="400" text-anchor="middle">the meeting is gone</text>
+<text x="500" y="238" font-size="12.5" fill="#516662" font-weight="400" text-anchor="middle">Keep, on the Details tab, takes a meeting out of this. A copy in your folder follows, if you switch that on for the last step.</text>
+</svg>

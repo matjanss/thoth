@@ -17,7 +17,7 @@
 <text x="595.0" y="117.0" font-size="12.5" fill="#516662" font-weight="400" text-anchor="middle">SHA-256 and ECDSA</text>
 <text x="595.0" y="134.0" font-size="12.5" fill="#516662" font-weight="400" text-anchor="middle">as soon as it ends</text>
 <rect x="746" y="72" width="206" height="78" rx="9" fill="#f3f0e6" stroke="#b9ab7f" stroke-width="1.4"/>
-<text x="849.0" y="107.5" font-size="14" fill="#10211f" font-weight="700" text-anchor="middle">Database</text>
+<text x="849.0" y="107.5" font-size="14" fill="#10211f" font-weight="700" text-anchor="middle">Storage</text>
 <text x="849.0" y="125.5" font-size="12.5" fill="#645a3a" font-weight="400" text-anchor="middle">about 58 MB per hour</text>
 <path d="M174 250 L194 250 L194 111 L236 111" fill="none" stroke="#0b665d" stroke-width="2" stroke-linejoin="round" marker-end="url(#go)"/>
 <path d="M446 111 L490 111" fill="none" stroke="#0b665d" stroke-width="2" stroke-linejoin="round" marker-end="url(#go)"/>
@@ -55,7 +55,7 @@
 <rect x="746" y="404" width="206" height="96" rx="9" fill="#f3f0e6" stroke="#b9ab7f" stroke-width="1.4"/>
 <text x="849.0" y="431.5" font-size="14" fill="#10211f" font-weight="700" text-anchor="middle">Transcript</text>
 <text x="849.0" y="449.5" font-size="12.5" fill="#645a3a" font-weight="400" text-anchor="middle">on screen, and saved</text>
-<text x="849.0" y="466.5" font-size="12.5" fill="#645a3a" font-weight="400" text-anchor="middle">in the database</text>
+<text x="849.0" y="466.5" font-size="12.5" fill="#645a3a" font-weight="400" text-anchor="middle">in the storage</text>
 <text x="849.0" y="483.5" font-size="12.5" fill="#645a3a" font-weight="400" text-anchor="middle">after every part</text>
 <path d="M700 452 L744 452" fill="none" stroke="#0b665d" stroke-width="2" stroke-linejoin="round" marker-end="url(#go)"/>
 </svg>

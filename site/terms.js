@@ -4,7 +4,7 @@ import { INTERFACES, LOCALE, t } from './i18n.js';
 import { loadChoice, saveChoice } from './recordings.js';
 import { loadSettings, saveSettings } from './store.js';
 
-const VERSION = 1; // One higher asks everybody again. Do that when the text changes in what it means.
+const VERSION = 2; // One higher asks everybody again. Do that when the text changes in what it means.
 const dialog = $('termsDialog');
 const agreement = () => loadChoice('agreed').catch(() => undefined);
 

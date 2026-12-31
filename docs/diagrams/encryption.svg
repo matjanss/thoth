@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 400" width="1000" height="400" role="img" aria-labelledby="t d" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">
+<title id="t">The password and the recovery key</title>
+<desc id="d">Every file is encrypted for two keys. The password opens your own key, and that opens the files. The recovery key opens the files without the password.</desc>
+<defs><marker id="go" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#0b665d"/></marker><marker id="no" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#b33519"/></marker><marker id="by" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#516662"/></marker></defs>
+<rect width="1000" height="400" rx="14" fill="#ffffff" stroke="#cfdcd9"/>
+<rect x="40" y="60" width="190" height="90" rx="9" fill="#fff4d6" stroke="#c99a2e" stroke-width="1.4"/>
+<text x="135.0" y="93.0" font-size="14" fill="#10211f" font-weight="700" text-anchor="middle">Your password</text>
+<text x="135.0" y="111.0" font-size="12.5" fill="#5f4a10" font-weight="400" text-anchor="middle">you type it each time</text>
+<text x="135.0" y="128.0" font-size="12.5" fill="#5f4a10" font-weight="400" text-anchor="middle">you open Thoth</text>
+<rect x="330" y="60" width="220" height="90" rx="9" fill="#dcefea" stroke="#0b665d" stroke-width="1.4"/>
+<text x="440.0" y="101.5" font-size="14" fill="#10211f" font-weight="700" text-anchor="middle">Your key</text>
+<text x="440.0" y="119.5" font-size="12.5" fill="#516662" font-weight="400" text-anchor="middle">stored, but locked</text>
+<rect x="40" y="250" width="190" height="90" rx="9" fill="#fff4d6" stroke="#c99a2e" stroke-width="1.4"/>
+<text x="135.0" y="283.0" font-size="14" fill="#10211f" font-weight="700" text-anchor="middle">Your recovery key</text>
+<text x="135.0" y="301.0" font-size="12.5" fill="#5f4a10" font-weight="400" text-anchor="middle">shown once,</text>
+<text x="135.0" y="318.0" font-size="12.5" fill="#5f4a10" font-weight="400" text-anchor="middle">you keep it safe</text>
+<rect x="660" y="30" width="316" height="340" rx="12" fill="#eef5f3" stroke="#cfdcd9"/>
+<text x="676" y="55" font-size="14" fill="#0b665d" font-weight="700" text-anchor="start">What Thoth keeps of your meetings</text>
+<rect x="680" y="72" width="276" height="76" rx="9" fill="#0d3835" stroke="#0d3835" stroke-width="1.4"/>
+<text x="818.0" y="106.5" font-size="14" fill="#ffffff" font-weight="700" text-anchor="middle">Texts</text>
+<text x="818.0" y="124.5" font-size="12.5" fill="#a9c9c3" font-weight="400" text-anchor="middle">transcript, summary, notes, names</text>
+<rect x="680" y="166" width="276" height="76" rx="9" fill="#0d3835" stroke="#0d3835" stroke-width="1.4"/>
+<text x="818.0" y="200.5" font-size="14" fill="#ffffff" font-weight="700" text-anchor="middle">Audio</text>
+<text x="818.0" y="218.5" font-size="12.5" fill="#a9c9c3" font-weight="400" text-anchor="middle">recording.mp3.age.txt</text>
+<rect x="680" y="260" width="276" height="76" rx="9" fill="#0d3835" stroke="#0d3835" stroke-width="1.4"/>
+<text x="818.0" y="294.5" font-size="14" fill="#ffffff" font-weight="700" text-anchor="middle">Documents and photos</text>
+<text x="818.0" y="312.5" font-size="12.5" fill="#a9c9c3" font-weight="400" text-anchor="middle">also in the copies</text>
+<path d="M232 105 L328 105" fill="none" stroke="#0b665d" stroke-width="2" stroke-linejoin="round" marker-end="url(#go)"/>
+<text x="280" y="94" font-size="12.5" fill="#0b665d" font-weight="600" text-anchor="middle">opens</text>
+<path d="M552 105 L658 105" fill="none" stroke="#0b665d" stroke-width="2" stroke-linejoin="round" marker-end="url(#go)"/>
+<text x="605" y="94" font-size="12.5" fill="#0b665d" font-weight="600" text-anchor="middle">opens</text>
+<path d="M232 295 L658 295" fill="none" stroke="#0b665d" stroke-width="2" stroke-linejoin="round" marker-end="url(#go)"/>
+<text x="400" y="284" font-size="12.5" fill="#0b665d" font-weight="600" text-anchor="middle">opens the same files, without the password</text>
+<rect x="330" y="322" width="220" height="56" rx="9" fill="#fde7e0" stroke="#b33519" stroke-width="1.4"/>
+<text x="440.0" y="346.5" font-size="14" fill="#7a2413" font-weight="700" text-anchor="middle">Lost both?</text>
+<text x="440.0" y="364.5" font-size="12.5" fill="#7a2413" font-weight="400" text-anchor="middle">nobody can open them</text>
+</svg>

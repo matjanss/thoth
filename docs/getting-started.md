@@ -21,8 +21,7 @@ If you see this in a current browser, check that hardware acceleration is switch
 ## The first time
 
 1. Open [matjanss.github.io/thoth](https://matjanss.github.io/thoth/).
-
-2. Read the **security and privacy notice**. It says what Thoth does with your data, what it doesn't promise, and what you shouldn't use it for. You go on after you tick that you agree. At the top you can choose the language of Thoth. You can read the notice again under **Settings > About**.
+2. Read the **security and privacy notice**. It says that Thoth is an early beta version, what it does with your data, what it doesn't promise, and what you shouldn't use it for. You go on after you tick that you agree. At the top you can choose the language of Thoth. If the notice changes, Thoth shows it again. You can read it any time under **Settings > About**.
 
    <img src="images/notice.webp" width="560" alt="The security and privacy notice, with a choice of language and a box to tick">
 
@@ -53,6 +52,12 @@ If you skip the download, Thoth asks as soon as you press Record.
 While Thoth writes, you see how far it is. Every part appears as soon as it is done:
 
 ![Thoth is writing a transcript](images/transcribing.webp)
+
+## Keep the result somewhere else
+
+![Record, let Thoth write the transcript, check it, get a summary, and keep the report outside Thoth](diagrams/overview.svg)
+
+Thoth is an early beta version. It helps you to write minutes and reports, and it wasn't designed to store them. So when a report is done, save it with **Download**, and put it where you keep your other documents. See [Minutes in Word or PDF](files.md#minutes-in-word-or-pdf).
 
 ## Every next time
 

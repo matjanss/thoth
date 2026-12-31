@@ -58,6 +58,6 @@
 <text x="344.0" y="646.5" font-size="12.5" fill="#a9c9c3" font-weight="400" text-anchor="middle">runs the speech, speaker and summary models</text>
 <rect x="672" y="600" width="280" height="64" rx="9" fill="#ffffff" stroke="#9fb8b3" stroke-width="1.4"/>
 <text x="812.0" y="628.5" font-size="14" fill="#10211f" font-weight="700" text-anchor="middle">A folder you choose</text>
-<text x="812.0" y="646.5" font-size="12.5" fill="#516662" font-weight="400" text-anchor="middle">optional, only in Edge and Chrome</text>
+<text x="812.0" y="646.5" font-size="12.5" fill="#516662" font-weight="400" text-anchor="middle">instead of this storage, or for copies</text>
 <path d="M48 270 L36 270 L36 632 L46 632" fill="none" stroke="#0b665d" stroke-width="2" stroke-linejoin="round" marker-end="url(#go)"/>
 </svg>

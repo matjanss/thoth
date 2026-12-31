@@ -13,6 +13,8 @@
   All of it on your own laptop, in the browser you already have.
 </p>
 
+> **Thoth is an early beta version.** Parts of it may change or stop working. Meetings you have recorded will probably not be affected by future changes, but there is no guarantee. **For the time being, keep what you really need outside Thoth, such as your reports and minutes.** Thoth makes it easier to write them. It was never designed as a system to store them.
+
 ![A transcript in Thoth, with a name and a colour for every speaker](docs/images/transcript.webp)
 
 ## Why you'll like it
@@ -30,11 +32,14 @@
 | 📱 **Phone in your pocket** | Record or take photos with your phone, and work on your computer |
 | 📄 **Minutes in your format** | Word, PDF or OpenDocument, with the photos of the whiteboard |
 | 🔎 **Finds it again** | Search in everything that was said, with tags, categories and documents |
+| 🔐 **Encrypted if you want** | With a password and a recovery key, in an open format |
 | 🧹 **Forgets on time** | Removes audio, names or whole meetings after the number of days you choose |
 | ✍️ **Shows if it was changed** | Every recording and file is signed, and anyone can check it |
 | ✈️ **Works offline** | One download of the models, and you can do without a connection |
 
 ## From talk to action items
+
+![Record, let Thoth write the transcript, check it, get a summary, and keep the report outside Thoth](docs/diagrams/overview.svg)
 
 ![A summary with decisions and action items, and the time of each passage](docs/images/summary.webp)
 
@@ -73,7 +78,7 @@ Thoth has mostly been tested in Chromium, the basis of Edge and Chrome. **[What 
 
 The **[manual](docs/README.md)** has the rest: [browsers](docs/browsers.md), [recording a call](docs/recording.md), [correcting speakers](docs/transcript.md), [summaries](docs/summaries.md), [saving and moving meetings](docs/files.md), [using your phone](docs/phone.md), [privacy](docs/privacy.md) and [what to do when something goes wrong](docs/problems.md).
 
-> Thoth is a demo. Its models make mistakes, so check names, numbers and decisions against the audio. See [what has and hasn't been tested](docs/problems.md#what-has-and-hasnt-been-tested).
+> The models make mistakes, so check names, numbers and decisions against the audio. See [what has and hasn't been tested](docs/problems.md#what-has-and-hasnt-been-tested).
 
 ## Licence
 

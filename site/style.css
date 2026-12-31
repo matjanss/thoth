@@ -482,6 +482,9 @@ dialog::backdrop { background: rgb(4 24 22 / 0.55); }
 dialog form { display: grid; gap: 0.9rem; }
 #termsDialog h3 { margin: 0.3rem 0 -0.6rem; }
 #termsLanguageRow { justify-self: end; }
+.beta { display: grid; gap: 0.6rem; border-radius: 8px; padding: 0.8rem 1rem; background: var(--alert); }
+.beta p { margin: 0; }
+#termsDialog .beta h3 { margin: 0; }
 #settingsDialog { width: min(50rem, calc(100vw - 2rem)); }
 #settingsBody { display: grid; grid-template-columns: 10rem minmax(0, 1fr); gap: 1.75rem; }
 #paneTabs { display: grid; gap: 0.15rem; align-content: start; }

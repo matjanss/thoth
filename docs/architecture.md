@@ -29,7 +29,7 @@ Thoth is a set of static files: HTML, CSS and JavaScript. **There is no server t
 
 | When | With whom | What comes in | What they get to see | Asked first? |
 | --- | --- | --- | --- | --- |
-| You open the page | GitHub Pages, `matjanss.github.io` | About 90 small files, 0.5 MB together, and a second copy for offline use. Next time the browser asks for each file whether it has changed | Your internet address, browser type, language and the time, as with any website | No, this is opening the page |
+| You open the page | GitHub Pages, `matjanss.github.io` | About 95 small files, 0.6 MB together, and a second copy for offline use. Next time the browser asks for each file whether it has changed | Your internet address, browser type, language and the time, as with any website | No, this is opening the page |
 | A model is loaded for the first time | GitHub Pages | The libraries that run models, up to 30 MB, stored afterwards | The same | No |
 | You record or save | GitHub Pages | A few program files, such as the MP3 maker, if they are needed for the first time or may have changed | The same. The name of a file such as `tap.js` shows that this function was started | No |
 | You download a speech model | Hugging Face, `huggingface.co`, and its download servers, `*.hf.co` | 450 to 630 MB, or 1.7 to 2.4 GB for the full model, including the model for speakers | Your internet address, browser type, and which model | **Yes, every time** |
@@ -43,7 +43,7 @@ All of these are requests to *get* a file. They hold the address of that file an
 
 | | Where it is instead |
 | --- | --- |
-| Audio, from the microphone, a call or a file | In memory while recording, then in the browser's database |
+| Audio, from the microphone, a call or a file | In memory while recording, then in the browser's database, or in the folder you chose |
 | The picture of a shared screen or tab | Nowhere. It is stopped at once |
 | Transcripts, titles, notes, tags, search words | Database, or only in memory for search words |
 | Names of speakers | Database |
@@ -52,6 +52,7 @@ All of these are requests to *get* a file. They hold the address of that file an
 | Documents that you add | Database |
 | Passwords of files | Memory, until the file is made or opened |
 | The private key for signatures | Database. The browser never gives it out, not even to Thoth |
+| Password and recovery key of [encryption](storage.md#encryption) | The password and recovery key: nowhere. Your own key is stored encrypted, and is in memory while Thoth is open |
 | Settings | Local storage |
 | Errors, use, statistics | Nowhere. Thoth doesn't collect them |
 
@@ -116,7 +117,7 @@ An organisation that wants more certainty can put the files on a web server of i
 | --- | --- | --- |
 | The page | `index.html`, `style.css`, `app.js`, `library.js` | Everything you see. Starts the rest |
 | Archive | `meetings.js`, `archive.js`, `recordings.js`, `labels.js`, `documents.js`, `privacy.js`, `merge.js`, `merge-meetings.js` | Storing, searching, tagging, cleaning up and merging |
-| Storage | `storage.js`, `home.js`, `home-door.js`, `home-settings.js`, `shelf-items.js`, `model-files.js`, `moving.js` | What takes up space, and keeping everything in a folder |
+| Storage | `storage.js`, `home.js`, `home-door.js`, `home-settings.js`, `shelf-items.js`, `model-files.js`, `moving.js`, `vault.js`, `vault-door.js`, `windows.js` | What takes up space, keeping everything in a folder, and encryption |
 | Recording | `audio.js`, `tap.js`, `live.js`, `quiet.js`, `desk.js`, `agenda.js`, `notes.js`, `floating.js` | Microphone and call, the text while recording, silence, and the agenda and notes next to it |
 | Text and summary | `words.js`, `moments.js`, `photos.js`, `kinds.js`, `summary-kinds.js`, `mindmap.js`, `parked.js`, `brief.js`, `ask.js`, `ask-all.js` | Corrections, marks, photos, kinds of summary, and questions |
 | Languages | `i18n.js`, `lang/` | The interface in six languages |
@@ -124,8 +125,7 @@ An organisation that wants more certainty can put the files on a web server of i
 | Summary worker | `writer.js`, with `summary.js` for the instructions | From transcript to summary |
 | MP3 worker | `mp3.js`, `mp3-worker.js` | Makes the MP3 |
 | Files | `package.js`, `zip.js`, `lock.js`, `seal.js`, `hash.js`, `folder.js`, `copies.js`, `minutes.js`, `word.js`, `opendocument.js`, `map-files.js` | ZIP files, passwords, signatures, the copies in a folder, minutes and open formats |
-| Storage | `home.js`, `home-door.js`, `moving.js`, `vault.js`, `vault-door.js`, `windows.js` | The folder for everything, moving to and from it, and encryption |
-| Start | `start.js`, `terms.js` | The security and privacy notice, before anything else |
+| Start | `start.js`, `terms.js` | Opens Thoth: first the security and privacy notice, then the folder and the password |
 | Receipt | `witness.js`, `receipt.js` | Counts what Thoth contacts |
 | Network | `net.js`, `shut.js`, `trusted.js`, `engine.js`, `sw.js` | The guard, the start of the workers, the stored models and the offline copy |
 
@@ -172,7 +172,7 @@ Without a language model, the category and tags come from word lists, from how o
 
 ## What is stored where
 
-All of this is in the profile of your browser, on your own disk. Only pages from `matjanss.github.io` can reach it. That goes for every page at that address, so also for other projects that the owner of this repository might publish there.
+All of this is on your own disk, in the profile of your browser, unless you chose a folder. Only pages from `matjanss.github.io` can reach it. That goes for every page at that address, so also for other projects that the owner of this repository might publish there.
 
 | Storage | What is in it | Until when |
 | --- | --- | --- |
@@ -206,15 +206,19 @@ The code of a key, such as `8E0D 0850 9961 1017`, is the start of the SHA-256 of
 
 **Passwords.** A file with a password is encrypted with AES-256-GCM. The key comes from the password through PBKDF2 with SHA-256, 600,000 rounds and a random salt. The file is encrypted in pieces of 4 MB, and each piece holds its number and whether it is the last. So pieces can't be moved, left out or added without Thoth noticing.
 
+![The password opens your key, and that opens your meetings. The recovery key opens them without the password.](diagrams/encryption.svg)
+
 **Encrypted storage.** With [encryption](storage.md#encryption) on, each file is in the open format [age](https://age-encryption.org), for two keys: your own and the recovery key. Both combine ML-KEM-768 with X25519, and are the hybrid keys of age 1.3 and later. Your own key is stored encrypted: once with your password, through scrypt, and once for the recovery key. The recovery key itself isn't stored. A file is encrypted with ChaCha20-Poly1305 and grows by about 3 KB. The signatures are not post-quantum.
 
 **Files from others.** Thoth takes over only fields it knows, in the form it expects. Documents of a kind that could run as a program in the page, such as HTML, are never opened in the browser, only downloaded.
 
 ## The stable and the dev version
 
+![A commit on main is tested and approved. Then dev gets it, and stable the commit named in STABLE](diagrams/versions.svg)
+
 There are two versions on one site: [stable](https://matjanss.github.io/thoth/) and [dev](https://matjanss.github.io/thoth/dev/), where new things are tried first. They look alike, but dev has an orange label. Each has its own storage and its own models, so what you do in one doesn't change the other.
 
-A push to `main` runs the tests and publishes both with GitHub Actions. The file [`STABLE`](../STABLE) names the commit that is the stable version. See [Development](development.md#publish).
+A push to `main` runs the tests, and after the owner approves it, GitHub Actions publishes both. The file [`STABLE`](../STABLE) names the commit that is the stable version. See [Development](development.md#publish).
 
 ## Checking it yourself
 

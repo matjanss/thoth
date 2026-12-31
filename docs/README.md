@@ -4,7 +4,17 @@ Thoth turns a meeting into a transcript that says who said what, and into a summ
 
 **Open Thoth: [matjanss.github.io/thoth](https://matjanss.github.io/thoth/)**
 
+> **Thoth is an early beta version.** Parts of it may change or stop working. Meetings you have recorded will probably not be affected by future changes, but there is no guarantee. **For the time being, keep what you really need outside Thoth, such as your reports and minutes.** Thoth makes it easier to write them. It was never designed as a system to store them.
+
 > **Which browser?** Edge or Chrome, if you can choose. Firefox and Safari can't record the sound of a Teams or Webex call, and can't save to a folder you choose. See [what works in which browser](browsers.md).
+
+## How it goes
+
+![Record, let Thoth write the transcript, check it, get a summary, and keep the report outside Thoth](diagrams/overview.svg)
+
+Press [Record](recording.md), or drop a file. [Check the names and the words](transcript.md) in the transcript. Have a [summary](summaries.md) or [minutes](files.md#minutes-in-word-or-pdf) made, and save the result where you keep your other documents.
+
+## The window
 
 ![Thoth with an open transcript. The numbers are explained below.](images/window.webp)
 
@@ -53,6 +63,6 @@ Thoth turns a meeting into a transcript that says who said what, and into a summ
 - It works without a connection after the first use.
 - It understands 14 languages and can switch between them within a meeting, for example between Dutch and English.
 - It needs a browser with WebGPU. Edge and Chrome can do everything. [Firefox and Safari can do less](browsers.md).
-- Thoth is a demo. The models make mistakes, so check names, numbers and decisions against the audio.
+- Thoth is an early beta version. The models make mistakes, so check names, numbers and decisions against the audio.
 
 The meetings and people in the pictures are made up.

@@ -53,6 +53,8 @@ What is stored of a meeting must be encrypted when the user chose that. `site/re
 
 This manual describes stable. Describe what is only in dev on a new page `docs/new-in-dev.md`, and move it to the other pages at the promotion. `docs/screenshots.mjs` makes the pictures of the dev version.
 
+![A commit on main is tested and approved. Then dev gets it, and stable the commit named in STABLE](diagrams/versions.svg)
+
 In the repository,
 **Settings → Pages → Source** must be set to **GitHub Actions**.
 

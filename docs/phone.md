@@ -6,6 +6,8 @@
 
 A phone or tablet records, and the computer is where you work.
 
+![The phone puts a recording or photos in one file, and you bring that to your computer](diagrams/phone.svg)
+
 - **Record** works at once, without downloading a model. While it runs you have **Mark**, **Take a photo**, **Pause**, **Add a photo** and **Stop recording**.
 - **After stopping**, nothing happens by itself. **Send to computer** puts the recording, marks and photos in one file, which you share with AirDrop or a cable. On Android, it goes to the Downloads folder, and you bring it over with Quick Share or a cable. On the computer, drop it on Thoth, which then writes the transcript.
 - **Transcribe here** is still possible, but slow, and it can fail on an iPhone. The recording is kept first, so it stays if that happens.

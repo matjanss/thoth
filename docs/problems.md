@@ -28,6 +28,7 @@
 
 ## Limits
 
+- **Early beta:** parts may change or stop working. Keep what you really need, such as reports and minutes, outside Thoth.
 - **Firefox and Safari can do less** than Edge and Chrome: no sound of a call, and no folder for your meetings. See [Browsers](browsers.md).
 - **The models make mistakes**, mostly with names, numbers, people who talk at the same time, and people far from the microphone.
 - **Speakers:** at most eight, or eight on each side of a call. Thoth keeps no voice profiles.
@@ -45,7 +46,7 @@
 
 ## What has and hasn't been tested
 
-Thoth is a demo. Its functions were tested in Chromium, the basis of Edge and Chrome, for a large part with short and made-up recordings.
+Thoth is an early beta version. Its functions were tested in Chromium, the basis of Edge and Chrome, for a large part with short and made-up recordings.
 
 Newer parts, on a computer without a graphics chip:
 

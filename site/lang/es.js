@@ -1232,4 +1232,7 @@ export default {
   'This folder is not open now. Load this page again to open it.': 'Esta carpeta no está abierta ahora. Vuelve a cargar esta página para abrirla.',
   'Show where this is…': 'Mostrar dónde está…',
   'Browsers only tell Thoth the name of a folder, not its full path. “Show where this is…” opens the browser’s own window at that folder, where you can see the path. Then cancel that window.': 'Los navegadores solo le dicen a Thoth el nombre de una carpeta, no su ruta completa. «Mostrar dónde está…» abre la ventana del propio navegador en esa carpeta, donde puedes ver la ruta. Después, cancela esa ventana.',
+  'Thoth is an early beta version': 'Thoth es una versión beta temprana',
+  'Parts of it may change or stop working. Meetings you have recorded will probably not be affected by future changes, but there is no guarantee.': 'Algunas partes pueden cambiar o dejar de funcionar. Es probable que los cambios futuros no afecten a las reuniones que has grabado, pero no hay garantía.',
+  '<0>For the time being, keep what you really need outside Thoth, such as your reports and meeting minutes.</0> Thoth is a tool that makes it easier to write them. It was never designed as a system to store them.': '<0>Por ahora, guarda fuera de Thoth lo que de verdad necesites, como tus informes y actas.</0> Thoth es una herramienta para escribirlos con más facilidad. Nunca se diseñó como un sistema para guardarlos.',
 };

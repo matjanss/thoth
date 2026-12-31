@@ -4,6 +4,8 @@
 
 Everything Thoth knows is on your own computer: in the storage of your browser, or in a folder that you choose. **Settings > Storage** shows which, and is also the place for [copies](files.md#a-copy-of-every-meeting) and [encryption](#encryption).
 
+![Thoth works from the storage of the browser or from a folder. A copy can go to a second place.](diagrams/storage.svg)
+
 <img src="images/settings-storage.webp" width="640" alt="Settings, Storage: where the meetings are, copies and encryption">
 
 - **What takes up space** has a **Remove** button for the audio, for the documents and photos, and for each model. Thoth asks again before it downloads a model a second time.
@@ -27,7 +29,7 @@ Only in Edge and Chrome, on a computer. Thoth asks about it the first time you o
 
 What stays in the browser: the page itself, a copy of the settings, the key for signing, which folder you chose, and the parts of a running recording until it is done.
 
-**It is not a backup.** What you delete in Thoth is deleted in the folder. And without [encryption](#encryption), everyone who can open the folder can read the files. In a synchronised folder, such as OneDrive or iCloud, they leave your computer. Use the folder in one browser at a time.
+**It is not a backup**, and Thoth is an early beta version, so keep what you really need outside Thoth too. What you delete in Thoth is deleted in the folder. And without [encryption](#encryption), everyone who can open the folder can read the files. In a synchronised folder, such as OneDrive or iCloud, they leave your computer. Use the folder in one browser at a time.
 
 For a second place, such as another disk, let Thoth [save a copy of every meeting](files.md#a-copy-of-every-meeting). The audio is then stored twice.
 
@@ -36,6 +38,8 @@ For a second place, such as another disk, let Thoth [save a copy of every meetin
 Under **Settings > Storage**, **Encrypt my meetings with a password** encrypts what Thoth keeps of your meetings. It is off unless you switch it on, and it is there on computers, not on phones.
 
 <img src="images/encrypt.webp" width="480" alt="Choosing a password">
+
+![The password opens your key, and that opens your meetings. The recovery key opens them without the password.](diagrams/encryption.svg)
 
 | Encrypted | Not encrypted |
 | --- | --- |
@@ -49,7 +53,7 @@ Under **Settings > Storage**, **Encrypt my meetings with a password** encrypts w
   <img src="images/password.webp" width="480" alt="The question for the password when Thoth opens">
 
 - **You get a recovery key.** If you forget the password, only that key opens your meetings. Thoth shows it once and doesn't keep it, so print it or put it in a password manager. Encrypting starts after you typed its last 6 characters.
-- **Without the password and the recovery key, your meetings are lost.** Nobody can open them, not even the makers of Thoth.
+- **Without the password and the recovery key, your meetings are lost.** Nobody can open them, not even the maker of Thoth.
 - **What was already there** is encrypted too. If you close Thoth halfway, it goes on the next time. Copies from before, such as in a backup or in the earlier versions of a synchronised folder, stay readable.
 - **Changing the password** doesn't change the recovery key. Somebody with an old copy of your folder can still open that copy with the old password.
 - **Switching it off** decrypts everything.
@@ -57,6 +61,10 @@ Under **Settings > Storage**, **Encrypt my meetings with a password** encrypts w
 - **The keys are post-quantum.** Both your key and the recovery key combine ML-KEM-768 with X25519, so that files copied today can't be opened later with a quantum computer.
 
 <img src="images/recovery-key.webp" width="480" alt="The recovery key, which Thoth shows once">
+
+### If you forget the password
+
+Press **I forgot the password** where Thoth asks for it, fill in the recovery key, and choose a new password. The recovery key stays the same.
 
 ### Open the files without Thoth
 
