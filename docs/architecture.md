@@ -102,9 +102,9 @@ Links are ordinary links: they open when you click them.
 
 - **The code that is served.** The page comes from GitHub at every visit with a connection. Whoever can change this repository can change what Thoth does. The code is public and is served as it is here. Publishing only fills in a version name.
 - **The addresses that are allowed.** The policy lets the workers with models reach Thoth's own site and the models on Hugging Face. That Thoth sends nothing about you there is a matter of the code, not of the policy.
-- **The libraries.** Transformers.js, ONNX Runtime and LAME are served by Thoth's own site, in fixed versions with a fixed checksum. See [`get-libraries.sh`](../scripts/get-libraries.sh).
+- **The libraries.** Transformers.js, ONNX Runtime, LAME and age-encryption are served by Thoth's own site, in fixed versions with a fixed checksum. See [`get-libraries.sh`](../scripts/get-libraries.sh).
 - **The models.** They are data, and can't use the network by themselves. Each has a fixed version. Thoth doesn't check their content after the download.
-- **The computer.** Thoth doesn't encrypt its storage. Anyone who can use your account on this computer can open Thoth and read your meetings. Disk encryption and locking your screen protect them.
+- **The computer.** Thoth only encrypts its storage if you [switch that on](storage.md#encryption). Otherwise anyone who can use your account on this computer can open Thoth and read your meetings. Encryption doesn't help against a program that watches while Thoth is open. Disk encryption and locking your screen protect you too.
 
 An organisation that wants more certainty can put the files on a web server of its own. Then only the models still come from Hugging Face.
 
@@ -123,7 +123,9 @@ An organisation that wants more certainty can put the files on a web server of i
 | Speech worker | `worker.js`, `diarize.js`, `calls.js`, `format.js` | From sound to text with speakers |
 | Summary worker | `writer.js`, with `summary.js` for the instructions | From transcript to summary |
 | MP3 worker | `mp3.js`, `mp3-worker.js` | Makes the MP3 |
-| Files | `package.js`, `zip.js`, `lock.js`, `seal.js`, `hash.js`, `folder.js`, `minutes.js`, `word.js`, `opendocument.js`, `map-files.js` | ZIP files, passwords, signatures, the archive folder, minutes and open formats |
+| Files | `package.js`, `zip.js`, `lock.js`, `seal.js`, `hash.js`, `folder.js`, `copies.js`, `minutes.js`, `word.js`, `opendocument.js`, `map-files.js` | ZIP files, passwords, signatures, the copies in a folder, minutes and open formats |
+| Storage | `home.js`, `home-door.js`, `moving.js`, `vault.js`, `vault-door.js`, `windows.js` | The folder for everything, moving to and from it, and encryption |
+| Start | `start.js`, `terms.js` | The security and privacy notice, before anything else |
 | Receipt | `witness.js`, `receipt.js` | Counts what Thoth contacts |
 | Network | `net.js`, `shut.js`, `trusted.js`, `engine.js`, `sw.js` | The guard, the start of the workers, the stored models and the offline copy |
 
@@ -179,13 +181,13 @@ All of this is in the profile of your browser, on your own disk. Only pages from
 | | **Recordings:** the MP3, about 58 MB per hour, and the waveform | As above, or *Remove audio* |
 | | **Documents** and photos | As above |
 | | **Parts of a running recording**, every 5 seconds | The recording is saved |
-| | **Choices:** the key for signing, the archive folder, which files in it were seen, the settings of the archive, what was removed | You clear the browser's data |
+| | **Choices:** the key for signing, the folder for copies, which files in it were seen, the settings of the archive, what was removed | You clear the browser's data |
 | Cache storage | The page and libraries, for use offline | The next version, or you clear the browser's data |
 | | The models | You remove them in the settings |
 | Local storage | The other settings, including your own instructions for summaries, the word list and the bingo phrases | You clear the browser's data |
 | Session storage | A random name for the tab, and whether a summary is being written | You close the tab |
-| Your folder for everything, *Thoth data* | Only if [you chose one](storage.md#keep-everything-in-a-folder): the meetings, texts, recordings, documents, models and a copy of the settings, instead of in the browser. The key for signing stays in the browser | You delete it |
-| Your archive folder | A ZIP file per meeting, only if you chose a folder | You delete it, or the clean-up does if you allowed that |
+| Your folder for everything, *Thoth-data* | Only if [you chose one](storage.md#keep-everything-in-a-folder): the meetings, texts, recordings, documents, models and a copy of the settings, instead of in the browser. The key for signing stays in the browser | You delete it |
+| Your folder with copies | A folder per meeting, only if you chose one | You delete the meeting or the copy, or the clean-up does if you allowed that |
 
 Browsers may delete stored data when the disk is full, and Safari also after about a week without a visit. Thoth asks the browser not to, and shows in the settings whether it agreed.
 
@@ -203,6 +205,8 @@ sha256sum -c signature/contents.txt
 The code of a key, such as `8E0D 0850 9961 1017`, is the start of the SHA-256 of the public key. After the browser's data is cleared, Thoth makes a new key. [What a signature proves](privacy.md#signatures), and what it doesn't, is in the part about privacy.
 
 **Passwords.** A file with a password is encrypted with AES-256-GCM. The key comes from the password through PBKDF2 with SHA-256, 600,000 rounds and a random salt. The file is encrypted in pieces of 4 MB, and each piece holds its number and whether it is the last. So pieces can't be moved, left out or added without Thoth noticing.
+
+**Encrypted storage.** With [encryption](storage.md#encryption) on, each file is in the open format [age](https://age-encryption.org), for two keys: your own and the recovery key. Both combine ML-KEM-768 with X25519, and are the hybrid keys of age 1.3 and later. Your own key is stored encrypted: once with your password, through scrypt, and once for the recovery key. The recovery key itself isn't stored. A file is encrypted with ChaCha20-Poly1305 and grows by about 3 KB. The signatures are not post-quantum.
 
 **Files from others.** Thoth takes over only fields it knows, in the form it expects. Documents of a kind that could run as a program in the page, such as HTML, are never opened in the browser, only downloaded.
 

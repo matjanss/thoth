@@ -4,7 +4,7 @@
 
 **In short: use Edge or Chrome on a computer if you can.** Everything in Thoth works there. Firefox and Safari can record the microphone and do the rest of the work, but they **can't record the sound of a Teams or Webex call**, and **can't save to a folder you choose**. That is not a setting: those browsers don't offer it to any web page.
 
-![Which browser to use. For calls or an archive folder: Edge or Chrome. Otherwise also Firefox or Safari. On a phone: any current browser, as a recorder.](diagrams/browser-choice.svg)
+![Which browser to use. For calls or a folder: Edge or Chrome. Otherwise also Firefox or Safari. On a phone: any current browser, as a recorder.](diagrams/browser-choice.svg)
 
 This page was checked on 30 December 2026, with Chrome and Edge 159, Firefox 162 and Safari 27.3 as the current versions. [How it was checked](#how-this-was-checked) is at the end.
 
@@ -22,7 +22,7 @@ This page was checked on 30 December 2026, with Chrome and Edge 159, Firefox 162
 | Text while you record, speakers, search, tags, photos | ✅ | ✅ | ✅ | |
 | **Summaries and questions** on this computer | ✅ with 16 GB of memory | ⚠️ on most graphics chips | ⚠️ | [Summaries](#summaries-on-this-computer) |
 | Save by itself to **Downloads** | ✅ | ✅ | ✅ | |
-| Save by itself to an **archive folder**, and rebuild from it | ✅ | ❌ | ❌ | [Folder](#saving-to-a-folder) |
+| Save a **copy of every meeting in a folder**, and read it back in | ✅ | ❌ | ❌ | [Folder](#saving-to-a-folder) |
 | **Keep everything in a folder**, with the models and settings | ✅ | ❌ Can read such a folder | ❌ Can read such a folder | [Folder](#saving-to-a-folder) |
 | **Delete the original** of a file you added | ✅ | ❌ | ❌ | [Folder](#saving-to-a-folder) |
 | The **small recorder** on top of other programs | ✅ | ✅ from 151 | ❌ | [Small recorder](#the-small-recorder) |
@@ -34,7 +34,7 @@ The table says what the browsers offer. **Only Chromium has been used much with 
 
 ### Other browsers
 
-- **Brave, Opera, Vivaldi and Arc** are built on Chromium, like Chrome. Expect the same as in Chrome, with one exception: **Brave switches access to folders off**. Without it there is no archive folder and no deleting of originals. You can switch it on at `brave://flags/#file-system-access-api`. Thoth hasn't been tested in these browsers.
+- **Brave, Opera, Vivaldi and Arc** are built on Chromium, like Chrome. Expect the same as in Chrome, with one exception: **Brave switches access to folders off**. Without it there is no folder for your meetings or copies, and no deleting of originals. You can switch it on at `brave://flags/#file-system-access-api`. Thoth hasn't been tested in these browsers.
 - **Linux:** Chrome offers WebGPU there only for some graphics chips: Intel from the 12th generation, from version 144, and NVIDIA under Wayland, from version 147. Firefox doesn't offer it there yet.
 - **Windows on ARM**, such as laptops with a Snapdragon chip: Chrome and Edge may keep WebGPU switched off there. Thoth then says so when you open it.
 
@@ -99,17 +99,17 @@ On a Mac, macOS can first ask whether Chrome may record the screen and the sound
 
 ### Saving to a folder
 
-Edge and Chrome can give a web page access to one folder that you choose. Thoth uses that for the [archive folder](files.md), and to [keep everything in a folder](storage.md#keep-everything-in-a-folder). Firefox and Safari don't have this, and have no plans for it that we know of. There, Thoth can only offer a file as a download, and doesn't see it again afterwards.
+Edge and Chrome can give a web page access to a folder that you choose. Thoth uses that to [keep everything in a folder](storage.md#keep-everything-in-a-folder), and for a [copy of every meeting](files.md#a-copy-of-every-meeting). Firefox and Safari don't have this, and have no plans for it that we know of. There, Thoth can only offer a file as a download, and doesn't see it again afterwards.
 
 ![With a folder, files follow your changes and can be read back. With Downloads, you get a copy of that moment.](diagrams/browser-saving.svg)
 
-This is what **Settings > Saving** looks like in Firefox. The folder is missing from the list, and the text says why:
+This is what **Settings > Storage** looks like in Firefox. A folder can't be chosen there, and the copy goes to Downloads:
 
-<img src="images/firefox-settings-saving.webp" width="640" alt="Settings, Saving, in Firefox: only Off and To Downloads">
+<img src="images/firefox-settings-storage.webp" width="640" alt="Settings, Storage, in Firefox: everything in the browser, and a copy in Downloads">
 
 So in Firefox and Safari:
 
-- Set **Save automatically** to **To Downloads**.
+- Switch on **Settings > Storage > Also save a copy in Downloads**.
 - After you correct names or make a summary, download the meeting again. The first file doesn't change.
 - To move to another computer or browser, use **Recordings > Add from file** with those ZIP files, or **Settings > Storage > Choose a folder…** for a whole folder at once.
 - Remove files that you added from your Downloads folder yourself. Thoth can't do it there.
@@ -143,7 +143,7 @@ Each browser has its own storage. What you record in Edge is not in Firefox, unl
 | | What was done |
 | --- | --- |
 | **Chromium**, the basis of Edge and Chrome | Most of Thoth, for a part with the real models. Not real Teams and Webex calls, or all computer sound. See [what has been tested](problems.md#what-has-and-hasnt-been-tested) |
-| **Firefox 162**, on Linux | Recording a (generated) sound, off the record, the small recorder, listening back, reopening after a reload, minutes in Word and OpenDocument, saving a ZIP and adding it again with its signature, and use offline. **With a stand-in for the speech model**, because Firefox has no WebGPU on Linux |
+| **Firefox 162**, on Linux | Recording a (generated) sound, off the record, the small recorder, listening back, reopening after a reload, minutes in Word and OpenDocument, saving a ZIP and adding it again with its signature, encryption with a password, and use offline. **With a stand-in for the speech model**, because Firefox has no WebGPU on Linux |
 | **Safari** | Not tested. What is here comes from the documentation of Apple and WebKit |
 | **Edge itself, Brave, Windows, Mac, real phones** | Not tested systematically |
 

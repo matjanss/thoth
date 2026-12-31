@@ -16,23 +16,33 @@ Thoth uses the graphics chip of your computer through WebGPU, a feature of curre
 
 If you see this in a current browser, check that hardware acceleration is switched on in the browser's settings. On a managed laptop your organisation may have switched it off.
 
-**Only Edge and Chrome can record the sound of a call, and save to a folder you choose.** [What works in which browser](browsers.md) has the whole list, with the reasons.
+**Only Edge and Chrome can record the sound of a call, and keep your meetings in a folder you choose.** [What works in which browser](browsers.md) has the whole list, with the reasons.
 
 ## The first time
 
 1. Open [matjanss.github.io/thoth](https://matjanss.github.io/thoth/).
 
+2. Read the **security and privacy notice**. It says what Thoth does with your data, what it doesn't promise, and what you shouldn't use it for. You go on after you tick that you agree. At the top you can choose the language of Thoth. You can read the notice again under **Settings > About**.
+
+   <img src="images/notice.webp" width="560" alt="The security and privacy notice, with a choice of language and a box to tick">
+
+3. Choose where Thoth keeps your meetings. In Edge and Chrome, that can be a folder on your computer. Thoth creates a sub-folder there, called *Thoth-data*. **Not now** keeps everything in the browser. You can change this later. See [Where your data is](storage.md).
+
+   <img src="images/where.webp" width="480" alt="Where should Thoth keep your meetings? Choose a folder, or not now">
+
+4. Press **Download**, on the start screen:
+
    ![The start screen](images/start.webp)
 
-2. Press **Set up**. That opens **Settings > Models**, where you press **Download**. Thoth first says what it wants to download, from where, and what the other side gets to see:
+   Thoth first says what it wants to download, from where, and what the other side gets to see:
 
    <img src="images/ask-download.webp" width="520" alt="The question before a download">
 
-3. Press **Download** once more. It is about 450 to 630 MB, depending on your graphics chip. This is needed once.
+5. Press **Download** once more. It is about 450 to 630 MB, depending on your graphics chip. This is needed once.
 
    <img src="images/downloading.webp" width="320" alt="The progress of the download">
 
-When **Settings > Models** says that the model is loaded, Thoth is ready. If you skip this step, Thoth asks as soon as you press Record.
+If you skip the download, Thoth asks as soon as you press Record.
 
 ## Your first transcript
 

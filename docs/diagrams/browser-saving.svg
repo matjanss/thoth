@@ -7,11 +7,11 @@
 <text x="40" y="45" font-size="14" fill="#0b665d" font-weight="700" text-anchor="start">Edge and Chrome: a folder you choose</text>
 <rect x="48" y="66" width="210" height="104" rx="9" fill="#0d3835" stroke="#0d3835" stroke-width="1.4"/>
 <text x="153.0" y="106.0" font-size="14" fill="#ffffff" font-weight="700" text-anchor="middle">Thoth</text>
-<text x="153.0" y="124.0" font-size="12.5" fill="#a9c9c3" font-weight="400" text-anchor="middle">your meetings, stored</text>
+<text x="153.0" y="124.0" font-size="12.5" fill="#a9c9c3" font-weight="400" text-anchor="middle">your meetings</text>
 <text x="153.0" y="141.0" font-size="12.5" fill="#a9c9c3" font-weight="400" text-anchor="middle">in the browser</text>
 <rect x="700" y="66" width="252" height="104" rx="9" fill="#f3f0e6" stroke="#b9ab7f" stroke-width="1.4"/>
-<text x="826.0" y="106.0" font-size="14" fill="#10211f" font-weight="700" text-anchor="middle">Your archive folder</text>
-<text x="826.0" y="124.0" font-size="12.5" fill="#645a3a" font-weight="400" text-anchor="middle">one ZIP per meeting,</text>
+<text x="826.0" y="106.0" font-size="14" fill="#10211f" font-weight="700" text-anchor="middle">Your folder with copies</text>
+<text x="826.0" y="124.0" font-size="12.5" fill="#645a3a" font-weight="400" text-anchor="middle">one folder per meeting,</text>
 <text x="826.0" y="141.0" font-size="12.5" fill="#645a3a" font-weight="400" text-anchor="middle">up to date</text>
 <path d="M260 96 L698 96" fill="none" stroke="#0b665d" stroke-width="2" stroke-linejoin="round" marker-end="url(#go)"/>
 <text x="479" y="86" font-size="12.5" fill="#0b665d" font-weight="600" text-anchor="middle">saves every meeting, and your later changes</text>
@@ -21,7 +21,7 @@
 <text x="40" y="243" font-size="14" fill="#516662" font-weight="700" text-anchor="start">Firefox and Safari: only Downloads</text>
 <rect x="48" y="264" width="210" height="104" rx="9" fill="#0d3835" stroke="#0d3835" stroke-width="1.4"/>
 <text x="153.0" y="304.0" font-size="14" fill="#ffffff" font-weight="700" text-anchor="middle">Thoth</text>
-<text x="153.0" y="322.0" font-size="12.5" fill="#a9c9c3" font-weight="400" text-anchor="middle">your meetings, stored</text>
+<text x="153.0" y="322.0" font-size="12.5" fill="#a9c9c3" font-weight="400" text-anchor="middle">your meetings</text>
 <text x="153.0" y="339.0" font-size="12.5" fill="#a9c9c3" font-weight="400" text-anchor="middle">in the browser</text>
 <rect x="700" y="264" width="252" height="104" rx="9" fill="#f3f0e6" stroke="#b9ab7f" stroke-width="1.4"/>
 <text x="826.0" y="304.0" font-size="14" fill="#10211f" font-weight="700" text-anchor="middle">Downloads</text>

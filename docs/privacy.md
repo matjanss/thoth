@@ -2,7 +2,7 @@
 
 [Contents](README.md) · Previous: [Where your data is](storage.md) · Next: [On a phone](phone.md)
 
-Nothing about your meetings leaves your computer unless you take it out yourself. [Architecture](architecture.md#what-goes-over-the-internet) explains exactly what does and doesn't go over the internet.
+Nothing about your meetings leaves your computer unless you take it out yourself. To protect them on the computer itself, you can [encrypt them with a password](storage.md#encryption). [Architecture](architecture.md#what-goes-over-the-internet) explains exactly what does and doesn't go over the internet.
 
 ## Automatic clean-up
 
@@ -22,7 +22,7 @@ Privacy rules such as the GDPR want personal data kept no longer than needed. Th
 - When the names go, the audio, the documents and the photos go too.
 - A recording without a transcript keeps its audio, until everything goes.
 - **Keep**, on the **Details** tab of a meeting, leaves that meeting alone.
-- Files that you saved elsewhere stay. For your archive folder, a switch lets the file go together with the meeting.
+- Files that you saved elsewhere stay. For the [copies in a folder you chose](files.md#a-copy-of-every-meeting), a switch lets them go together with the meeting.
 
 If a choice would remove something right away, Thoth asks first:
 
@@ -40,7 +40,7 @@ Speakers become Speaker 1, Speaker 2 and so on, and other people Person A, Perso
 
 ![The same transcript without names](images/without-names.webp)
 
-The file in your archive folder is updated too, and gets a name without the title. If Thoth can't reach that file, it says so, and tries again when it can. Other copies that you saved stay as they are.
+The copy in your folder is updated too. If Thoth can't reach it, it says so, and tries again when it can. Other copies that you saved stay as they are.
 
 This can't be undone. Finding names is a guess: untick what isn't a person, and add who is missing. What someone says can still show who they are, so the result is *pseudonymous*, not certainly anonymous.
 

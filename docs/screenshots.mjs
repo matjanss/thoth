@@ -565,42 +565,35 @@ with zipfile.ZipFile(sys.argv[1]) as old, zipfile.ZipFile(sys.argv[2], 'w', zipf
 }
 
 // The first question, copies and encryption
-if (wants('new-notice')) {
+if (wants('notice')) {
   const { page } = await open({ agreed: false, models: false, filled: false, height: 1000 });
   await page.waitForSelector('#termsDialog[open]');
   await settle(page);
-  await picture(page, 'new-notice', { part: '#termsDialog', pad: 24 });
+  await picture(page, 'notice', { part: '#termsDialog', pad: 24 });
 }
-if (wants('new-where')) {
+if (wants('where')) {
   const { page } = await open({ asked: false, models: false, filled: false });
   await page.waitForSelector('#homeDialog[open]');
   await settle(page);
-  await picture(page, 'new-where', { part: '#homeDialog', pad: 24 });
+  await picture(page, 'where', { part: '#homeDialog', pad: 24 });
 }
-if (wants('new-models')) {
-  const { page } = await open();
-  await page.click('#settingsOpen');
-  await page.click('[data-pane=models]');
-  await settle(page);
-  await picture(page, 'new-models', { part: '#settingsDialog', pad: 16 });
-}
-if (wants('new-storage', 'new-encrypt', 'new-recovery-key', 'new-password')) {
+if (wants('settings-storage', 'encrypt', 'recovery-key', 'password')) {
   const { page } = await open({ height: 1240, models: false });
   await page.click('#settingsOpen');
   await page.click('[data-pane=storage]');
   await page.click('#copyOn');
   await page.evaluate(() => (document.getElementById('panes').style.height = '62rem')); // All of it in one picture
   await settle(page, 700);
-  await picture(page, 'new-storage', { part: '#settingsDialog', pad: 16 });
+  await picture(page, 'settings-storage', { part: '#settingsDialog', pad: 16 });
   await page.click('#encrypt');
   await settle(page);
-  await picture(page, 'new-encrypt', { part: '#vaultDialog', pad: 24 });
+  await picture(page, 'encrypt', { part: '#vaultDialog', pad: 24 });
   await page.fill('#vaultPassword', 'a few random words');
   await page.fill('#vaultAgain', 'a few random words');
   await page.press('#vaultAgain', 'Enter');
   await page.waitForSelector('#vaultKeyRow:not([hidden])');
   await settle(page);
-  await picture(page, 'new-recovery-key', { part: '#vaultDialog', pad: 24 });
+  await picture(page, 'recovery-key', { part: '#vaultDialog', pad: 24 });
   await page.fill('#vaultEnd', (await page.textContent('#vaultKey')).slice(-6));
   await page.press('#vaultEnd', 'Enter');
   await page.waitForFunction(() => !document.getElementById('vaultDialog').open && !document.getElementById('homeDialog').open);
@@ -608,47 +601,44 @@ if (wants('new-storage', 'new-encrypt', 'new-recovery-key', 'new-password')) {
   await page.reload();
   await page.waitForSelector('#vaultDialog[open]');
   await settle(page);
-  await picture(page, 'new-password', { part: '#vaultDialog', pad: 24 });
+  await picture(page, 'password', { part: '#vaultDialog', pad: 24 });
 }
 
 // Where the data is
-if (wants('settings-storage', 'storage-folder')) {
-  for (const folder of [false, true]) {
-    const { page } = await open({ height: 1000, models: !folder });
-    await page.click('#settingsOpen');
-    await page.click('[data-pane=storage]');
-    await settle(page);
-    if (folder) {
-      const devtools = await page.context().newCDPSession(page);
-      await devtools.send('Storage.overrideQuotaForOrigin', { origin: new URL(home).origin, quotaSize: 1e11 });
-      await page.click('#homeUse');
-      await Promise.all([page.waitForEvent('load'), page.click('#askYes')]);
-      await settle(page, 700);
-      // The real size, without the real contents
-      await page.evaluate(async (sizes) => {
-        const { openModels } = await import('./model-files.js');
-        const { modelPath } = await import('./home.js');
-        const models = await openModels();
-        let top = await (await navigator.storage.getDirectory()).getDirectoryHandle('Thoth meetings');
-        for await (const [name, handle] of top.entries()) if (name.startsWith('Thoth-data')) top = handle;
-        for (const [url, bytes] of sizes) {
-          await models.put(url, new Response('x', { headers: { 'content-length': '1' } }));
-          const path = modelPath(url);
-          let at = await top.getDirectoryHandle('models');
-          for (const part of path.slice(0, -1)) at = await at.getDirectoryHandle(part);
-          const writer = await (await at.getFileHandle(path.at(-1))).createWritable({ keepExistingData: true });
-          await writer.truncate(bytes);
-          await writer.close();
-        }
-      }, stored);
-      await page.reload();
-      await settle(page, 700);
-      await page.click('#settingsOpen');
-      await page.click('[data-pane=storage]');
-      await settle(page, 700);
+if (wants('storage-folder')) {
+  const { page } = await open({ height: 1000, models: false });
+  await page.click('#settingsOpen');
+  await page.click('[data-pane=storage]');
+  await settle(page);
+  const devtools = await page.context().newCDPSession(page);
+  await devtools.send('Storage.overrideQuotaForOrigin', { origin: new URL(home).origin, quotaSize: 1e11 });
+  await page.click('#homeUse');
+  await Promise.all([page.waitForEvent('load'), page.click('#askYes')]);
+  await settle(page, 700);
+  // The real size, without the real contents
+  await page.evaluate(async (sizes) => {
+    const { openModels } = await import('./model-files.js');
+    const { modelPath } = await import('./home.js');
+    const models = await openModels();
+    let top = await (await navigator.storage.getDirectory()).getDirectoryHandle('Thoth meetings');
+    for await (const [name, handle] of top.entries()) if (name.startsWith('Thoth-data')) top = handle;
+    for (const [url, bytes] of sizes) {
+      await models.put(url, new Response('x', { headers: { 'content-length': '1' } }));
+      const path = modelPath(url);
+      let at = await top.getDirectoryHandle('models');
+      for (const part of path.slice(0, -1)) at = await at.getDirectoryHandle(part);
+      const writer = await (await at.getFileHandle(path.at(-1))).createWritable({ keepExistingData: true });
+      await writer.truncate(bytes);
+      await writer.close();
     }
-    await picture(page, folder ? 'storage-folder' : 'settings-storage', { part: '#settingsDialog', pad: 16 });
-  }
+  }, stored);
+  await page.reload();
+  await settle(page, 700);
+  await page.click('#settingsOpen');
+  await page.click('[data-pane=storage]');
+  await page.evaluate(() => (document.getElementById('panes').style.height = '50rem')); // All of it in one picture
+  await settle(page, 700);
+  await picture(page, 'storage-folder', { part: '#settingsDialog', pad: 16 });
 }
 
 // The texts behind a summary
@@ -702,7 +692,7 @@ if (wants('settings-summary', 'kind', 'kind-levels', 'kind-whole', 'kind-origina
   await page.setViewportSize({ width: 1360, height: 1200 });
   await settle(page);
   await picture(page, 'settings-summary', { part: '#settingsDialog', pad: 16, marks: [['#kindList li:nth-child(1) button:nth-of-type(1)', 1, 'middle'], ['#kindList li:nth-child(1) button:nth-of-type(2)', 2, 'middle'], ['#kindList li:nth-child(1) button:nth-of-type(3)', 3, 'middle'], ['#kindAdd', 4], ['#kindsReset', 5], ['#levelAdd', 6]] });
-  await page.click('#settingsDialog .primary');
+  await page.getByRole('button', { name: 'Done', exact: true }).click();
 
   await page.setViewportSize({ width: 1360, height: 850 });
   await page.click('#summaryTab');

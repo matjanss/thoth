@@ -36,7 +36,7 @@ The mistakes are from the tests of Cohere, the maker. Nano is a good start. Try 
 
 **Summaries on this computer** is *Automatic* at first, which offers it if your computer has enough memory. *On* offers it with less as well. *Off* hides it. For the summary model, see [Summaries](summaries.md#on-this-computer).
 
-Which models are stored, and how to remove them, is under [Storage](#storage).
+Thoth loads each model by itself when it needs it. Which models are stored, and how to remove them, is under [Storage](#storage).
 
 ## Summary
 
@@ -53,26 +53,24 @@ Names and terms that Thoth should write your way. See [Your own word list](trans
 | **Choose a category and tags for new meetings** | On | See [Categories and tags](recordings.md#categories-and-tags) |
 | **Categories and the words that point to them** | Nine categories | Rename, remove or add categories |
 
-## Saving
+## Storage
+
+Where Thoth keeps your meetings, copies and encryption. On a phone, only what takes up space.
 
 | Setting | At first | |
 | --- | --- | --- |
-| **Save automatically** | Off | See [Files and copies](files.md#saving-automatically). Not on a phone |
-| **Also keep saved meetings in Thoth** | On | Only with an archive folder |
-| **Change folder** | | Choose another archive folder |
-| **Save the meetings that aren't there yet** | | Puts older meetings in the folder too |
-| **Rebuild from this folder** | | Reads all meetings in the folder |
-| **Put the title of the meeting in file names** | Off | See [File names](files.md#file-names) |
-
-## Storage
-
-| Setting | |
-| --- | --- |
-| **Keep everything in a folder…** | Only in Edge and Chrome. See [Keep everything in a folder](storage.md#keep-everything-in-a-folder) |
-| **Choose a folder…** | In Firefox and Safari. Brings back all meetings in a folder |
-| **Ask the browser to keep them** | Asks the browser not to delete the recordings by itself when the disk is full |
-| **What takes up space** | The audio, the documents and photos, and each model, with a button to remove them |
-| **Remove everything from this browser** | Clears all of Thoth at once |
+| **Keep everything in a folder…** | | Only in Edge and Chrome. See [Keep everything in a folder](storage.md#keep-everything-in-a-folder) |
+| **Show where this is…** | | Opens the browser's own window at the folder, where you can see its path |
+| **Ask the browser to keep them** | | Asks the browser not to delete the recordings by itself when the disk is full |
+| **Also save a copy in another folder**, or **in Downloads** | Off | See [A copy of every meeting](files.md#a-copy-of-every-meeting) |
+| **Change folder…** | | Choose another folder for the copies |
+| **Copy the meetings that aren't there yet** | | Puts older meetings in that folder too |
+| **Read this folder back in** | | Reads all meetings in that folder |
+| **Move meetings there** | Off | Keeps a meeting only in that folder |
+| **Encrypt my meetings with a password** | Off | See [Encryption](storage.md#encryption) |
+| **Choose a folder…** | | In Firefox and Safari. Brings back all meetings in a folder |
+| **What takes up space** | | The audio, the documents and photos, and each model, with a button to remove them |
+| **Remove everything from this browser** | | Clears all of Thoth at once |
 
 ## Privacy
 
@@ -81,7 +79,7 @@ Names and terms that Thoth should write your way. See [Your own word list](trans
 | **Remove personal data** | Off | See [Automatic clean-up](privacy.md#automatic-clean-up) |
 | **Names that are always taken out** | Empty | Used by the clean-up, by *Remove names* and by *Replace the names I gave* |
 | **Also take out other words that look like a name** | On | Only for the automatic clean-up |
-| **When everything goes, also remove the file in your folder** | Off | Only in Edge and Chrome |
+| **When everything goes, also remove its copy in your folder** | Off | Only in Edge and Chrome |
 | **Your name or that of this computer** | Empty | Is part of every signature you make from then on |
 | **What was removed** | | The last 200 lines |
 
@@ -95,4 +93,4 @@ The language of Thoth itself. See [Your own language](getting-started.md#your-ow
 
 ## About
 
-A banner, and which models Thoth uses, with links, licences and short explanations.
+A banner, the security and privacy notice, and which models Thoth uses, with links, licences and short explanations.

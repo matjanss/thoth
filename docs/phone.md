@@ -29,7 +29,7 @@ A phone keeps the last 20 recordings. Older ones that you haven't sent yet stay 
 2. Bring it over: with AirDrop to a Mac, with Quick Share from Android to Windows, or with a cable. By e-mail or cloud, set a password first, because the file then leaves your own devices.
 3. On the computer, drop the file on Thoth, or press **Recordings > Add from file**.
 
-When you add a recording from a phone to Thoth on a computer, it starts writing the transcript by itself. If you add several, they go one by one. The next one waits while you type, play sound or record. **Stop** also stops the ones that wait. The recordings in your archive folder don't start by themselves.
+When you add a recording from a phone to Thoth on a computer, it starts writing the transcript by itself. If you add several, they go one by one. The next one waits while you type, play sound or record. **Stop** also stops the ones that wait. The recordings in your folder with copies don't start by themselves.
 
 ## Photos from your phone, for a recording on your computer
 

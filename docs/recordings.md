@@ -75,7 +75,7 @@ Did you stop the recording by accident, and go on in a new one? Tick both under 
 - **A part without a transcript:** then Thoth transcribes the merged meeting again.
 - **The signature:** Thoth signs the merged recording, and notes for each part when it was recorded and whether it was still unchanged.
 
-The separate meetings are removed after merging, unless you switch on **Keep the separate meetings too**. This can't be undone. In your archive folder, the files of the parts stay.
+The separate meetings are removed after merging, unless you switch on **Keep the separate meetings too**. This can't be undone. In your folder with copies, those of the parts stay.
 
 If the parts were recorded with different sound settings, such as with another microphone, the merged audio is of lower quality, like a good phone line. Two recordings of the same moment can't be merged, and neither can a part with audio and one without.
 
@@ -91,4 +91,4 @@ All your meetings together are far too long for a small model. So the model firs
 
 ## Keeping them safe
 
-Unless you [keep everything in a folder](storage.md#keep-everything-in-a-folder), the meetings are in this browser only. Clearing the browser's data deletes them. The bar at the top of the list says how many meetings have no copy, and **Save a copy** makes one. Better still, let Thoth [save every meeting by itself](files.md#saving-automatically).
+Unless you [keep everything in a folder](storage.md#keep-everything-in-a-folder), the meetings are in this browser only. Clearing the browser's data deletes them. The bar at the top of the list says how many meetings have no copy, and **Save a copy** makes one. Better still, let Thoth [save a copy of every meeting](files.md#a-copy-of-every-meeting).

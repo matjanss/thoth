@@ -21,13 +21,14 @@
 | *Summaries on this computer are now off* | The browser ran out of memory during a summary. Try a smaller model, with other programs closed |
 | *The browser wants your permission* for a folder | Press **Allow** |
 | One meeting became two recordings | [Merge them](recordings.md#merging-the-parts-of-a-meeting) |
-| Meetings are gone | Just after an update: reload the page. Otherwise the browser's data was cleared, or you use another browser or profile. With a [folder for everything](storage.md#keep-everything-in-a-folder), choose it again. If not, [rebuild from your archive folder](files.md#rebuilding-from-the-folder), or add a file you saved |
+| Meetings are gone | Just after an update: reload the page. Otherwise the browser's data was cleared, or you use another browser or profile. With a [folder for everything](storage.md#keep-everything-in-a-folder), choose it again. If not, [read your folder with copies back in](files.md#reading-the-folder-back-in), or add a file you saved |
+| You forgot the password of your [encrypted meetings](storage.md#encryption) | Open them with the recovery key, and choose a new password. Without either, nobody can open them |
 | *Thoth is open in another tab with an older version* | Close that tab, and reload this one |
 | The page looks wrong or empty after an update | Reload it. The browser can mix old and new files if you used Thoth less than 10 minutes before. Your meetings are still there |
 
 ## Limits
 
-- **Firefox and Safari can do less** than Edge and Chrome: no sound of a call, and no archive folder. See [Browsers](browsers.md).
+- **Firefox and Safari can do less** than Edge and Chrome: no sound of a call, and no folder for your meetings. See [Browsers](browsers.md).
 - **The models make mistakes**, mostly with names, numbers, people who talk at the same time, and people far from the microphone.
 - **Speakers:** at most eight, or eight on each side of a call. Thoth keeps no voice profiles.
 - **PDF:** kept with a meeting, but not read for a summary.
@@ -63,9 +64,11 @@ Newer parts, on a computer without a graphics chip:
 - Every screen in the six languages, for leftover English and texts that don't fit. The translations were written by a language model, and no native speaker has checked them yet.
 - Merging, with short made-up recordings: the sound, the silence in between, the times, the names and the signature.
 - Updating from the version of 29 December 2026 with 31 meetings, their audio, documents, signatures and settings.
-- Updating from the version before this one with 31 meetings, their audio, documents, signatures, settings, archive folder and an own kind of summary, and going back.
+- Updating from the version of 29 to that of 30 December 2026 with 31 meetings, their audio, documents, signatures, settings, folder with copies and an own kind of summary, and going back.
+- Updating from the version of 30 December 2026 to that of 31 December, with everything in the browser and with a folder, and going back.
+- Encryption with a password, copies as folders and moving meetings, in Chromium and partly in Firefox on Linux, with short made-up meetings: closing Thoth halfway, the recovery key, another password, switching it off, and opening the files with the program age 1.4.0.
 - Everything in a folder, in Chromium on Linux: the real window for choosing a folder and the real permission question, moving 400 made-up meetings there and back, a cleared browser, a folder that is gone, files that can't be written, a second tab, recording, a recording that was cut off, and the real speech model from that folder.
 - The names that Chromium sends to Google, and the rules against other sites, with hostile code put in a library on purpose.
 - Firefox 162 on Linux: recording, listening back, minutes, ZIP files, signatures and use offline, [with a stand-in for the speech model](browsers.md#how-this-was-checked).
 
-Not tested systematically: Edge on Windows, Safari, Firefox with the real models, a real iPhone, iPad or Android phone, Microsoft Word itself, the print window, recording real Teams and Webex calls, recording all computer sound, meetings of an hour or more, archives of many gigabytes, and a folder for everything on Windows, on a Mac, on a network drive, in OneDrive, or with summary models in it. So try it with a short meeting on your own laptop before you rely on it.
+Not tested systematically: Edge on Windows, Safari, Firefox with the real models, a real iPhone, iPad or Android phone, Microsoft Word itself, the print window, recording real Teams and Webex calls, recording all computer sound, meetings of an hour or more, archives of many gigabytes, and a folder for everything, copies or encryption on Windows, on a Mac, on a network drive, in OneDrive, or with summary models in it. So try it with a short meeting on your own laptop before you rely on it.

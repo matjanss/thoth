@@ -60,7 +60,7 @@ You don't have to take our word for it. [The architecture page](docs/architectur
 | --- | --- | --- | --- |
 | Record a meeting in the room, and transcribe it | ✅ | ✅ Windows, or a Mac with Apple silicon | ✅ macOS 26 or later |
 | Record the sound of a Teams or Webex call | ✅ | ❌ | ❌ |
-| Save every meeting to a folder you choose | ✅ | ❌ | ❌ |
+| Keep your meetings in a folder you choose | ✅ | ❌ | ❌ |
 | Keep your meetings if you don't open Thoth for a while | ✅ | ✅ | ⚠️ Can delete them after a week |
 
 Thoth has mostly been tested in Chromium, the basis of Edge and Chrome. **[What works in which browser, and why](docs/browsers.md)** has the whole list, also for phones, Brave and Linux.
@@ -68,7 +68,7 @@ Thoth has mostly been tested in Chromium, the basis of Edge and Chrome. **[What 
 ## Start in a minute
 
 1. Open **[matjanss.github.io/thoth](https://matjanss.github.io/thoth/)** in Edge or Chrome. Firefox and Safari work too, [with limits](docs/browsers.md).
-2. Press **Set up**, and then **Download**. It is 450 to 630 MB, once.
+2. Read the security and privacy notice, choose where to keep your meetings, and press **Download**. It is 450 to 630 MB, once.
 3. Press **Record**, and start talking.
 
 The **[manual](docs/README.md)** has the rest: [browsers](docs/browsers.md), [recording a call](docs/recording.md), [correcting speakers](docs/transcript.md), [summaries](docs/summaries.md), [saving and moving meetings](docs/files.md), [using your phone](docs/phone.md), [privacy](docs/privacy.md) and [what to do when something goes wrong](docs/problems.md).
